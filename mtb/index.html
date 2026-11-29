@@ -295,7 +295,7 @@
   <div class="titleL">
     <div class="logo big"><span>Amboola</span><b>MTB</b></div>
     <div class="tag">Big Mountain Finals</div>
-    <p class="lede">Nine finals on nine mountains: a red desert ridge, a steep pine forest, the Alps, a smoking volcano, a frozen peak, a green gorge, a pink mesa at dusk, the knife-edge ridges of Thunder Ridge and Speedy, an 80° wall where you hit 300 km/h. Huge jumps, cliff drops and tricks. Land it clean, or the helicopter takes you to the hospital.</p>
+    <p class="lede">Eleven finals on eleven mountains: a red desert ridge, a steep pine forest, the Alps, a smoking volcano, a frozen peak, a green gorge, a pink mesa at dusk, the knife-edge ridges of Thunder Ridge, golden autumn woods, giant sand dunes and Speedy, an 80° wall where you hit 300 km/h. Huge jumps, cliff drops and tricks. Land it clean, or the helicopter takes you to the hospital.</p>
     <div class="menu">
       <button class="btn primary big" data-act="finals">Finals</button>
       <button class="btn big" data-act="free">Free ride</button>
@@ -682,10 +682,10 @@ const VENUES = [
     pts: [[0, -26], [0, 0], [4, 40], [-6, 95], [-24, 150], [-30, 210], [-14, 270], [12, 325], [30, 385], [32, 450], [16, 515], [-6, 575], [-14, 640], [-4, 705], [16, 765], [28, 825], [30, 885], [30, 950], [30, 1010], [30, 1075]],
     feats: [
       { t: 'start', s: 0, len: 12, h: 3.2, roll: 16 },
-      { t: 'kick', s: 74, lip: 1.4, ang: 27, vmax: 15.5, name: 'Warm-up kicker' },
-      { t: 'drop', s: 150, ang: 4, vmax: 11, spend: 5, name: 'First drop' },
+      { t: 'kick', s: 74, lip: 1.4, ang: 30, vmax: 15.5, name: 'Warm-up kicker' },
+      { t: 'drop', s: 150, ang: 4, vmax: 11, spend: 7, name: 'First drop' },
       { t: 'kick', s: 238, lip: 1.8, ang: 27, vmax: 16, spend: 3, name: 'Ridge step-down' },
-      { t: 'kick', s: 336, lip: 2.2, ang: 25, vmax: 13.7, canyon: { depth: 26 }, name: 'Canyon gap', crowd: 1 },
+      { t: 'kick', s: 336, lip: 2.2, ang: 28, vmax: 13.7, canyon: { depth: 26 }, name: 'Canyon gap', crowd: 1 },
       { t: 'kick', s: 446, lip: 2.4, ang: 31, vmax: 11.4, wood: true, spend: 4, name: 'The Sender', crowd: 1 },
       { t: 'drop', s: 562, ang: 4, vmax: 12, spend: 9, name: 'The Big One' },
       { t: 'kick', s: 660, lip: 1.5, ang: 22, vmax: 10.5, name: 'Spine kicker' },
@@ -720,14 +720,14 @@ const VENUES = [
     feats: [
       { t: 'start', s: 0, len: 10, h: 2.6, roll: 14 },
       { t: 'rock', s: 50, len: 42, amp: 0.13 },
-      { t: 'kick', s: 125, lip: 1.4, ang: 24, vmax: 13, name: 'First hit' },
+      { t: 'kick', s: 125, lip: 1.4, ang: 27, vmax: 13, name: 'First hit' },
       { t: 'drop', s: 205, ang: 4, vmax: 9, spend: 2.5, name: 'Rock drop' },
       { t: 'roots', s: 300, len: 40 },
-      { t: 'kick', s: 395, lip: 1.8, ang: 27, vmax: 15.5, spend: 2.5, name: 'Step-down' },
+      { t: 'kick', s: 395, lip: 1.8, ang: 30, vmax: 15.5, spend: 2.5, name: 'Step-down' },
       { t: 'rock', s: 500, len: 52, amp: 0.17 },
-      { t: 'kick', s: 640, lip: 2.2, ang: 29, vmax: 15.1, road: true, name: 'Road gap', crowd: 2 },
+      { t: 'kick', s: 640, lip: 2.2, ang: 32, vmax: 14.5, road: true, name: 'Road gap', crowd: 2 },
       { t: 'kick', s: 760, lip: 2.4, ang: 25, vmax: 10.6, wood: true, name: 'The Big Hit', crowd: 1 },
-      { t: 'drop', s: 852, ang: 5, vmax: 11.5, spend: 6, name: 'Cliff drop' },
+      { t: 'drop', s: 852, ang: 5, vmax: 11.5, spend: 8, name: 'Cliff drop' },
       { t: 'roots', s: 930, len: 35 },
       { t: 'rock', s: 975, len: 40, amp: 0.15 },
       { t: 'kick', s: 1045, lip: 2, ang: 27, vmax: 15.4, name: 'Tabletop' },
@@ -760,14 +760,14 @@ const VENUES = [
     pts: [[0, -26], [0, 0], [18, 60], [56, 108], [106, 140], [156, 176], [182, 232], [172, 296], [134, 346], [80, 382], [32, 422], [2, 476], [-8, 540], [10, 602], [48, 650], [92, 690], [118, 746], [114, 810], [86, 860], [42, 900], [8, 950], [-6, 1010], [6, 1074], [38, 1120], [66, 1170], [76, 1234], [66, 1298], [48, 1348], [40, 1400], [40, 1460], [40, 1530], [40, 1600], [40, 1680]],
     feats: [
       { t: 'start', s: 0, len: 12, h: 3, roll: 16 },
-      { t: 'kick', s: 138, lip: 1.4, ang: 25, vmax: 15.6, name: 'Alp kicker' },
+      { t: 'kick', s: 138, lip: 1.4, ang: 28, vmax: 15, name: 'Alp kicker' },
       { t: 'roots', s: 230, len: 40 },
-      { t: 'kick', s: 330, lip: 1.8, ang: 27, vmax: 16.5, spend: 2.5, name: 'Step-down' },
+      { t: 'kick', s: 330, lip: 1.8, ang: 30, vmax: 16.5, spend: 2.5, name: 'Step-down' },
       { t: 'rock', s: 420, len: 50, amp: 0.15 },
-      { t: 'drop', s: 560, ang: 5, vmax: 12, spend: 6, name: 'Glacier drop' },
+      { t: 'drop', s: 560, ang: 5, vmax: 12, spend: 8, name: 'Glacier drop' },
       { t: 'kick', s: 700, lip: 2.2, ang: 29, vmax: 14.5, road: true, name: 'Ski road gap', crowd: 2 },
       { t: 'roots', s: 820, len: 40 },
-      { t: 'kick', s: 950, lip: 2, ang: 29, vmax: 15.1, wood: true, spend: 2.5, name: 'Wooden step-down', crowd: 1 },
+      { t: 'kick', s: 950, lip: 2, ang: 32, vmax: 14.4, wood: true, spend: 2.5, name: 'Wooden step-down', crowd: 1 },
       { t: 'rock', s: 1060, len: 40, amp: 0.13 },
       { t: 'kick', s: 1250, lip: 2.4, ang: 30, vmax: 14.8, name: 'Final jump 1', crowd: 2 },
       { t: 'finish', s: 1e9, end: 70 },
@@ -867,14 +867,14 @@ const VENUES = [
     pts: [[0, -26], [0, 0], [6, 50], [-8, 110], [-26, 170], [-30, 235], [-12, 300], [14, 360], [26, 425], [16, 490], [-8, 550], [-24, 615], [-20, 680], [-2, 745], [8, 810], [0, 870], [-6, 930], [-6, 990], [-6, 1060]],
     feats: [
       { t: 'start', s: 0, len: 12, h: 3.4, roll: 18 },
-      { t: 'kick', s: 80, lip: 1.6, ang: 28, vmax: 13.7, name: 'Moss kicker' },
+      { t: 'kick', s: 80, lip: 1.6, ang: 31, vmax: 13.1, name: 'Moss kicker' },
       { t: 'drop', s: 170, ang: 4, vmax: 10, spend: 5, name: 'Waterfall drop' },
       { t: 'kick', s: 265, lip: 2.4, ang: 30, vmax: 14, canyon: { depth: 34 }, name: 'Gorge gap', crowd: 1 },
       { t: 'kick', s: 390, lip: 2, ang: 28, vmax: 14, spend: 4, name: 'Fern step-down' },
       { t: 'kick', s: 500, lip: 2.2, ang: 29, vmax: 14, road: true, name: 'Bridge gap', crowd: 2 },
-      { t: 'drop', s: 620, ang: 4, vmax: 11, spend: 7, name: 'Mist drop' },
+      { t: 'drop', s: 620, ang: 4, vmax: 11, spend: 9, name: 'Mist drop' },
       { t: 'kick', s: 720, lip: 2.6, ang: 32, vmax: 14, wood: true, spend: 3, name: 'Emerald Sender', crowd: 1 },
-      { t: 'kick', s: 870, lip: 2.6, ang: 34, vmax: 13.8, land: 1.8, spend: 3, name: 'Gorge flip', crowd: 2 },
+      { t: 'kick', s: 870, lip: 2.6, ang: 37, vmax: 13.2, land: 1.8, spend: 3, name: 'Gorge flip', crowd: 2 },
       { t: 'finish', s: 1e9, end: 64 },
     ],
     veg: 'forest', tape: false,
@@ -956,6 +956,73 @@ const VENUES = [
       { t: 'drop', s: 575, ang: 4, vmax: 12, spend: 10, name: 'The Cliff', crowd: 1 },
       { t: 'kick', s: 720, lip: 2, ang: 30, vmax: 14, spend: 5, name: 'Ridge step-down' },
       { t: 'kick', s: 860, lip: 2.6, ang: 35, vmax: 14, land: 1.8, spend: 3, name: 'Final flip', crowd: 2 },
+      { t: 'finish', s: 1e9, end: 64 },
+    ],
+    veg: 'desert', tape: false,
+  },
+  {
+    id: 'autumn', name: 'Golden Woods', kind: 'dh', short: 'Autumn downhill final', seed: 14627,
+    blurb: 'A fast downhill over golden autumn slopes and dark pines. The Golden gap, the Maple drop, a road gap and the Big Oak step-down.',
+    look: { sunEl: 24, sunAz: 210, turb: 4.5, ray: 1.8, mie: 0.007, mieG: 0.84, cloud: 0.45, cloudTint: '#fff0dc', exposure: 0.88,
+      fog: '#d9b98e', fogD: 0.0012, hemiSky: '#ffe2bc', hemiGround: '#6b4a22', hemiI: 0.72, sunI: 2.9, sunCol: '#ffd9a0', envGround: '#4a3418' },
+    pal: { g1: '#b5772a', g2: '#d49a3a', r1: '#6a5a4c', r2: '#8c7a68', r3: '#b8a48c', d1: '#6a4424', d2: '#8a5c34', strata: 0.4, snow: 0, flowers: 0.4 },
+    knots: [[-600, 140], [-170, 288], [-60, 314], [0, 306], [160, 252], [320, 198], [480, 146], [620, 96], [740, 52], [840, 19], [905, 4], [960, 0], [2600, 0]],
+    terrain(x, z) {
+      const N = this.N; let h = this.macro(z);
+      const mount = smooth(985, 850, z);
+      h += mount * N.fbm(x / 380 + 7.3, 0.6, 2) * 36;
+      h += mount * (N.ridge(x / 120 + N(z / 280, 6.4) * 0.6, z / 420, 2) - 0.55) * 34;
+      h += mount * N.fbm(x / 36, z / 36, 3) * 4;
+      h += (1 - mount) * N(x / 60, z / 60) * 1.2;
+      h += smooth(320, 650, Math.abs(x - 10)) * (110 + N.ridge(z / 420, x / 500, 2) * 130);
+      h += smooth(1350, 1800, z) * (140 + N(x / 400, 5.5) * 70);
+      return h;
+    },
+    hw: 3.0, mg: 8, spur: [[24, 330, 12], [380, 760, 10]],
+    pts: [[0, -26], [0, 0], [-6, 50], [8, 110], [26, 170], [30, 235], [12, 300], [-14, 360], [-26, 425], [-16, 490], [8, 550], [24, 615], [20, 680], [2, 745], [-8, 810], [0, 870], [6, 930], [6, 990], [6, 1060]],
+    feats: [
+      { t: 'start', s: 0, len: 10, h: 3, roll: 16 },
+      { t: 'kick', s: 85, lip: 1.8, ang: 30, vmax: 15, name: 'Leaf kicker' },
+      { t: 'rock', s: 170, len: 35, amp: 0.14 },
+      { t: 'kick', s: 260, lip: 2.4, ang: 32, vmax: 14, canyon: { depth: 36 }, name: 'Golden gap', crowd: 1 },
+      { t: 'drop', s: 380, ang: 4, vmax: 12, spend: 9, name: 'Maple drop' },
+      { t: 'roots', s: 470, len: 30 },
+      { t: 'kick', s: 560, lip: 2.2, ang: 30, vmax: 15, road: true, name: 'Road gap', crowd: 2 },
+      { t: 'kick', s: 690, lip: 2.4, ang: 30, vmax: 14, wood: true, spend: 6, name: 'Big Oak step-down', crowd: 1 },
+      { t: 'kick', s: 860, lip: 2.6, ang: 35, vmax: 14, land: 1.8, spend: 3, name: 'Autumn flip', crowd: 2 },
+      { t: 'finish', s: 1e9, end: 64 },
+    ],
+    veg: 'forest', tape: true,
+  },
+  {
+    id: 'dunes', name: 'Giant Dunes', kind: 'freeride', short: 'Dune freeride final', seed: 15733,
+    blurb: 'Huge golden sand dunes under a hot sky. The Giant dune gap, an 11 m Sand cliff, the Dune step-down and the Sky Sender.',
+    look: { sunEl: 55, sunAz: 190, turb: 2.4, ray: 1.0, mie: 0.004, mieG: 0.8, cloud: 0.08, cloudTint: '#fff8ee', exposure: 0.78,
+      fog: '#ecd7b0', fogD: 0.00028, hemiSky: '#bcd4ff', hemiGround: '#c49a5e', hemiI: 0.62, sunI: 3.5, sunCol: '#fff2d8', envGround: '#9a7444' },
+    pal: { g1: '#d8a964', g2: '#ebc487', r1: '#b88a52', r2: '#d4a86e', r3: '#f2dcb0', d1: '#c8965a', d2: '#e0b37a', strata: 0.15, snow: 0, flowers: 0 },
+    knots: [[-600, 150], [-170, 300], [-60, 328], [0, 320], [160, 262], [320, 206], [480, 150], [620, 98], [740, 54], [840, 20], [905, 4], [960, 0], [2600, 0]],
+    terrain(x, z) {
+      const N = this.N; let h = this.macro(z);
+      const mount = smooth(985, 850, z);
+      h += mount * N.fbm(x / 460 + 3.7, 0.2, 2) * 40;
+      h += mount * (N.ridge(x / 140 + N(z / 300, 8.2) * 0.9, z / 260, 2) - 0.5) * 40;     // long dune crests
+      h += mount * N.fbm(x / 50, z / 50, 2) * 2.5;
+      h += (1 - mount) * N(x / 80, z / 80) * 1.5;
+      const side = Math.min(1, smooth(300, 560, Math.abs(x - 10)) + smooth(1350, 1750, z));
+      if (side > 0.001) h = Math.max(h, lerp(h, 120 + N.ridge(x / 260, z / 200, 2) * 140, side));
+      return h;
+    },
+    hw: 3.0, mg: 8, spur: [[24, 330, 12], [380, 820, 10]],
+    pts: [[0, -26], [0, 0], [4, 45], [-8, 100], [-28, 155], [-34, 215], [-18, 275], [8, 330], [28, 390], [30, 455], [12, 515], [-12, 575], [-22, 640], [-10, 705], [12, 765], [22, 825], [20, 885], [16, 950], [16, 1010], [16, 1075]],
+    feats: [
+      { t: 'start', s: 0, len: 12, h: 3.6, roll: 18 },
+      { t: 'drop', s: 75, ang: 4, vmax: 11, spend: 7, name: 'Dune drop' },
+      { t: 'kick', s: 165, lip: 2, ang: 32, vmax: 13.9, name: 'Sand kicker' },
+      { t: 'kick', s: 270, lip: 2.4, ang: 33, vmax: 12.3, canyon: { depth: 40 }, name: 'Giant dune gap', crowd: 1 },
+      { t: 'drop', s: 380, ang: 4, vmax: 12, spend: 11, name: 'Sand cliff' },
+      { t: 'kick', s: 490, lip: 2.4, ang: 32, vmax: 14, spend: 8, name: 'Dune step-down', crowd: 1 },
+      { t: 'kick', s: 610, lip: 2.8, ang: 35, vmax: 14, wood: true, spend: 4, name: 'Sky Sender', crowd: 1 },
+      { t: 'kick', s: 860, lip: 2.6, ang: 36, vmax: 13.4, land: 1.8, spend: 3, name: 'Dune flip', crowd: 2 },
       { t: 'finish', s: 1e9, end: 64 },
     ],
     veg: 'desert', tape: false,
