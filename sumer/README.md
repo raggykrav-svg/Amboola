@@ -37,6 +37,13 @@ A walking game in a 3D copy of **Limassol, Cyprus**, made from the real map. It 
   - 🏁 **Seafront race**: from the Molos to the ONE tower through the checkpoints; beat the par time.
 - Finding a new place pays €25 too. The **36 real speed cameras** of Limassol (from OpenStreetMap) flash and fine you above 70 km/h.
 - **Police** (white Cyprus police cars with the blue stripe, ΑΣΤΥΝΟΜΙΑ · POLICE and flashing blue lights) patrol the city. Crash hard into cars, hit a police car, race past a speed camera above 100 km/h or speed in front of a patrol and you get **★ wanted stars**: police cars come after you with sirens, along the real streets, and more stars bring more cars. Hold **B** to look back. Get out of their sight and away from where they last saw you to lose them; if they box you in until you stop, you are **BUSTED**: a fine (€50 a star), they keep the car, and you walk out of the real Limassol Central Police station. No weapons.
+- **More stars** also come from taking a car that is parked on the street when somebody is watching (people within about 20 m or a police car that can see you; cars you parked yourself are fine), and from hitting people with a fast car (they fall over, cartoon style, and get up and leave a few seconds later).
+
+## Banks, talking, challenges
+
+- **9 banks** stand where real banks are in Limassol (old town, Molos, Agia Zoni, Neapoli, Germasogeia, Zakaki, Kapsalos, Polemidia, Agios Athanasios), with made-up names. Walk to a bank's green 💰 light and press **E**: the alarm rings and you grab cash for as long as you stay in the circle (up to 12 s, about €300 a second). More money means more stars: 1 star when the alarm goes off, then 2, 3, 4 and 5 stars at €1,200, €2,400, €3,600 and €4,400. When you come out, two or three police cars are waiting on the street outside. **Lose the police and the money is yours; get busted and it's gone.** A robbed bank stays closed for 5 minutes.
+- **Talk to people (T, or 💬 on a phone):** walk up to someone and press T. Pick a question (hi, where should I go, tips, about Limassol, bye) or type your own. People answer with Cypriot greetings, facts about the city, tips about jobs and the police, and can put a famous place on your GPS. They have heard about you if you are wanted.
+- **Challenges (K or 🏆):** 14 goals with euro rewards, saved in the browser: drive a car, finish a taxi shift, the deliveries and the race, talk to 5 people, find 10 places, drive at 150 km/h, drift for 3 s, take a car and lose the police, lose 3 stars, rob a bank and get away, get away with €3,000, reach 5 stars, and have €10,000.
 
 | ![Driving the taxi in the Old Port](media/taxi.jpg) | ![A Cyprus police car](media/police.jpg) |
 |---|---|
@@ -47,7 +54,7 @@ A walking game in a 3D copy of **Limassol, Cyprus**, made from the real map. It 
 - Find **23 famous places** (castle, cathedral, Old Port, Marina, Molos, Agora, ONE tower, Dasoudi beach, ancient Amathus, and more). The orange arrow at the top points to the nearest one you have not found yet. Your progress is saved in the browser.
 - The panel at the top left shows the **real street name** and district where you are.
 - **Map (M):** the whole city; pick any place or spot and press *Go here*.
-- **Time (T):** morning, midday, sunset, night (lit windows, street lamps, stars).
+- **Time (N):** morning, midday, sunset, night (lit windows, street lamps, stars).
 - **Swim** in the sea, walk on the piers, climb onto the breakwaters.
 - **Drone (F):** fly over the city.
 - Sounds are made in the browser: footsteps that change on sand, grass, wood and stone, waves near the sea, cicadas in the trees by day, crickets at night, seagulls.
@@ -61,7 +68,9 @@ A walking game in a 3D copy of **Limassol, Cyprus**, made from the real map. It 
 | Map | M | 🗺️ | X |
 | View (eyes / behind) | C | 👁️ | Y |
 | Drone | F (E up, Q down) | | |
-| Time of day | T | 🌅 | Back |
+| Talk to someone | T | 💬 | |
+| Time of day | N | 🌅 | Back |
+| Challenges | K | 🏆 | |
 | Menu | Esc | ⏸ | Start |
 
 Graphics: Low, Medium, High or Ultra in Settings (phones start on Low). From Medium up the game draws soft contact shadows (ambient occlusion) in corners, under balconies and where walls meet the street, leafy trees with leaf-shaped shadows (olive, ficus, carob, Aleppo pine, cypress, lemon and palm fronds), softer, brighter light and antialiased edges.

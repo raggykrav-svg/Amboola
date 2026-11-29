@@ -101,6 +101,7 @@ input[type=range]{width:150px;accent-color:var(--sea)}
 #job .jx{font-size:13px;font-weight:700;opacity:.9;min-width:0}
 #camflash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:12;transition:opacity .5s}
 #camflash.on{opacity:.85;transition:none}
+#tTalk{position:absolute;right:calc(96px + env(safe-area-inset-right));bottom:calc(232px + env(safe-area-inset-bottom));pointer-events:auto;width:64px;height:64px;border-radius:50%;font-size:26px}
 #tAct{position:absolute;right:calc(96px + env(safe-area-inset-right));bottom:calc(150px + env(safe-area-inset-bottom));pointer-events:auto;width:72px;height:72px;border-radius:50%;font-size:30px}
 /* police */
 #wanted{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(262px + env(safe-area-inset-top));font-size:22px;letter-spacing:2px;line-height:1;color:rgba(255,255,255,.3);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:5px 10px}
@@ -113,6 +114,28 @@ input[type=range]{width:150px;accent-color:var(--sea)}
 #busted.on{opacity:1}
 #busted .st{font-family:var(--head);font-weight:700;font-size:clamp(64px,14vw,140px);color:#fff;letter-spacing:.06em;padding:0 .3em;border:8px solid #fff;border-radius:18px;transform:rotate(-6deg);text-shadow:0 6px 30px rgba(60,100,255,.8);box-shadow:0 0 60px rgba(60,100,255,.5)}
 #busted .sm{margin-top:28px;font-weight:800;font-size:18px;text-align:center;padding:0 16px}
+/* chat and challenges */
+body.chatting #touch,body.chatting #prompt,body.chatting #hint{display:none}
+#chat{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(520px,calc(100vw - 24px));background:var(--paper);color:var(--ink);border-radius:18px;box-shadow:0 14px 40px rgba(0,0,0,.4);padding:12px;pointer-events:auto;z-index:15}
+#chat h4{margin:0 0 6px;font-family:var(--head);font-size:18px;color:var(--sea2);display:flex;justify-content:space-between}
+#chat h4 button{background:none;font-size:18px;color:var(--ink)}
+#clog{max-height:170px;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.cl{padding:7px 11px;border-radius:14px;max-width:85%;font-weight:700;font-size:14px;line-height:1.3}
+.cl.them{background:#e9f3f7;align-self:flex-start}
+.cl.me{background:var(--sea);color:#fff;align-self:flex-end}
+#copts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+#copts button{background:#eae3d2;color:var(--ink);border-radius:10px;padding:6px 10px;font-size:14px}
+#cform{display:flex;gap:6px}
+#cin{flex:1;min-width:0;border:2px solid #d8d0bd;border-radius:10px;padding:7px 10px;font:700 14px var(--ui)}
+#cform button{background:var(--sea);color:#fff;border-radius:10px;padding:0 14px;font-size:15px}
+.ch{display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid rgba(0,0,0,.08)}
+.ch .i{font-size:24px;width:32px;text-align:center}
+.ch .t{flex:1;min-width:0}
+.ch .t small{display:block;opacity:.75;font-weight:600}
+.ch .p{font-weight:800;color:var(--sea2);white-space:nowrap}
+.ch.ok{opacity:.6}.ch.ok .p{color:#2c9a52}
+.chsum{font-weight:800;opacity:.75;margin-bottom:4px}
+#chlist{max-height:55vh;overflow:auto}
 /* touch */
 #touch{position:fixed;inset:0;z-index:11;pointer-events:none}
 #stick{position:absolute;left:calc(22px + env(safe-area-inset-left));bottom:calc(26px + env(safe-area-inset-bottom));width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);pointer-events:auto}
@@ -197,8 +220,11 @@ input[type=range]{width:150px;accent-color:var(--sea)}
   <div id="wanted" class="hide"></div>
   <div id="bustbar" class="hide">🚔 The police are stopping you: drive away!<i id="bustfill"></i></div>
   <div id="prompt" class="hide"></div>
+  <div id="chat" class="hide"><h4><span id="cname">💬</span><button id="cclose" aria-label="Close">✕</button></h4><div id="clog"></div>
+    <div id="copts"><button data-k="hi">👋 Hi!</button><button data-k="go">🗺️ Where should I go?</button><button data-k="tip">💡 Any tips?</button><button data-k="city">🏛️ Tell me about Limassol</button><button data-k="bye">👋 Bye</button></div>
+    <form id="cform"><input id="cin" autocomplete="off" placeholder="Type something…" maxlength="120"><button type="submit">Send</button></form></div>
   <div id="cross"></div>
-  <div id="hint">Click to look around · <b>WASD</b> walk · <b>E</b> get in a car · <b>Shift</b> run · <b>M</b> map · <b>C</b> camera · <b>T</b> time · <b>F</b> drone</div>
+  <div id="hint">Click to look around · <b>WASD</b> walk · <b>E</b> get in a car · <b>Shift</b> run · <b>M</b> map · <b>C</b> camera · <b>T</b> talk · <b>N</b> time · <b>F</b> drone</div>
   <div id="toast"><div class="ic" id="tic">🏰</div><div class="k">NEW PLACE FOUND</div><div class="n" id="tname"></div><div class="d" id="tdesc"></div></div>
   <div id="msg"></div>
   <div id="fps" class="hide"></div>
@@ -206,6 +232,7 @@ input[type=range]{width:150px;accent-color:var(--sea)}
     <button class="tb" id="tMap">🗺️<small>MAP</small></button>
     <button class="tb" id="tCam">👁️<small>VIEW</small></button>
     <button class="tb" id="tTime">🌅<small>TIME</small></button>
+    <button class="tb" id="tCh">🏆<small>GOALS</small></button>
     <button class="tb" id="tMenu">⏸<small>MENU</small></button>
   </div>
 </div>
@@ -219,6 +246,7 @@ input[type=range]{width:150px;accent-color:var(--sea)}
     <button class="tb" id="tJump">⤒</button>
   </div>
   <button class="tb hide" id="tAct">🚗</button>
+  <button class="tb hide" id="tTalk">💬</button>
 </div>
 
 <div id="mapui" class="hide">
@@ -235,8 +263,15 @@ input[type=range]{width:150px;accent-color:var(--sea)}
   <table id="pstats"></table>
   <div class="btns"><button class="big go" id="pResume">▶ Back to the game</button></div>
   <div class="btns hide" id="pJobRow"><button class="big" id="pJob">✋ Stop the job</button></div>
+  <div class="btns"><button class="big" id="pCh">🏆 Challenges</button></div>
   <div class="btns"><button class="big" id="pMap">🗺️ Map</button><button class="big" id="pSet">⚙️ Settings</button></div>
   <div class="btns"><button class="big" id="pHelp">❓ Help</button><button class="big" id="pTitle">🏠 Title</button></div>
+</div></div>
+
+<div id="challenges" class="panel hide"><div class="card">
+  <h2>🏆 Challenges</h2>
+  <div id="chlist"></div>
+  <div class="btns"><button class="big go" id="chClose">OK</button></div>
 </div></div>
 
 <div id="settings" class="panel hide"><div class="card">
@@ -268,7 +303,10 @@ input[type=range]{width:150px;accent-color:var(--sea)}
     <tr><td>Map</td><td><span class="kbd">M</span>: jump to any place in the city</td></tr>
     <tr><td>View</td><td><span class="kbd">C</span>: your eyes / behind you</td></tr>
     <tr><td>Drone</td><td><span class="kbd">F</span>: fly over the city (<span class="kbd">E</span> up, <span class="kbd">Q</span> down)</td></tr>
-    <tr><td>Time</td><td><span class="kbd">T</span>: morning, midday, sunset, night</td></tr>
+    <tr><td>Talk</td><td><span class="kbd">T</span> next to a person: chat · phone: 💬</td></tr>
+    <tr><td>Time</td><td><span class="kbd">N</span>: morning, midday, sunset, night</td></tr>
+    <tr><td>Banks</td><td>Press <span class="kbd">E</span> at a bank's green 💰 marker and stay in it to grab cash. The more you take, the more ★ stars. Police wait outside: lose them and the money is yours, get busted and it's gone</td></tr>
+    <tr><td>Goals</td><td><span class="kbd">K</span> or 🏆: the challenges and their rewards</td></tr>
     <tr><td>Menu</td><td><span class="kbd">Esc</span> · <span class="kbd">H</span> hide the screen buttons</td></tr>
     <tr><td>Gamepad</td><td>sticks to walk and look, A jump, B run, Y view, X map</td></tr>
   </table>

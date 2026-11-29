@@ -165,6 +165,23 @@ export class Sound {
       this.sir.g.gain.setTargetAtTime(0.1 * Math.min(1, Math.max(0.05, 1 - dist / 380)), t, 0.1);
     }
   }
+  // bank alarm: a fast ringing bell
+  alarm(on) {
+    const ctx = this.ctx; if (!ctx) return;
+    if (on && !this.alm) {
+      const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = 1400;
+      const am = ctx.createGain(); am.gain.value = 0;
+      const lfo = ctx.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 14; const lg = ctx.createGain(); lg.gain.value = 0.5;
+      lfo.connect(lg); lg.connect(am.gain);
+      const g = ctx.createGain(); g.gain.value = 0.05;
+      o.connect(am); am.connect(g); g.connect(this.master); o.start(); lfo.start();
+      this.alm = { o, lfo, g };
+    } else if (!on && this.alm) {
+      const a = this.alm; this.alm = null;
+      a.g.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
+      setTimeout(() => { try { a.o.stop(); a.lfo.stop(); } catch { /* stopped */ } }, 600);
+    }
+  }
   chirp() { // a short "whoop" when the police notice you
     const ctx = this.ctx; if (!ctx) return;
     const t = ctx.currentTime;

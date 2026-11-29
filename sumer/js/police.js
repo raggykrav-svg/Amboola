@@ -142,6 +142,14 @@ export class Police {
     }
     return null;
   }
+  // a chase car parked at (x, z) facing ry, waiting (bank alarm)
+  spawnAt(x, z, ry, hold = 0) {
+    const c = { t: T_POLICE, x, z, ry, vx: 0, vz: 0, vF: 0, steer: 0, y: 0, pitch: 0, roll: 0, slip: 0, spec: SPEC_POLICE, mesh: this.makeMesh() };
+    c.mesh.position.set(x, 0, z); c.mesh.rotation.set(0, ry, 0, 'YXZ');
+    const pc = { c, mode: 'chase', route: null, routeT: 0, dest: null, stuck: 0, rev: 0, losT: 0, sees: false, near: 0, best: 1e9, bestT: 0, search: null, hold };
+    this.cars.push(pc);
+    return pc;
+  }
   remove(pc) {
     this.scene.remove(pc.c.mesh);
     pc.c.mesh.traverse((o) => {
@@ -171,11 +179,12 @@ export class Police {
   // ---------------------------------------------------------------- wanted level
   addWanted(n, why, key = why) {
     if (this.busting || this.player.mode === 'drone') return;
-    if (this.cool[key] > this.t) return;
-    this.cool[key] = this.t + 8;
+    if (key && this.cool[key] > this.t) return;
+    if (key) this.cool[key] = this.t + 8;
     const before = this.wanted;
     this.wanted = Math.min(5, this.wanted + n);
     if (this.wanted === before) return;
+    this.peak = Math.max(this.peak || 0, this.wanted);
     this.lostT = 0; this.chaseT = 0;
     this.track = 10; this.last = { x: this.player.pos.x, z: this.player.pos.z }; // reported: they know where you are for a while
     this.ui.flash(`🚨 ${why}`);
@@ -191,9 +200,13 @@ export class Police {
     this.wanted = 0; this.bustT = 0;
     this.ui.flash('😎 You lost the police!');
     this.sound.ding();
+    if (this.onEscape) this.onEscape(this.peak || 0);
+    this.peak = 0;
     for (const pc of this.cars) { pc.mode = 'patrol'; pc.route = null; pc.dest = this.jobs.randomSpot(pc.c.x, pc.c.z, 300, 700); }
   }
   bust() {
+    if (this.onBust) this.onBust();
+    this.peak = 0;
     this.fine = Math.min(this.wallet.money, 50 * this.wanted);
     if (this.jobs.job) this.jobs.stop('Job lost: you were arrested');
     if (this.driving.car) this.driving.impound(this.player);
@@ -313,6 +326,7 @@ export class Police {
     let vDes = chase ? (this.wanted >= 3 ? 40 : 32) : 12;
     vDes = Math.min(vDes, 5 + 32 / (1 + 2.6 * Math.abs(ang)), 4 + 26 / (1 + 3.2 * (pc.turnAhead || 0))); // slow down before a corner
     if (chase && pc.sees && d < 30) vDes = Math.min(vDes, Math.hypot(pv.x, pv.z) + 6 + d * 0.4);
+    if (pc.hold > 0) { pc.hold -= dt; vDes = 0; } // waiting outside the bank, then go
     let y = c.vF < vDes ? 1 : (c.vF > vDes + 3 ? -0.7 : 0);
     if (Math.abs(ang) > 1.9 && c.vF > 6) y = -1;
     // the target is behind and we are slow: a three-point turn (reverse with the wheels turned the other
@@ -339,6 +353,7 @@ export class Police {
     if (!pc.anchor || Math.hypot(c.x - pc.anchor.x, c.z - pc.anchor.z) > 4) { pc.anchor = { x: c.x, z: c.z }; pc.anchorT = 0; }
     else if ((pc.anchorT += dt) > 3.5 && !(chase && d < 9)) { pc.anchorT = 0; pc.ghost = 3; pc.turn = 0; pc.rev = 0; }
     pc.ghost = Math.max(0, (pc.ghost || 0) - dt);
+    if (pc.hold > 0) { y = c.vF > 0.5 ? -1 : 0; steer = 0; pc.turn = 0; pc.rev = 0; pc.stuck = 0; pc.anchorT = 0; }
     const solid = pc.ghost > 0 ? (x, z, fn) => this.driving.carColliders(x, z, fn) : (x, z, fn) => { this.colliders(x, z, fn, c); this.driving.carColliders(x, z, fn); };
     const hit = this.driving.step(c, { x: -steer, y, jump: false }, Math.min(dt, 0.05), solid, false, pc.ghost > 0);
     if (hit.impact > 5 && d < 60) this.sound.crash(Math.min(1, hit.impact / 25) * Math.max(0.2, 1 - d / 60));

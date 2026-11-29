@@ -133,3 +133,25 @@ window.__pol = () => { const P = window.sumer.police, p = window.sumer.player.po
 // run the game for game seconds, printing the police state every `every` seconds
 window.__run = (secs, every = 1) => { const s = window.sumer, out = []; for (let i = 0; i < Math.round(secs * 30); i++) { s.step(1 / 30); if (i % Math.round(every * 30) === 0) out.push(window.__pol()); } return out; };
 1;
+
+// ---- banks
+// rob bank i for secs game seconds, then step out of the circle; returns the cash, stars and waiting police
+window.__rob = (i = 0, secs = 6) => {
+  const s = window.sumer, b = s.heist.banks[i];
+  window.__go(b.dx, b.dz, 0);
+  s.interact();
+  for (let k = 0; k < secs * 30; k++) s.step(1 / 30);
+  if (s.heist.state === 'grab') { s.player.teleport(b.dx + 7, b.dz); s.step(1 / 30); }
+  s.hud(); s.render();
+  return { bank: b.n, state: s.heist.state, cash: s.heist.cash, stars: s.police.wanted, waiting: s.police.cars.filter((p) => p.hold > 0).length };
+};
+// get far away and wait until the police lose you
+window.__flee = () => {
+  const s = window.sumer, m0 = s.wallet.money;
+  s.player.teleport(s.player.pos.x + 400, s.player.pos.z - 300); s.warm();
+  for (const p of s.police.cars) { p.sees = false; p.losT = 0; } // their last look was from before the jump
+  let t = 0, busted = false;
+  for (; t < 60 * 30 && s.police.wanted; t++) { s.step(1 / 30); if (s.police.busting > 0) busted = true; }
+  s.hud(); s.render();
+  return { secs: Math.round(t / 30), busted, stars: s.police.wanted, gained: s.wallet.money - m0, challenges: [...s.challenges.done] };
+};

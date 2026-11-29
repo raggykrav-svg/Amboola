@@ -17,6 +17,9 @@ import { Router } from './route.js';
 import { Driving } from './drive.js';
 import { Jobs } from './jobs.js';
 import { Police } from './police.js';
+import { Heist } from './heist.js';
+import { Chat } from './chat.js';
+import { Challenges } from './challenges.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -58,7 +61,9 @@ const camera = new THREE.PerspectiveCamera(settings.fov, innerWidth / innerHeigh
 scene.add(camera);
 scene.userData.camera = camera;
 
-let data, city, env, mats, forest, player, painter, minimap, bigmap, props, life, carField, router, driving, jobs, police;
+let data, city, env, mats, forest, player, painter, minimap, bigmap, props, life, carField, router, driving, jobs, police, heist, chat, challenges;
+let theftPending = false; // a witnessed car theft: lose the police for the challenge
+let witness = null;       // a car theft somebody may report in a moment
 const sound = new Sound(); sound.on = settings.sound; sound.vol = settings.vol;
 let state = 'loading';  // loading | title | play | menu | map
 let landmarks = [];
@@ -115,6 +120,24 @@ async function boot() {
     jobs.police = police;
     driving.extra = (x, z, fn) => police.colliders(x, z, fn);
     driving.onHit = (hit) => police.crash(hit);
+    heist = new Heist({ scene, city, player, police, jobs, wallet, sound, driving, ui: { toast: showToast, flash } });
+    challenges = new Challenges({ store, wallet, ui: { toast: showToast } });
+    chat = new Chat({
+      el: $('chat'), log: $('clog'), input: $('cin'), nameEl: $('cname'), landmarks: () => landmarks, found, police,
+      setGPS: (l) => { if (!jobs.job) jobs.setTarget({ x: l.x, z: l.z }, l.n); },
+      onTalk: () => { stats.talks = (stats.talks || 0) + 1; if (stats.talks >= 5) challenges.complete('chat'); },
+    });
+    police.onEscape = (peak) => {
+      const cash = heist.escaped();
+      if (cash > 0) challenges.complete('bank');
+      if (cash >= 3000) challenges.complete('bigbank');
+      if (peak >= 3) challenges.complete('escape3');
+      if (theftPending) challenges.complete('theft');
+      theftPending = false;
+    };
+    police.onBust = () => { heist.busted(); theftPending = false; closeChat(); };
+    driving.onKnock = (n) => police.addWanted(2, n > 1 ? `You knocked ${n} people over!` : 'You knocked someone over!', 'knock');
+    jobs.onDone = (id) => challenges.complete(id);
     $('money').firstChild.textContent = '€' + wallet.money.toLocaleString('en');
     painter = new MapPainter(city);
     minimap = new Minimap($('mini'), painter, $('north'));
@@ -210,7 +233,14 @@ function warmUp() {
 }
 
 // ---------------------------------------------------------------- panels
-function hidePanels() { for (const id of ['pause', 'settings', 'help']) $(id).classList.add('hide'); }
+function hidePanels() { for (const id of ['pause', 'settings', 'help', 'challenges']) $(id).classList.add('hide'); }
+function openChallenges() {
+  if (state === 'play') { pause(); }
+  if (state !== 'menu') return;
+  $('pause').classList.add('hide');
+  challenges.render($('chlist'));
+  $('challenges').classList.remove('hide');
+}
 function pause() {
   if (state !== 'play') return;
   state = 'menu';
@@ -257,6 +287,9 @@ $('hClose').onclick = () => { $('help').classList.add('hide'); if (state === 'me
 $('pResume').onclick = resume;
 $('pJob').onclick = () => { jobs.stop('Job stopped'); resume(); };
 $('pMap').onclick = openMap;
+$('pCh').onclick = openChallenges;
+$('chClose').onclick = () => { $('challenges').classList.add('hide'); if (state === 'menu') $('pause').classList.remove('hide'); };
+$('tCh').onclick = openChallenges;
 $('pSet').onclick = () => { $('pause').classList.add('hide'); openSettings(); };
 $('pHelp').onclick = () => { $('pause').classList.add('hide'); $('help').classList.remove('hide'); };
 $('pTitle').onclick = () => { hidePanels(); savePos(); showTitle(); };
@@ -291,11 +324,12 @@ const keys = new Set();
 let mouseDX = 0, mouseDY = 0;
 const touchIn = { x: 0, y: 0, run: false, jump: false, lookX: 0, lookY: 0 };
 function lockPointer() { if (!isTouch && canvas.requestPointerLock) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* ignore */ } } }
-canvas.addEventListener('click', () => { if (state === 'play' && !document.pointerLockElement) lockPointer(); });
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && state === 'play' && !isTouch) pause(); });
+canvas.addEventListener('click', () => { if (state === 'play' && !document.pointerLockElement && !(chat && chat.open)) lockPointer(); });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && state === 'play' && !isTouch && !(chat && chat.open)) pause(); });
 document.addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { mouseDX += e.movementX; mouseDY += e.movementY; } });
 addEventListener('keydown', (e) => {
-  if (e.target && e.target.tagName === 'INPUT') return;
+  if (e.target && e.target.tagName === 'INPUT') { if (e.code === 'Escape') closeChat(); return; }
+  if (chat && chat.open) { if (e.code === 'Escape' || e.code === 'KeyT') closeChat(); return; } // chatting: the game waits
   keys.add(e.code);
   if (state === 'title' && (e.code === 'Enter' || e.code === 'Space')) { startPlay(); return; }
   if (state === 'map' && (e.code === 'Escape' || e.code === 'KeyM')) { closeMap(); return; }
@@ -309,7 +343,9 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyF' && police.wanted) { flash('🚨 Not now: the police are after you'); return; }
   if (e.code === 'KeyF') { player.setMode(player.mode === 'drone' ? 'first' : 'drone'); flash(player.mode === 'drone' ? 'Drone view: fly with WASD, E up, Q down' : 'Walking'); }
   if (e.code === 'KeyM') openMap();
-  if (e.code === 'KeyT') $('tTime').onclick();
+  if (e.code === 'KeyT') talk();
+  if (e.code === 'KeyN') $('tTime').onclick();
+  if (e.code === 'KeyK') openChallenges();
   if (e.code === 'KeyH') { const h = $('hud'); h.style.visibility = h.style.visibility === 'hidden' ? '' : 'hidden'; }
   if (e.code === 'Escape') pause();
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -345,6 +381,7 @@ function cycleView() {
   $('tJump').addEventListener('pointerdown', (e) => { touchIn.jump = true; touchIn.hold = true; e.preventDefault(); });
   $('tJump').addEventListener('pointerup', () => { touchIn.hold = false; });
   $('tAct').addEventListener('pointerdown', (e) => { interact(); e.preventDefault(); });
+  $('tTalk').addEventListener('pointerdown', (e) => { if (chat.open) closeChat(); else talk(); e.preventDefault(); });
 })();
 
 let padPrev = [];
@@ -457,35 +494,77 @@ function updateHud(dt) {
 // what can be done here: get in/out of a car, start a job
 function interact() {
   if (state !== 'play' || !driving) return;
+  const b = heist.near(); if (b) { heist.start(b); return; } // a bank door
   const g = jobs.giverNear(); if (g) { jobs.start(g); return; } // walking or driving into a job marker
   if (driving.car) { driving.exit(player); flash('Out of the car'); return; }
   const f = driving.findCar(player.pos.x, player.pos.z);
-  if (f) { driving.enter(f, player); flash(`${['Hatchback', 'Saloon', 'SUV', 'Pickup', 'Van'][f.o.t]} · ` + (isTouch ? 'stick to drive · hold ⤒ to drift · 🚶 get out' : 'W drive · Space handbrake · E get out')); }
+  if (!f) return;
+  driving.enter(f, player);
+  flash(`${['Hatchback', 'Saloon', 'SUV', 'Pickup', 'Van'][f.o.t]} · ` + (isTouch ? 'stick to drive · hold ⤒ to drift · 🚶 get out' : 'W drive · Space handbrake · E get out'));
+  if (f.src === 'parked') { // somebody else's car: did anyone see you take it?
+    const P = player.pos;
+    const people = life.people.filter((p) => p.x !== undefined && p.down === undefined && Math.hypot(p.x - P.x, p.z - P.z) < 22).length;
+    const cop = police.cars.some((pc) => pc.sees && Math.hypot(pc.c.x - P.x, pc.c.z - P.z) < 70);
+    witness = cop || people ? { t: 0.9, cop } : { t: 1.9, none: true };
+  }
 }
+// T: talk to the person next to you
+function talk() {
+  if (state !== 'play' || !chat) return;
+  if (chat.open) { closeChat(); return; }
+  if (driving.car) { flash('Get out of the car to talk to people'); return; }
+  if (player.mode === 'drone') return;
+  const p = life.nearest(player.pos.x, player.pos.z, 3.2);
+  if (!p) { flash('Nobody close enough. Walk up to someone and press T'); return; }
+  chat.start(p);
+  player.yaw = Math.atan2(-(p.x - player.pos.x), -(p.z - player.pos.z)); player.pitch = -0.3; // look a little down: their face shows above the chat panel
+  if (document.pointerLockElement) document.exitPointerLock();
+  if (!isTouch) setTimeout(() => $('cin').focus(), 50);
+}
+function closeChat() {
+  if (!chat || !chat.open) return;
+  chat.close(); $('cin').blur();
+  if (state === 'play' && !isTouch) lockPointer();
+}
+$('cclose').onclick = closeChat;
+for (const b of $('copts').children) b.onclick = () => { chat.ask(b.dataset.k, b.textContent); if (!isTouch) $('cin').focus(); };
+$('cform').onsubmit = (e) => { e.preventDefault(); const v = $('cin').value.trim(); if (v) chat.ask('free', v); $('cin').value = ''; };
 function jobHud() {
-  const st = jobs.status();
+  const st = heist.status() || jobs.status();
   $('job').classList.toggle('hide', !st);
   if (st) { $('jt').textContent = st.title; $('jx').textContent = st.text; $('jr').textContent = st.right; }
   // the prompt
   let pr = null;
   if (player.mode !== 'drone') {
-    const g = jobs.giverNear();
-    if (g) pr = `${g.i} Start: ${g.n}`;
+    const b = heist.near(), g = jobs.giverNear();
+    if (b) pr = b.closed > heist.t ? `🔒 ${b.n} (closed)` : `💰 Rob ${b.n}`;
+    else if (g) pr = `${g.i} Start: ${g.n}`;
     else if (!driving.car && driving.findCar(player.pos.x, player.pos.z)) pr = '🚗 Drive this car';
   }
+  const near = !driving.car && player.mode !== 'drone' && !chat.open && life.nearest(player.pos.x, player.pos.z, 2.6);
+  if (!pr && near) { pr = '💬 Talk'; }
+  const key = pr === '💬 Talk' ? 'T' : 'E';
+  document.body.classList.toggle('chatting', !!chat.open);
   $('prompt').classList.toggle('hide', !pr);
-  if (pr) $('prompt').innerHTML = isTouch ? `${pr} · tap ${driving.car ? '🚶' : '🚗'}` : `<span class="key">E</span>${pr}`;
+  if (pr) $('prompt').innerHTML = isTouch ? `${pr} · tap ${key === 'T' ? '💬' : driving.car ? '🚶' : '🚗'}` : `<span class="key">${key}</span>${pr}`;
   if (pr && isTouch) $('hint').style.opacity = 0;
   $('speedo').classList.toggle('hide', !driving.car);
-  if (isTouch) { $('tAct').classList.toggle('hide', !pr && !driving.car); $('tAct').textContent = driving.car ? '🚶' : '🚗'; }
+  if (isTouch) {
+    $('tAct').classList.toggle('hide', (!pr || key === 'T') && !driving.car); $('tAct').textContent = driving.car ? '🚶' : heist.near() ? '💰' : '🚗';
+    $('tTalk').classList.toggle('hide', !near && !chat.open);
+  }
 }
 function mapExtras() {
   if (!jobs) return null;
-  return { route: jobs.route, goal: jobs.target, markers: jobs.job ? [] : jobs.givers, police: police ? police.cars.map((p) => ({ x: p.c.x, z: p.c.z, chase: p.mode === 'chase' })) : [] };
+  return { route: jobs.route, goal: jobs.target, markers: jobs.job ? [] : [...jobs.givers, ...heist.markers()], police: police ? police.cars.map((p) => ({ x: p.c.x, z: p.c.z, chase: p.mode === 'chase' })) : [] };
 }
-function showToast(icon, kind, name, desc) {
+// big messages wait their turn, so a reward never hides another one
+const toastQ = [];
+function showToast(icon, kind, name, desc, ms = 5000) {
+  if (toastT) { toastQ.push([icon, kind, name, desc, ms]); return; }
   $('tic').textContent = icon; $('toast').querySelector('.k').textContent = kind; $('tname').textContent = name; $('tdesc').textContent = desc;
-  const t = $('toast'); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 5000);
+  const t = $('toast'); t.classList.add('show');
+  toastT = setTimeout(() => { t.classList.remove('show'); setTimeout(() => { toastT = 0; if (toastQ.length) showToast(...toastQ.shift()); }, 450); }, toastQ.length ? Math.min(ms, 3500) : ms);
 }
 let lastStars = -1, lastLost = null;
 function policeHud() {
@@ -509,12 +588,10 @@ function showBusted(fine) {
 function cameraFlash() { const f = $('camflash'); f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 80); }
 let toastT = 0;
 function discover(L) {
-  $('toast').querySelector('.k').textContent = 'NEW PLACE FOUND';
   found.add(L.id); store.set('found', [...found]);
   sound.chime();
   setTimeout(() => wallet.add(25, 'new place'), 900);
-  $('tic').textContent = L.i; $('tname').textContent = L.n; $('tdesc').textContent = L.d;
-  const t = $('toast'); t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 6500);
+  showToast(L.i, 'NEW PLACE FOUND', L.n, L.d, 6500);
   if (found.size === landmarks.length) setTimeout(() => flash('You found all the places of Limassol! 🎉'), 7000);
 }
 
@@ -525,6 +602,7 @@ function placeTitleCamera() {
   camera.position.set(TITLE.cx + Math.cos(titleA) * TITLE.r, TITLE.h, TITLE.cz + Math.sin(titleA) * TITLE.r);
   camera.lookAt(TITLE.cx, 12, TITLE.cz);
 }
+let chT = 0;
 function tick(dt) {
   mats.U.uTime.value += dt;
   if (state === 'title' || (state === 'map' && bigmap.from === 'title')) {
@@ -537,12 +615,22 @@ function tick(dt) {
   }
   if (state === 'play') {
     const inp = readInput(dt);
+    if (chat.open) { inp.x = inp.y = 0; inp.run = inp.jump = false; inp.lookX = inp.lookY = 0; }
     const before = player.walked, bx = player.pos.x, bz = player.pos.z;
     if (driving.car) { driving.update(dt, inp, player, camera); stats.driven += Math.hypot(player.pos.x - bx, player.pos.z - bz); }
     else { player.update(dt, inp); stats.walked += player.walked - before; }
     life.update(dt, player.pos.x, player.pos.z, player.mode !== 'drone', !!driving.car);
     jobs.update(dt);
+    heist.update(dt);
+    if (witness && (witness.t -= dt) <= 0) {
+      if (witness.none) flash('🤫 Nobody saw you take it');
+      else { police.addWanted(1, witness.cop ? 'Car theft! A police car saw you' : 'Car theft! Someone saw you and called the police', 'theft'); theftPending = police.wanted > 0; }
+      witness = null;
+    }
     police.update(dt);
+    if (chat.open) { const q = chat.person; if (!q || q.x === undefined || q.down !== undefined || Math.hypot(q.x - player.pos.x, q.z - player.pos.z) > 5 || police.busting) closeChat(); }
+    chT -= dt;
+    if (chT <= 0) { chT = 0.25; challenges.update(0.25, { inCar: !!driving.car, kmh: driving.speedKmh(), slip: driving.car ? driving.car.slip : 0, stars: police.wanted, money: wallet.money, found: found.size }); }
     stats.played += dt;
     updateHud(dt);
   } else { mouseDX = mouseDY = 0; }
@@ -567,7 +655,8 @@ if (settings.fps) $('fps').classList.remove('hide');
 // debug / test handle
 window.sumer = {
   get city() { return city; }, get player() { return player; }, get life() { return life; }, get cars() { return carField; }, get driving() { return driving; }, get jobs() { return jobs; }, get police() { return police; }, get router() { return router; }, wallet, interact: () => interact(), get env() { return env; }, get forest() { return forest; },
-  scene, camera, renderer, setTime, startPlay, openMap, closeMap, pause, resume, found, stats,
+  scene, camera, renderer, setTime, startPlay, openMap, closeMap, pause, resume, found, stats, talk, closeChat, openChallenges,
+  get heist() { return heist; }, get chat() { return chat; }, get challenges() { return challenges; },
   state: () => state, tick: (dt) => { tick(dt); draw(); }, step: (dt) => tick(dt), render: () => draw(), get post() { return post; },
   hud: () => { streetT = 0; hudT = 0; updateHud(0.01); },
   warm: () => warmUp(), bigmap: () => bigmap, landmarks: () => landmarks,

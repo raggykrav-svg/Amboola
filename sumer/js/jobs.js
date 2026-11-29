@@ -182,7 +182,7 @@ export class Jobs {
       }
       break;
     }
-    const j = this.job; if (!j) { this.updateRoute(dt); return; }
+    const j = this.job; if (!j) { if (this.target && Math.hypot(this.target.x - p.x, this.target.z - p.z) < 25) { this.ui.flash(`📍 ${this.target.label}`); this.setTarget(null); } this.updateRoute(dt); return; }
     // leaving the car for long ends a driving job
     if (!this.inCar()) { j.out = (j.out || 0) + dt; if (j.out > 12) return this.stop(`${j.n} stopped: you left the car`); } else j.out = 0;
     const near = (q, r) => Math.hypot(q.x - p.x, q.z - p.z) < r;
@@ -200,7 +200,7 @@ export class Jobs {
         if (near(j.dest, 8) && stopped) {
           const fare = Math.round(4 + j.len / 1000 * 3.2 + Math.max(0, j.len / 11 - j.t0) * 0.08);
           j.fares++; j.earned += fare; this.wallet.add(fare, 'Taxi fare'); this.sound.door();
-          if (j.fares >= 5) { this.wallet.add(20, 'Shift bonus'); j.earned += 20; return this.stop(`Taxi shift done! 5 fares · €${j.earned}`); }
+          if (j.fares >= 5) { this.wallet.add(20, 'Shift bonus'); j.earned += 20; this.onDone && this.onDone('taxi'); return this.stop(`Taxi shift done! 5 fares · €${j.earned}`); }
           this.nextFare();
         }
       }
@@ -212,7 +212,7 @@ export class Jobs {
           const tip = j.left > 0 ? Math.round(2 + 8 * j.left / j.limit) : 0;
           const pay = 5 + tip; j.done++; j.earned += pay;
           this.wallet.add(pay, tip ? `Delivery + €${tip} tip` : 'Delivery (cold, no tip)');
-          if (j.done >= 4) return this.stop(`Deliveries done! €${j.earned}`);
+          if (j.done >= 4) { this.onDone && this.onDone('food'); return this.stop(`Deliveries done! €${j.earned}`); }
           this.nextDelivery();
         }
       }
@@ -231,6 +231,7 @@ export class Jobs {
             const t = j.t, beat = t <= j.par, prize = beat ? 60 + Math.round(j.par - t) : 15;
             const rec = !this.best || t < this.best; if (rec) { this.best = t; this.store.set('raceBest', t); }
             this.wallet.add(prize, beat ? 'Race won' : 'Race finished');
+            if (beat) this.onDone && this.onDone('race');
             return this.stop(`Finished in ${t.toFixed(1)} s${rec ? ' · new record!' : ''} · €${prize}`);
           }
           this.sound.ding();

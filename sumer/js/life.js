@@ -168,19 +168,25 @@ export class Life {
     for (let i = this.people.length - 1; i >= 0; i--) {
       const p = this.people[i];
       const [x, z] = along(p.r, p.s);
-      if (Math.hypot(x - px, z - pz) > RP * 1.25) { this.people.splice(i, 1); continue; }
+      if (Math.hypot(x - px, z - pz) > RP * 1.25 || (p.down !== undefined && p.down <= 0)) { this.people.splice(i, 1); continue; }
     }
     for (const p of this.people) {
       let [x, z] = along(p.r, p.s);
       const dp = Math.hypot(x - px, z - pz);
-      const stop = active && dp < (inCar ? 4.5 : 1.3); // people wait for your car
+      if (p.down !== undefined) { // knocked over: lies on the ground for a while, then gone
+        p.down -= dt;
+        this.e.set(-Math.PI / 2, p.fall || 0, 0, 'YXZ'); this.q4.setFromEuler(this.e); this.v.set(x, 0.18, z); this.sc.setScalar(p.sc);
+        this.m.compose(this.v, this.q4, this.sc); this.pm.setMatrixAt(k, this.m); this.walk.setXY(k, p.ph, 0);
+        p.x = x; p.z = z; k++; continue;
+      }
+      const stop = p.talk || (active && dp < (inCar ? 4.5 : 1.3)); // people wait for your car (and stop to chat)
       if (!stop) {
         p.s += p.dir * p.v * dt;
         if (p.s > p.r.len) { p.s = p.r.len; p.dir = -1; } else if (p.s < 0) { p.s = 0; p.dir = 1; }
       }
       const a = along(p.r, p.s); x = a[0]; z = a[1];
       const dx = a[2] * p.dir, dz = a[3] * p.dir;
-      const ry = Math.atan2(-dx, -dz);
+      const ry = p.talk ? Math.atan2(-(px - x), -(pz - z)) + Math.PI : Math.atan2(-dx, -dz);
       this.e.set(0, ry, 0); this.q4.setFromEuler(this.e); this.v.set(x, this.city.surfaceAt(x, z) === 7 ? 0.12 : 0, z); this.sc.setScalar(p.sc);
       this.m.compose(this.v, this.q4, this.sc); this.pm.setMatrixAt(k, this.m);
       this.walk.setXY(k, p.ph, stop ? 0 : p.v / 1.3);
@@ -227,8 +233,20 @@ export class Life {
 
   // bodies the walker bumps into
   colliders(x, z, fn) {
-    for (const p of this.people) if (p.x !== undefined && Math.abs(p.x - x) < 1.5 && Math.abs(p.z - z) < 1.5) fn(p.x, p.z, 0.28, 'person');
+    for (const p of this.people) if (p.x !== undefined && p.down === undefined && Math.abs(p.x - x) < 1.5 && Math.abs(p.z - z) < 1.5) fn(p.x, p.z, 0.28, 'person');
     for (const c of this.cars) if (c.x !== undefined && Math.abs(c.x - x) < 4.5 && Math.abs(c.z - z) < 4.5) { fn(c.x + c.ux * c.cc.off, c.z + c.uz * c.cc.off, c.cc.r, 'car'); fn(c.x - c.ux * c.cc.off, c.z - c.uz * c.cc.off, c.cc.r, 'car'); }
+  }
+  // knock over people touching a circle (a car going fast); returns how many
+  knock(x, z, r, fall) {
+    let n = 0;
+    for (const p of this.people) if (p.x !== undefined && p.down === undefined && Math.hypot(p.x - x, p.z - z) < r + 0.3) { p.down = 8; p.fall = fall; p.talk = false; n++; }
+    return n;
+  }
+  // the standing person nearest (x, z) within r
+  nearest(x, z, r) {
+    let best = null, bd = r;
+    for (const p of this.people) { if (p.x === undefined || p.down !== undefined) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
+    return best;
   }
   clear() { this.people.length = 0; this.cars.length = 0; }
 }

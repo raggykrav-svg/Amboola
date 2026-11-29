@@ -205,7 +205,13 @@ export class Driving {
   update(dt, inp, player, camera) {
     const c = this.car; if (!c) return;
     dt = Math.min(dt, 0.05);
-    const hit = this.step(c, inp, dt, this.extra);
+    const fast = Math.abs(c.vF) > 3;
+    const hit = this.step(c, inp, dt, this.extra, !fast); // people only block a slow car
+    if (fast && this.life && this.onKnock) { // a fast car knocks people over
+      const cc = carCircles(c.t), fx = Math.cos(c.ry), fz = -Math.sin(c.ry); let n = 0;
+      for (const k of [-1, 0, 1]) n += this.life.knock(c.x + fx * cc.off * k, c.z + fz * cc.off * k, CAR_TYPES[c.t].W / 2, c.ry);
+      if (n) { this.sound.crash(0.35); this.onKnock(n); }
+    }
     if (hit.impact > 3) { this.sound.crash(Math.min(1, hit.impact / 18)); this.shake = Math.min(1, hit.impact / 15); }
     if (hit.impact > 0 && this.onHit) this.onHit(hit);
     // the walker rides along (minimap, places, sounds use the player position)

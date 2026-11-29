@@ -68,7 +68,7 @@ Good spots: the Molos `352, 196, -0.785`; Agia Napa Cathedral `230, 170, 0, 0.18
 - `js/route.js` (`Router`): an 8 m grid of the streets (bit 1 roads, bit 2 footpaths) and A* with a bounding window; a 2.5 km route takes about 3 ms.
 - `js/jobs.js` (`Jobs`): markers (taxi near the Old Port, souvlaki in the old town, race on the seafront), job states, payments to `wallet` (localStorage `sumer.money`), the GPS route (refreshed when you are 25 m off it), and the 36 real speed cameras (point type 7 in the city file): above 70 km/h within 22 m, one fine per pass.
 - E (or the phone's 🚗 button, or gamepad Y) does the first of: start the job at a marker, get out, get into the nearest car. Map teleport stops a job and leaves the car.
-- People wait and traffic brakes when you drive at them (`life.update(..., inCar)`); people are solid for the car (no running anyone over).
+- People wait and traffic brakes when you drive at them (`life.update(..., inCar)`); people are solid for a slow car (below 3 m/s); a faster car knocks them over (`life.knock`, `driving.onKnock` → 2 stars), they lie on the ground for 8 s and disappear.
 
 ## Police (js/police.js)
 
@@ -81,3 +81,11 @@ Good spots: the Molos `352, 196, -0.785`; Agia Napa Cathedral `230, 170, 0, 0.18
 ## Rebuilding the city data
 
 See `sumer/README.md` → *Rebuilding the city data*. The Python tools are in `sumer/tools/`: `extract.py`, then `build_data.py`, then `pack.py`; the places to find are in `landmarks.json`. The OSM extract of Cyprus from geo2day.com works from the cloud container (Geofabrik and overpass-api.de were blocked there).
+
+## Banks, chat, challenges
+
+- `js/heist.js` (`Heist`): 9 banks at real Limassol bank locations (`BANKS`, made-up names); the door spot is the nearest pavement or street (`city.surfaceAt` 5, 6 or 7). E at the green beam starts `grab` (alarm via `sound.alarm`, 1 star), cash rises while you stay within 5 m (max 12 s), stars at €1,200/2,400/3,600/4,400. Leaving the circle (or getting in a car) calls `run()`: 2-3 chase cars with `police.spawnAt(x, z, ry, hold)` on road points 10-45 m from the door, facing it, standing still for `hold` seconds. `police.onEscape` pays the cash (`heist.escaped()`), `police.onBust` drops it. A robbed bank is closed for 300 game seconds.
+- Car theft: entering a `parked` car (not one you left) with people within 22 m or a police car that sees you within 70 m adds 1 star after 0.9 game seconds (`witness` in `main.js`, game time, not `setTimeout`).
+- `js/chat.js` (`Chat`): T next to a person (`life.nearest(x, z, 3.2)`) opens `#chat`; the person stops and faces you (`p.talk`), the player turns to them. Scripted answers; "Where should I go?" sets the GPS (`jobs.setTarget`) to an unfound place. While it is open the game ignores keys (Esc or T closes), pointer lock is released without pausing, and on phones the touch controls hide (`body.chatting`).
+- `js/challenges.js` (`Challenges`): 14 goals (localStorage `sumer.challenges`), checked 4 times a second from `main.js` and from hooks (`jobs.onDone`, `police.onEscape`, chat `onTalk`). Reward toasts are queued (`showToast` waits for the one on screen).
+- Test helpers: `__rob(i, secs)` robs bank i for secs game seconds and steps out; `__flee()` moves you 500 m away and runs until the police lose you.
