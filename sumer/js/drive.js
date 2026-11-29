@@ -40,6 +40,7 @@ export class Driving {
       if (d < bd) { bd = d; best = { src, o }; }
     };
     for (const o of this.left) consider(o, 'left');
+    for (const o of this.standing || []) consider(o, 'standing');
     for (const grp of this.city.details.values()) for (const o of (grp.userData.parked || [])) if (Math.abs(o.x - px) < 8 && Math.abs(o.z - pz) < 8) consider(o, 'parked');
     return best;
   }
@@ -55,6 +56,8 @@ export class Driving {
       this.removeColliders(o);
       this.city.detailVersion++;
       o = { t: o.t, c: o.c, x: o.x, z: o.z, ry: o.ry, fuel: 0.3 + Math.random() * 0.6 }; // somebody's car: some fuel in it
+    } else if (found.src === 'standing') {
+      this.standing.splice(this.standing.indexOf(o), 1);
     } else if (found.src === 'left') {
       this.left.splice(this.left.indexOf(o), 1);
     }
@@ -105,7 +108,7 @@ export class Driving {
 
   // circles of the cars you left (for walking and driving collisions)
   leftColliders(x, z, fn) {
-    for (const o of this.left) {
+    for (const o of this.left.concat(this.standing || [])) {
       if (Math.abs(o.x - x) > 6 || Math.abs(o.z - z) > 6) continue;
       const cc = carCircles(o.t), fx = Math.cos(o.ry), fz = -Math.sin(o.ry);
       fn(o.x + fx * cc.off, o.z + fz * cc.off, cc.r); fn(o.x - fx * cc.off, o.z - fz * cc.off, cc.r);

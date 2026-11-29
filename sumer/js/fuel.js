@@ -3,6 +3,7 @@
 // about 8 km, the gauge is under the speedometer, and with an empty tank the engine stops. Drive
 // under the roof next to a pump, stop and press E to fill up (€1.45 a litre, 50 litres a tank).
 import * as THREE from 'three';
+import { CAR_COLOURS, pickCarType } from './cars.js';
 
 const STATIONS = [
   [1, -762], [204, -883], [825, -1013], [-170, -1328], [-295, -1299], [-433, 332], [-1374, -1082], [263, -2235],
@@ -46,7 +47,30 @@ export class Fuel {
       const sign = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 0.12), [white, white, white, white, signMat, signMat]); sign.position.set(0, 4.6, 9); g.add(sign);
       this.scene.add(g);
     }
-    this.filling = null; this.warned = false;
+    this.filling = null; this.warned = false; this.carT = 0;
+    this.driving.standing = this.driving.standing || [];
+  }
+  // a car standing at a pump, its driver waiting beside it (you can take it: full tank, but it's stealing)
+  standingCars(dt) {
+    if ((this.carT -= dt) > 0) return;
+    this.carT = 1;
+    const P = this.player.pos, list = this.driving.standing;
+    for (const s of this.stations) {
+      const d = Math.hypot(s.x - P.x, s.z - P.z);
+      if (s.car && !list.includes(s.car)) { s.car = null; s.cool = 120; } // somebody drove it away
+      if (s.cool > 0) { s.cool -= 1; continue; }
+      if (!s.car && d < 260) {
+        const c = Math.cos(s.ry), sn = Math.sin(s.ry);
+        const o = { t: pickCarType(Math.random()), c: CAR_COLOURS[Math.floor(Math.random() * CAR_COLOURS.length)], x: s.x + c * 2.2 + sn * 1.75, z: s.z - sn * 2.2 + c * 1.75, ry: s.ry, fuel: 1 };
+        o.mesh = this.driving.makeMesh(o.t, o.c); o.mesh.position.set(o.x, 0, o.z); o.mesh.rotation.set(0, o.ry, 0, 'YXZ');
+        list.push(o); s.car = o;
+        if (this.life) { const p = this.life.addFriend(s.x + c * 2.2 + sn * 3.3, s.z - sn * 2.2 + c * 3.3, null, null); if (p) { p.hello = 'Kalimera! Just filling up my car. ⛽ Fuel is so expensive these days!'; s.person = p; } }
+      } else if (s.car && d > 420) {
+        this.scene.remove(s.car.mesh); s.car.mesh.material.dispose();
+        list.splice(list.indexOf(s.car), 1); s.car = null;
+        if (s.person && this.life) { const i = this.life.people.indexOf(s.person); if (i >= 0) this.life.people.splice(i, 1); s.person = null; }
+      }
+    }
   }
   noFuel(c) { return c.fuel !== undefined && c.fuel <= 0; }
   near() {
@@ -67,6 +91,7 @@ export class Fuel {
     return true;
   }
   update(dt) {
+    this.standingCars(dt);
     const c = this.driving.car, f = this.filling;
     if (f) {
       f.t += dt;

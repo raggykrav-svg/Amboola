@@ -172,7 +172,7 @@ async function boot() {
     taxi = new Taxi({ scene, router, jobs, player, wallet, sound, police, U: mats.U, places: () => taxiPlaces(), ui: { flash, toast: showToast } });
     lights = new Lights({ scene, city, jobs, player, driving, police, ui: { flash } });
     Object.assign(phone, { taxi, city, inside: () => !!home.inside });
-    fuel = new Fuel({ scene, city, jobs, player, driving, wallet, sound, gaugeEl: $('fuel'), ui: { flash, toast: showToast } });
+    fuel = new Fuel({ scene, city, jobs, player, driving, life, wallet, sound, gaugeEl: $('fuel'), ui: { flash, toast: showToast } });
     driving.noFuel = (c) => fuel.noFuel(c);
     driving.extra = (x, z, fn) => { police.colliders(x, z, fn); market.colliders(x, z, fn); taxi.colliders(x, z, fn); };
     police.onEscape = (peak) => {
@@ -571,7 +571,7 @@ function interact() {
   if (!f) return;
   driving.enter(f, player);
   flash(`${['Hatchback', 'Saloon', 'SUV', 'Pickup', 'Van'][f.o.t]} · ` + (isTouch ? 'stick to drive · hold ⤒ to drift · 🚶 get out' : 'W drive · Space handbrake · E get out'));
-  if (f.src === 'parked') { // somebody else's car: did anyone see you take it?
+  if (f.src === 'parked' || f.src === 'standing') { // somebody else's car: did anyone see you take it?
     const P = player.pos;
     const people = life.people.filter((p) => p.x !== undefined && p.down === undefined && Math.hypot(p.x - P.x, p.z - P.z) < 22).length;
     const cop = police.cars.some((pc) => pc.sees && Math.hypot(pc.c.x - P.x, pc.c.z - P.z) < 70);
