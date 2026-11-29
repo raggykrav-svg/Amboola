@@ -295,7 +295,7 @@
   <div class="titleL">
     <div class="logo big"><span>Amboola</span><b>MTB</b></div>
     <div class="tag">Big Mountain Finals</div>
-    <p class="lede">Five finals on five mountains: a red desert ridge, a steep pine forest, the Alps, a smoking volcano and a frozen peak. Huge jumps, cliff drops and tricks. Land it clean, or the helicopter takes you to the hospital.</p>
+    <p class="lede">Eight finals on eight mountains: a red desert ridge, a steep pine forest, the Alps, a smoking volcano, a frozen peak, a green gorge, a pink mesa at dusk and the knife-edge ridges of Thunder Ridge. Huge jumps, cliff drops and tricks. Land it clean, or the helicopter takes you to the hospital.</p>
     <div class="menu">
       <button class="btn primary big" data-act="finals">Finals</button>
       <button class="btn big" data-act="free">Free ride</button>
@@ -682,14 +682,14 @@ const VENUES = [
     pts: [[0, -26], [0, 0], [4, 40], [-6, 95], [-24, 150], [-30, 210], [-14, 270], [12, 325], [30, 385], [32, 450], [16, 515], [-6, 575], [-14, 640], [-4, 705], [16, 765], [28, 825], [30, 885], [30, 950], [30, 1010], [30, 1075]],
     feats: [
       { t: 'start', s: 0, len: 12, h: 3.2, roll: 16 },
-      { t: 'kick', s: 74, lip: 1.4, ang: 22, vmax: 12.5, name: 'Warm-up kicker' },
-      { t: 'drop', s: 150, ang: 4, vmax: 9, spend: 3, name: 'First drop' },
-      { t: 'kick', s: 238, lip: 1.8, ang: 22, vmax: 13, spend: 3, name: 'Ridge step-down' },
-      { t: 'kick', s: 336, lip: 2.2, ang: 25, vmax: 15, canyon: { depth: 26 }, name: 'Canyon gap', crowd: 1 },
-      { t: 'kick', s: 446, lip: 2.4, ang: 26, vmax: 14.5, wood: true, spend: 4, name: 'The Sender', crowd: 1 },
-      { t: 'drop', s: 562, ang: 4, vmax: 10, spend: 7, name: 'The Big One' },
-      { t: 'kick', s: 660, lip: 1.5, ang: 22, vmax: 12.5, name: 'Spine kicker' },
-      { t: 'drop', s: 745, ang: 6, vmax: 9.5, spend: 2.5, name: 'Ledge drop' },
+      { t: 'kick', s: 74, lip: 1.4, ang: 27, vmax: 15.5, name: 'Warm-up kicker' },
+      { t: 'drop', s: 150, ang: 4, vmax: 11, spend: 5, name: 'First drop' },
+      { t: 'kick', s: 238, lip: 1.8, ang: 27, vmax: 16, spend: 3, name: 'Ridge step-down' },
+      { t: 'kick', s: 336, lip: 2.2, ang: 25, vmax: 13.7, canyon: { depth: 26 }, name: 'Canyon gap', crowd: 1 },
+      { t: 'kick', s: 446, lip: 2.4, ang: 31, vmax: 11.4, wood: true, spend: 4, name: 'The Sender', crowd: 1 },
+      { t: 'drop', s: 562, ang: 4, vmax: 12, spend: 9, name: 'The Big One' },
+      { t: 'kick', s: 660, lip: 1.5, ang: 22, vmax: 10.5, name: 'Spine kicker' },
+      { t: 'drop', s: 745, ang: 6, vmax: 11.5, spend: 4.5, name: 'Ledge drop' },
       { t: 'kick', s: 880, lip: 2.6, ang: 33, vmax: 16, land: 1.6, spend: 3, name: 'Flip jump', crowd: 2 },
       { t: 'finish', s: 1e9, end: 64 },
     ],
@@ -720,18 +720,18 @@ const VENUES = [
     feats: [
       { t: 'start', s: 0, len: 10, h: 2.6, roll: 14 },
       { t: 'rock', s: 50, len: 42, amp: 0.13 },
-      { t: 'kick', s: 125, lip: 1.4, ang: 20, vmax: 13, name: 'First hit' },
+      { t: 'kick', s: 125, lip: 1.4, ang: 24, vmax: 13, name: 'First hit' },
       { t: 'drop', s: 205, ang: 4, vmax: 9, spend: 2.5, name: 'Rock drop' },
       { t: 'roots', s: 300, len: 40 },
-      { t: 'kick', s: 395, lip: 1.8, ang: 22, vmax: 12.5, spend: 2.5, name: 'Step-down' },
+      { t: 'kick', s: 395, lip: 1.8, ang: 27, vmax: 15.5, spend: 2.5, name: 'Step-down' },
       { t: 'rock', s: 500, len: 52, amp: 0.17 },
-      { t: 'kick', s: 640, lip: 2.2, ang: 24, vmax: 14, road: true, name: 'Road gap', crowd: 2 },
+      { t: 'kick', s: 640, lip: 2.2, ang: 29, vmax: 15.1, road: true, name: 'Road gap', crowd: 2 },
       { t: 'kick', s: 760, lip: 2.4, ang: 25, vmax: 10.6, wood: true, name: 'The Big Hit', crowd: 1 },
-      { t: 'drop', s: 852, ang: 5, vmax: 9.5, spend: 4, name: 'Cliff drop' },
+      { t: 'drop', s: 852, ang: 5, vmax: 11.5, spend: 6, name: 'Cliff drop' },
       { t: 'roots', s: 930, len: 35 },
       { t: 'rock', s: 975, len: 40, amp: 0.15 },
-      { t: 'kick', s: 1045, lip: 2, ang: 22, vmax: 13.5, name: 'Tabletop' },
-      { t: 'kick', s: 1150, lip: 2.6, ang: 26, vmax: 16, spend: 0.5, name: 'Finish jump', crowd: 2 },
+      { t: 'kick', s: 1045, lip: 2, ang: 27, vmax: 15.4, name: 'Tabletop' },
+      { t: 'kick', s: 1150, lip: 2.6, ang: 31, vmax: 14.4, spend: 0.5, name: 'Finish jump', crowd: 2 },
       { t: 'finish', s: 1e9, end: 70 },
     ],
     veg: 'forest', tape: true,
@@ -760,16 +760,16 @@ const VENUES = [
     pts: [[0, -26], [0, 0], [18, 60], [56, 108], [106, 140], [156, 176], [182, 232], [172, 296], [134, 346], [80, 382], [32, 422], [2, 476], [-8, 540], [10, 602], [48, 650], [92, 690], [118, 746], [114, 810], [86, 860], [42, 900], [8, 950], [-6, 1010], [6, 1074], [38, 1120], [66, 1170], [76, 1234], [66, 1298], [48, 1348], [40, 1400], [40, 1460], [40, 1530], [40, 1600], [40, 1680]],
     feats: [
       { t: 'start', s: 0, len: 12, h: 3, roll: 16 },
-      { t: 'kick', s: 138, lip: 1.4, ang: 20, vmax: 13.5, name: 'Alp kicker' },
+      { t: 'kick', s: 138, lip: 1.4, ang: 25, vmax: 15.6, name: 'Alp kicker' },
       { t: 'roots', s: 230, len: 40 },
-      { t: 'kick', s: 330, lip: 1.8, ang: 22, vmax: 13.5, spend: 2.5, name: 'Step-down' },
+      { t: 'kick', s: 330, lip: 1.8, ang: 27, vmax: 16.5, spend: 2.5, name: 'Step-down' },
       { t: 'rock', s: 420, len: 50, amp: 0.15 },
-      { t: 'drop', s: 560, ang: 5, vmax: 10, spend: 4, name: 'Glacier drop' },
-      { t: 'kick', s: 700, lip: 2.2, ang: 24, vmax: 15.5, road: true, name: 'Ski road gap', crowd: 2 },
+      { t: 'drop', s: 560, ang: 5, vmax: 12, spend: 6, name: 'Glacier drop' },
+      { t: 'kick', s: 700, lip: 2.2, ang: 29, vmax: 14.5, road: true, name: 'Ski road gap', crowd: 2 },
       { t: 'roots', s: 820, len: 40 },
-      { t: 'kick', s: 950, lip: 2, ang: 24, vmax: 14.5, wood: true, spend: 2.5, name: 'Wooden step-down', crowd: 1 },
+      { t: 'kick', s: 950, lip: 2, ang: 29, vmax: 15.1, wood: true, spend: 2.5, name: 'Wooden step-down', crowd: 1 },
       { t: 'rock', s: 1060, len: 40, amp: 0.13 },
-      { t: 'kick', s: 1250, lip: 2.4, ang: 25, vmax: 16, name: 'Final jump 1', crowd: 2 },
+      { t: 'kick', s: 1250, lip: 2.4, ang: 30, vmax: 14.8, name: 'Final jump 1', crowd: 2 },
       { t: 'finish', s: 1e9, end: 70 },
     ],
     veg: 'alpine', tape: true,
@@ -800,12 +800,12 @@ const VENUES = [
     pts: [[0, -26], [0, 0], [-6, 50], [8, 110], [26, 170], [30, 235], [12, 300], [-14, 360], [-26, 425], [-16, 490], [8, 550], [24, 615], [20, 680], [2, 745], [-8, 810], [0, 870], [6, 930], [6, 990], [6, 1060]],
     feats: [
       { t: 'start', s: 0, len: 12, h: 3.4, roll: 18 },
-      { t: 'kick', s: 80, lip: 1.6, ang: 26, vmax: 14, name: 'Lava kicker' },
-      { t: 'drop', s: 170, ang: 5, vmax: 11, spend: 4, name: 'Obsidian drop' },
-      { t: 'kick', s: 265, lip: 2.4, ang: 30, vmax: 14, canyon: { depth: 32 }, name: 'Crater gap', crowd: 1 },
+      { t: 'kick', s: 80, lip: 1.6, ang: 31, vmax: 15, name: 'Lava kicker' },
+      { t: 'drop', s: 170, ang: 5, vmax: 9, spend: 4, name: 'Obsidian drop' },
+      { t: 'kick', s: 265, lip: 2.4, ang: 35, vmax: 12, canyon: { depth: 32 }, name: 'Crater gap', crowd: 1 },
       { t: 'kick', s: 385, lip: 2.6, ang: 26, vmax: 10, spend: 6, name: 'Mega Sender', crowd: 1 },
-      { t: 'drop', s: 495, ang: 4, vmax: 12, spend: 8, name: 'The Abyss' },
-      { t: 'kick', s: 690, lip: 2.6, ang: 32, vmax: 14, land: 1.8, spend: 4, name: 'Volcano flip', crowd: 2 },
+      { t: 'drop', s: 480, ang: 4, vmax: 12, spend: 9, name: 'The Abyss' },
+      { t: 'kick', s: 690, lip: 2.6, ang: 36, vmax: 13.6, land: 1.8, spend: 4, name: 'Volcano flip', crowd: 2 },
       { t: 'finish', s: 1e9, end: 64 },
     ],
     veg: 'desert', tape: false,
@@ -832,16 +832,133 @@ const VENUES = [
     pts: [[0, -26], [0, 0], [-18, 60], [-56, 108], [-104, 142], [-150, 182], [-172, 240], [-160, 302], [-120, 350], [-66, 386], [-22, 428], [4, 482], [10, 546], [-8, 606], [-46, 652], [-88, 694], [-112, 750], [-106, 814], [-76, 862], [-34, 902], [-2, 952], [10, 1012], [-4, 1076], [-34, 1122], [-60, 1172], [-68, 1236], [-58, 1300], [-44, 1350], [-40, 1400], [-40, 1460], [-40, 1530], [-40, 1600], [-40, 1680]],
     feats: [
       { t: 'start', s: 0, len: 12, h: 3, roll: 16 },
-      { t: 'kick', s: 140, lip: 1.6, ang: 24, vmax: 14, name: 'Ice kicker' },
+      { t: 'kick', s: 140, lip: 1.6, ang: 29, vmax: 15.2, name: 'Ice kicker' },
       { t: 'rock', s: 230, len: 40, amp: 0.12 },
-      { t: 'kick', s: 335, lip: 2, ang: 28, vmax: 15, spend: 3, name: 'Cornice step-down' },
+      { t: 'kick', s: 335, lip: 2, ang: 33, vmax: 13.5, spend: 3, name: 'Cornice step-down' },
       { t: 'drop', s: 560, ang: 6, vmax: 12, spend: 5, name: 'Cornice drop' },
-      { t: 'kick', s: 700, lip: 2.4, ang: 28, vmax: 16, road: true, name: 'Piste gap', crowd: 2 },
-      { t: 'kick', s: 950, lip: 2.4, ang: 28, vmax: 15, wood: true, spend: 3, name: 'Snow Sender', crowd: 1 },
+      { t: 'kick', s: 700, lip: 2.4, ang: 33, vmax: 13.1, road: true, name: 'Piste gap', crowd: 2 },
+      { t: 'kick', s: 950, lip: 2.4, ang: 33, vmax: 14, wood: true, spend: 3, name: 'Snow Sender', crowd: 1 },
       { t: 'kick', s: 1250, lip: 2.8, ang: 30, vmax: 9.5, spend: 1.5, name: 'Big Air finale', crowd: 2 },
       { t: 'finish', s: 1e9, end: 70 },
     ],
     veg: 'alpine', tape: true,
+  },
+  {
+    id: 'gorge', name: 'Emerald Gorge', kind: 'freeride', short: 'Gorge freeride final', seed: 10427,
+    blurb: 'Green cliffs and misty pine slopes above a deep river gorge. The Gorge gap, a bridge gap, the Mist drop and the Emerald Sender.',
+    look: { sunEl: 34, sunAz: 120, turb: 4, ray: 1.6, mie: 0.006, mieG: 0.82, cloud: 0.55, cloudTint: '#f2f6f8', exposure: 0.86,
+      fog: '#a9c0b4', fogD: 0.0011, hemiSky: '#cfe2ee', hemiGround: '#3d5a2a', hemiI: 0.75, sunI: 2.8, sunCol: '#fff4e0', envGround: '#2f4424' },
+    pal: { g1: '#4f7a32', g2: '#6f9a44', r1: '#62665e', r2: '#868a80', r3: '#b4b6a6', d1: '#5a4230', d2: '#7a5a3e', strata: 0.55, snow: 0, flowers: 0.6 },
+    knots: [[-600, 124], [-170, 256], [-60, 278], [0, 270], [160, 224], [320, 176], [480, 128], [620, 82], [740, 42], [840, 15], [905, 3], [960, 0], [2600, 0]],
+    terrain(x, z) {
+      const N = this.N; let h = this.macro(z);
+      const mount = smooth(985, 850, z);
+      h += mount * N.fbm(x / 400 + 5.3, 0.4, 2) * 38;
+      h += mount * (N.ridge(x / 110 + N(z / 260, 2.4) * 0.6, z / 400, 2) - 0.55) * 40;
+      h += mount * N.fbm(x / 34, z / 34, 3) * 4;
+      const st = 7, tf = h / st, fl = Math.floor(tf);
+      h = lerp(h, (fl + smooth(0.62, 0.95, tf - fl)) * st, 0.45 * mount);
+      h += (1 - mount) * N(x / 60, z / 60) * 1.2;
+      h += smooth(320, 650, Math.abs(x - 10)) * (120 + N.ridge(z / 420, x / 500, 2) * 150);
+      h += smooth(1350, 1800, z) * (140 + N(x / 400, 4.4) * 70);
+      return h;
+    },
+    hw: 3.0, mg: 8, spur: [[24, 330, 12], [380, 760, 10]],
+    pts: [[0, -26], [0, 0], [6, 50], [-8, 110], [-26, 170], [-30, 235], [-12, 300], [14, 360], [26, 425], [16, 490], [-8, 550], [-24, 615], [-20, 680], [-2, 745], [8, 810], [0, 870], [-6, 930], [-6, 990], [-6, 1060]],
+    feats: [
+      { t: 'start', s: 0, len: 12, h: 3.4, roll: 18 },
+      { t: 'kick', s: 80, lip: 1.6, ang: 28, vmax: 13.7, name: 'Moss kicker' },
+      { t: 'drop', s: 170, ang: 4, vmax: 10, spend: 5, name: 'Waterfall drop' },
+      { t: 'kick', s: 265, lip: 2.4, ang: 30, vmax: 14, canyon: { depth: 34 }, name: 'Gorge gap', crowd: 1 },
+      { t: 'kick', s: 390, lip: 2, ang: 28, vmax: 14, spend: 4, name: 'Fern step-down' },
+      { t: 'kick', s: 500, lip: 2.2, ang: 29, vmax: 14, road: true, name: 'Bridge gap', crowd: 2 },
+      { t: 'drop', s: 620, ang: 4, vmax: 11, spend: 7, name: 'Mist drop' },
+      { t: 'kick', s: 720, lip: 2.6, ang: 32, vmax: 14, wood: true, spend: 3, name: 'Emerald Sender', crowd: 1 },
+      { t: 'kick', s: 870, lip: 2.6, ang: 34, vmax: 13.8, land: 1.8, spend: 3, name: 'Gorge flip', crowd: 2 },
+      { t: 'finish', s: 1e9, end: 64 },
+    ],
+    veg: 'forest', tape: false,
+  },
+  {
+    id: 'mesa', name: 'Moon Mesa', kind: 'freeride', short: 'Dusk freeride final', seed: 11519,
+    blurb: 'Pink sandstone towers in the dusk light. The Moon gap, the Giant step-down, the Star drop and the Moon Sender.',
+    look: { sunEl: 9, sunAz: 275, turb: 3, ray: 3.0, mie: 0.009, mieG: 0.88, cloud: 0.3, cloudTint: '#ffc2d6', exposure: 1.0,
+      fog: '#b89cb6', fogD: 0.00045, hemiSky: '#cdb8ff', hemiGround: '#7a4a5a', hemiI: 0.72, sunI: 2.5, sunCol: '#ffb88e', envGround: '#5a3a44' },
+    pal: { g1: '#c48a78', g2: '#ddb09a', r1: '#a3645e', r2: '#cf9886', r3: '#f2dac8', d1: '#b47862', d2: '#d29a7e', strata: 1, snow: 0, flowers: 0 },
+    knots: [[-600, 130], [-170, 262], [-60, 284], [0, 276], [160, 228], [320, 178], [480, 128], [620, 80], [740, 41], [840, 14], [905, 3], [960, 0], [2600, 0]],
+    terrain(x, z) {
+      const N = this.N; let h = this.macro(z);
+      const mount = smooth(985, 850, z);
+      h += mount * N.fbm(x / 480 + 2.2, 0.9, 2) * 42;
+      h += mount * (N.ridge(x / 92 + N(z / 280, 0.7) * 0.7, z / 400, 2) - 0.55) * 46;
+      h += mount * N.fbm(x / 36, z / 36, 3) * 4;
+      const st = 9, tf = h / st, fl = Math.floor(tf);
+      h = lerp(h, (fl + smooth(0.7, 0.95, tf - fl)) * st, 0.65 * mount);
+      h += (1 - mount) * N(x / 70, z / 70) * 1.1;
+      const side = Math.min(1, smooth(300, 560, Math.abs(x - 10)) + smooth(1350, 1750, z));
+      if (side > 0.001) {
+        const m = N(x / 480 + 3.3, z / 480 - 5.1);
+        let mh = smooth(0.05, 0.15, m) * (150 + 80 * N(x / 300, z / 300)) + N.fbm(x / 60, z / 60, 2) * 5;
+        const t2 = mh / 12, f2 = Math.floor(t2); mh = (f2 + smooth(0.6, 0.92, t2 - f2)) * 12 * 0.75 + mh * 0.25;
+        h = Math.max(h, lerp(h, mh, side));
+      }
+      return h;
+    },
+    hw: 3.0, mg: 8, spur: [[24, 330, 12], [380, 760, 10]],
+    pts: [[0, -26], [0, 0], [-4, 40], [6, 95], [24, 150], [30, 210], [14, 270], [-12, 325], [-30, 385], [-32, 450], [-16, 515], [6, 575], [14, 640], [4, 705], [-16, 765], [-28, 825], [-30, 885], [-30, 950], [-30, 1010], [-30, 1075]],
+    feats: [
+      { t: 'start', s: 0, len: 12, h: 3.4, roll: 18 },
+      { t: 'kick', s: 80, lip: 1.6, ang: 28, vmax: 13.5, name: 'Dust kicker' },
+      { t: 'drop', s: 165, ang: 4, vmax: 10, spend: 5, name: 'Mesa drop' },
+      { t: 'kick', s: 260, lip: 2.4, ang: 32, vmax: 14, canyon: { depth: 36 }, name: 'Moon gap', crowd: 1 },
+      { t: 'kick', s: 380, lip: 2.6, ang: 30, vmax: 14, spend: 7, name: 'Giant step-down', crowd: 1 },
+      { t: 'drop', s: 500, ang: 4, vmax: 12, spend: 9, name: 'Star drop' },
+      { t: 'kick', s: 590, lip: 2, ang: 28, vmax: 14, name: 'Double up' },
+      { t: 'kick', s: 700, lip: 2.8, ang: 34, vmax: 14.3, wood: true, spend: 4, name: 'Moon Sender', crowd: 1 },
+      { t: 'kick', s: 860, lip: 2.6, ang: 35, vmax: 12.9, land: 1.8, spend: 3, name: 'Big Moon flip', crowd: 2 },
+      { t: 'finish', s: 1e9, end: 64 },
+    ],
+    veg: 'desert', tape: false,
+  },
+  {
+    id: 'ridge', name: 'Thunder Ridge', kind: 'freeride', short: 'Big-mountain freeride final', seed: 12611,
+    blurb: 'Knife-edge ridges of pale desert shale, the steepest mountain in the game. Huge drops, a canyon gap, a wooden drop, The Cliff and a flip off the final ridge.',
+    look: { sunEl: 48, sunAz: 200, turb: 2.2, ray: 1.1, mie: 0.004, mieG: 0.8, cloud: 0.15, cloudTint: '#fff8ee', exposure: 0.8,
+      fog: '#e6d3bc', fogD: 0.0003, hemiSky: '#bcd2ff', hemiGround: '#a4774f', hemiI: 0.62, sunI: 3.4, sunCol: '#fff2de', envGround: '#7a5434' },
+    pal: { g1: '#b98a64', g2: '#d4ab82', r1: '#8c5a40', r2: '#b07a58', r3: '#e8d2b4', d1: '#a8774f', d2: '#c99a6e', strata: 1, snow: 0, flowers: 0 },
+    knots: [[-600, 150], [-170, 300], [-60, 330], [0, 322], [160, 264], [320, 208], [480, 152], [620, 100], [740, 55], [840, 20], [905, 4], [960, 0], [2600, 0]],
+    terrain(x, z) {
+      const N = this.N; let h = this.macro(z);
+      const mount = smooth(985, 850, z);
+      h += mount * N.fbm(x / 420 + 6.1, 0.3, 2) * 46;
+      h += mount * (N.ridge(x / 80 + N(z / 240, 5.2) * 0.8, z / 380, 2) - 0.55) * 62;
+      h += mount * N.fbm(x / 30, z / 30, 3) * 4.5;
+      const st = 7.5, tf = h / st, fl = Math.floor(tf);
+      h = lerp(h, (fl + smooth(0.64, 0.95, tf - fl)) * st, 0.6 * mount);
+      h += (1 - mount) * N(x / 70, z / 70) * 1.1;
+      const side = Math.min(1, smooth(300, 560, Math.abs(x - 10)) + smooth(1350, 1750, z));
+      if (side > 0.001) {
+        const m = N(x / 500 + 1.9, z / 500 - 6.6);
+        let mh = smooth(0.05, 0.2, m) * (170 + 90 * N(x / 300, z / 300)) + N.fbm(x / 60, z / 60, 2) * 6;
+        const t2 = mh / 10, f2 = Math.floor(t2); mh = (f2 + smooth(0.55, 0.9, t2 - f2)) * 10 * 0.7 + mh * 0.3;
+        h = Math.max(h, lerp(h, mh, side));
+      }
+      return h;
+    },
+    hw: 2.8, mg: 8, spur: [[24, 330, 14], [380, 820, 12]],
+    pts: [[0, -26], [0, 0], [-6, 45], [8, 100], [28, 155], [34, 215], [18, 275], [-8, 330], [-28, 390], [-30, 455], [-12, 515], [12, 575], [22, 640], [10, 705], [-12, 765], [-22, 825], [-20, 885], [-16, 950], [-16, 1010], [-16, 1075]],
+    feats: [
+      { t: 'start', s: 0, len: 12, h: 3.6, roll: 18 },
+      { t: 'drop', s: 70, ang: 4, vmax: 10, spend: 5, name: 'Ridge drop' },
+      { t: 'kick', s: 160, lip: 1.8, ang: 28, vmax: 14, name: 'Shale kicker' },
+      { t: 'kick', s: 355, lip: 2.4, ang: 32, vmax: 14, canyon: { depth: 40 }, name: 'Canyon gap', crowd: 1 },
+      { t: 'kick', s: 470, lip: 2, ang: 22, vmax: 13, wood: true, spend: 6, name: 'Wooden drop', crowd: 1 },
+      { t: 'drop', s: 575, ang: 4, vmax: 12, spend: 10, name: 'The Cliff', crowd: 1 },
+      { t: 'kick', s: 720, lip: 2, ang: 30, vmax: 14, spend: 5, name: 'Ridge step-down' },
+      { t: 'kick', s: 860, lip: 2.6, ang: 35, vmax: 14, land: 1.8, spend: 3, name: 'Final flip', crowd: 2 },
+      { t: 'finish', s: 1e9, end: 64 },
+    ],
+    veg: 'desert', tape: false,
   },
 ];
 const VBY = Object.fromEntries(VENUES.map(v => [v.id, v]));
@@ -1090,7 +1207,8 @@ function sim1D(P, i0, v0, i1, opt = {}) {
     }
     const cs = 1 / Math.sqrt(1 + m1 * m1), sn = m1 * cs, Ls = DS / cs;
     let a = -GRAV * sn - SIM.crr * GRAV * cs - SIM.kd * v * v;
-    if (opt.pedal && v < 11 && sn > -0.12) a += 260 / (95 * Math.max(v, 2));
+    if (opt.pedal === 'par') { if (v < 11 && sn > -0.12) a += 260 / (95 * Math.max(v, 2)); }   // a steady rider (par time and rivals)
+    else if (opt.pedal && v < 15 && sn > -0.12) a += 560 / (95 * Math.max(v, 2));   // the bike pedals hard (conservative)
     v = Math.sqrt(Math.max(0.3, v * v + 2 * a * Ls));
     const k = Math.abs(T.K[i]); if (k > 1e-4) v = Math.min(v, Math.sqrt(SIM.alat / k));
     if (opt.cap && opt.cap[i] > 0) v = Math.min(v, opt.cap[i]);
@@ -1251,9 +1369,9 @@ function buildFeatures(V) {
   }
   // speed along the whole track (for banking) and the par time
   T.VSIM = new Float32Array(n);
-  const r = sim1D(P, 2, 1.5, Math.round(T.finishS / DS), { pedal: true, cap: T.CAP, log: T.VSIM });
+  sim1D(P, 2, 1.5, Math.round(T.finishS / DS), { pedal: true, cap: T.CAP, log: T.VSIM });
   for (let i = 1; i < n; i++) if (!T.VSIM[i]) T.VSIM[i] = T.VSIM[i - 1];
-  T.par = r.t;
+  T.par = sim1D(P, 2, 1.5, Math.round(T.finishS / DS), { pedal: 'par', cap: T.CAP }).t;
   // split points at a quarter, half and three quarters, outside any jump
   T.splits = [0.27, 0.52, 0.77].map(fr => {
     let s = T.finishS * fr;
@@ -2375,7 +2493,7 @@ function ik2(a, c, l1, l2, pole, b, cOut) {
 //  the ground. Yaw follows the steering on the ground (bicycle model) and is free in the air.
 //  Tyres: grip circle per wheel; the lateral force stops sideways sliding up to the grip limit.
 // =====================================================================================================
-const BK = { m: 95, Ip: 30, ax: [-0.62, 0.66], ay: -0.66, r: 0.37, trav: [0.21, 0.2], k: [9400, 8800], c: [1150, 980], kb: 160000, cb: 5200, cda: 0.62, crr: 0.045, mu: 1.05, pmax: 950 };
+const BK = { m: 95, Ip: 30, ax: [-0.62, 0.66], ay: -0.66, r: 0.37, trav: [0.21, 0.2], k: [9400, 8800], c: [1150, 980], kb: 160000, cb: 5200, cda: 0.5, crr: 0.045, mu: 1.05, pmax: 1900 };
 const SURF_MU = [0.9, 1.05, 1.12];            // natural ground, track dirt, wood
 const B = {
   p: V3(), v: V3(), yaw: 0, pitch: 0, roll: 0, wp: 0, wy: 0,
@@ -2423,7 +2541,7 @@ function bikeStep(h, inp) {
   _F.set(0, -BK.m * GRAV, 0);
   let tq = 0, contacts = 0;
   const sp = B.v.length();
-  _F.addScaledVector(B.v, -0.5 * 1.2 * BK.cda * sp * (inp.tuck ? 0.7 : 1));
+  _F.addScaledVector(B.v, -0.5 * 1.2 * BK.cda * sp * (inp.tuck ? 0.55 : 1));
   _wv.copy(rt).multiplyScalar(B.wp); _wv.y += B.wy;
   // riders get behind the saddle on steep ground: the wheels move forward relative to the body
   const shift = clamp(-Math.sin(B.pitch) * 0.32, -0.1, 0.22) + CTL.brake * 0.1;
@@ -2459,7 +2577,14 @@ function bikeStep(h, inp) {
     const vt = _vc.dot(_t), vl = _vc.dot(_l);
     const lim = BK.mu * SURF_MU[GW.surf] * Fs;
     let Fl = 0;
-    if (w === 0 && inp.pedal > 0) Fl += inp.pedal * Math.min(BK.pmax / Math.max(2.5, vt), 650);
+    if (w === 0 && inp.pedal > 0) {
+      // full power only at speed (no loop-outs at the start), and a big push at high speed so you can reach 120 km/h
+      const av = Math.abs(vt), base = Math.min(BK.pmax * (0.5 + 0.5 * smooth(8, 14, av)) / Math.max(2.5, vt), 650);
+      Fl += inp.pedal * base;
+      // the extra push acts through the bike's centre (no wheelies or loop-outs at high speed)
+      const boost = Math.max(0, 720 * smooth(13, 19, av) * (1 - smooth(33.5, 36.5, av)) - base);
+      if (boost > 0 && vt > 0 && inp.boost) _F.addScaledVector(_t, inp.pedal * boost);
+    }
     if (inp.brake > 0) { const bf = Math.min(inp.brake * (w === 1 ? 0.42 : 0.52) * 1.1 * Fs, inp.brake * BK.m * GRAV * (w === 1 ? 0.26 : 0.34)); Fl -= Math.sign(vt) * Math.min(bf, Math.abs(vt) * BK.m * 0.5 / h); }
     Fl -= BK.crr * Fs * Math.tanh(vt / 0.4);
     Fl = clamp(Fl, -lim, lim);
@@ -2610,18 +2735,45 @@ function prepareControls(dt) {
   CTL.brake = grounded ? back : 0;
   CTL.lean = B.air ? (TR.lockLean ? 0 : fwd) - back : 0;
   CTL.tuck = INP.tuck;
+  // the high-speed push: not on or just before a jump (jumps are built for normal pedalling)
+  { const F = nextFeature(B.s), k = Math.round(B.s / DS); CTL.boost = !(F && F.sR - B.s < 70) && !(T.FEAT[k] >= 0); }
   // speed help: brake to the speed window before a jump, and never above a safe top speed (strong)
-  if (ASSIST.level > 0 && grounded && !RIDE.bot) {
+  if (ASSIST.level > 0 && grounded && (!RIDE.bot || RIDE.botFlat)) {
     const F = nextFeature(B.s);
-    if (F && F.sR - B.s < 60 && F.sR - B.s > -2) {
+    if (F && F.sR - B.s < 60 && B.s < F.sL) {          // from 60 m out right up to the lip
       const hold = holdSpeed(F, lerp(F.lo, F.hi, 0.45)), holdLo = holdSpeed(F, F.lo + 0.2);
       if (sp > hold + 0.3) CTL.brake = Math.max(CTL.brake, clamp((sp - hold) * 0.8, 0, 1));
       if (ASSIST.level === 2 && sp < holdLo && F.sR - B.s > 3) CTL.pedal = Math.max(CTL.pedal, 1);
+      if (sp > hold) CTL.pedal = 0;
     }
-    const top = ASSIST.level === 2 ? 16 : 20;
+    // look ahead: the speed you can still brake down from for corners, rock gardens, crests and the next jump
+    { const Fc = featAt(B.s);                         // on a take-off ramp: pedal only if you are slower than that jump needs
+      if (Fc && Fc.vD && B.s < Fc.sL && sp > lerp(Fc.lo, Fc.hi, 0.45) - 0.4) CTL.pedal = 0; }
+    const allow = assistAllow(F);
+    if (sp > allow - 1) CTL.pedal = 0;
+    if (sp > allow) CTL.brake = Math.max(CTL.brake, clamp((sp - allow) * 0.5 + 0.3, 0, 1));
+    const top = 36.5;                                  // about 130 km/h
     if (sp > top) CTL.brake = Math.max(CTL.brake, clamp((sp - top) * 0.5, 0, 1));
   }
-  // pop: hold to load the suspension, let go to jump
+  // riding help at high speed: the fastest you may go now and still slow down in time (about 4 m/s² of braking)
+function assistAllow(F) {
+  const k0 = Math.round(B.s / DS), DEC = 4;
+  let allow = 99;
+  const lim = (x, c) => { allow = Math.min(allow, Math.sqrt(c * c + 2 * DEC * Math.max(0, x))); };
+  for (let x = 4; x <= 170; x += 2) {
+    const i = k0 + Math.round(x / DS); if (i < 2 || i >= T.n - 2) break;
+    const kk = Math.abs(T.K[i]); if (kk > 1e-4) lim(x, Math.sqrt(5 / kk) + 1);           // corners
+    if (T.FL[i] & (F_ROUGH | F_ROOTS)) lim(x, 18);                                       // rock gardens and roots
+    if (T.FEAT[i] < 0) {                                                                // crests that would throw you off
+      const kv = (T.P[i + 4] - 2 * T.P[i] + T.P[i - 4]) / (4 * DS * 4 * DS);
+      if (kv < -0.004) lim(x, Math.sqrt(GRAV * 0.85 / -kv));
+    }
+  }
+  if (F && F.sR - B.s > 0) lim(F.sR - B.s - 55, F.hi + 1);                               // the next jump
+  if (B.dTrack > 2.5) allow = Math.min(allow, lerp(30, 20, smooth(2.5, 5, B.dTrack)));     // drifting off the line
+  return allow;
+}
+// pop: hold to load the suspension, let go to jump
   if (INP.pop && !B.air) { B.preload = Math.min(1, B.preload + dt * 3.2); B.popHeld = true; }
   else if (B.popHeld && !INP.pop) {
     B.popHeld = false;
@@ -2900,11 +3052,13 @@ function botControls() {
   const tp = trackPoint(Math.min(T.L - 1, B.s + la), {});
   const want = Math.atan2(tp.x - B.p.x, tp.z - B.p.z), err = wrapA(want - B.yaw);
   const steer = clamp(-err * 3.2 - B.u * 0.08, -1, 1);
-  let target = 15, v = sp;
+  let target = 16, v = sp;
   const F = nextFeature(B.s);
   if (F && F.sR - B.s < 60) target = holdSpeed(F, lerp(F.lo, F.hi, RIDE.botAim ?? 0.5));
+  else if (F && F.sR - B.s < 110) target = Math.min(target, F.hi + 3);   // don't arrive far too fast
   const k = Math.round(B.s / DS);
   const ka = Math.min(T.n - 1, k + Math.round(la / DS)), kk = Math.abs(T.K[ka]); if (kk > 1e-3 && T.FEAT[ka] < 0) target = Math.min(target, Math.sqrt(8 / kk));
+  if (RIDE.botFlat) return { steer, fwd: 1, back: 0 };
   return { steer, fwd: v < target - 0.4 ? 1 : 0, back: v > target + 0.3 ? clamp((v - target) * 0.6, 0.2, 1) : 0 };
 }
 
@@ -4082,7 +4236,7 @@ function openSettings() {
   p.innerHTML = `<header><h2>Settings</h2><button class="btn icon" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <div class="field"><div class="lab"><span>Graphics</span><b>${qName}</b></div>${segHTML('q', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], qName)}<p class="note">Changing graphics reloads the game.</p></div>
     <div class="field"><div class="lab"><span>Riding help</span></div>${segHTML('assist', [[0, 'Off'], [1, 'Light'], [2, 'Strong']], ASSIST.level)}
-      <p class="note">Light: steers along the line when you let go, brakes to the right speed before jumps and levels the bike in the air. Strong: also pedals for you and holds a safer top speed.</p></div>
+      <p class="note">Light: steers along the line when you let go, brakes to the right speed before jumps and levels the bike in the air. Strong: also pedals for you before jumps.</p></div>
     <div class="field"><div class="lab"><span>Camera</span></div>${segHTML('cam', [[0, 'Chase'], [1, 'Close'], [2, 'Helmet'], [3, 'TV']], CAM.mode)}</div>
     <div class="field"><div class="lab"><span>Speed in</span></div>${segHTML('units', [['kmh', 'km/h'], ['mph', 'mph']], UNITS.mph ? 'mph' : 'kmh')}</div>
     <div class="field"><div class="lab"><span>Sound</span><b>${Math.round(AU.vol * 100)}%</b></div><input type="range" min="0" max="1" step="0.05" value="${AU.vol}" data-vol></div>
@@ -4297,6 +4451,16 @@ function frame(t) {
 }
 
 // ---------------------------------------------------------------- test tools (headless driver)
+// flat out: pedal all the way and never brake yourself (riding help still slows you for jumps), the bot only steers
+function flatOut(maxT = 400, assist = 1) {
+  const keep = GAME.mode, kA = ASSIST.level; GAME.mode = 'test'; ASSIST.level = assist;
+  RIDE.bot = true; RIDE.botFlat = true; RIDE.active = true; RIDE.landLog = []; RIDE.crashLog = [];
+  placeOnTrack(2, 0);
+  let t = 0, top = 0, at = 0;
+  while (t < maxT && B.s < T.finishS && !RIDE.crashLog.length) { rideTick(1 / 60); t += 1 / 60; const v = speedNow(); if (v > top) { top = v; at = B.s; } }
+  RIDE.bot = false; RIDE.botFlat = false; GAME.mode = keep; ASSIST.level = kA;
+  return { kmh: Math.round(top * 3.6), at: Math.round(at), t: +t.toFixed(1), crash: RIDE.crashLog[0] ? `${RIDE.crashLog[0].type} s${RIDE.crashLog[0].s}` : null };
+}
 function botRun(maxT = 400, aim = 0.5) {
   const keep = GAME.mode; GAME.mode = 'test';
   RIDE.bot = true; RIDE.botAim = aim; RIDE.active = true; RIDE.landLog = []; RIDE.crashLog = [];
@@ -4313,15 +4477,24 @@ function calibrate(iters = 2) {
   for (let it = 0; it < iters; it++) {
     RIDE.bot = true; RIDE.botAim = 0.5; RIDE.active = true; RIDE.landLog = []; RIDE.crashLog = [];
     placeOnTrack(2, 0);
-    const want = T.feats.filter(F => F.vD), got = new Map();
+    const want = T.feats.filter(F => F.vD), got = new Map(), lip = new Map();
     let t = 0;
-    while (t < 400 && B.s < T.finishS) { rideTick(1 / 60); t += 1 / 60; for (const F of want) if (!got.has(F) && B.s >= F.sR) got.set(F, speedNow()); }
+    while (t < 400 && B.s < T.finishS) {
+      rideTick(1 / 60); t += 1 / 60;
+      for (const F of want) {
+        if (!got.has(F) && B.s >= F.sR) got.set(F, speedNow());
+        if (!lip.has(F) && B.s >= F.sL - 0.6) lip.set(F, speedNow());
+      }
+    }
     RIDE.bot = false;
     let changed = 0;
     for (const F of want) {
       const v = got.get(F); if (v === undefined) continue;
       const f = VEN.feats.find(x => x.name === F.name);
       if (v < F.lo - 0.15) { f._vcap = Math.round(Math.sqrt(Math.max(30, v * v - (F.vA * F.vA - F.vD * F.vD))) * 0.97 * 10) / 10; changed++; out.push(`${F.name}: ramp ${v.toFixed(1)} < lo ${F.lo.toFixed(1)} -> vmax ${f._vcap}`); }
+      else if (F.t === 'kick' && lip.has(F) && lip.get(F) < F.vD * 0.97) {   // big ramps lose more speed than the model thinks
+        const vl = lip.get(F); f._vcap = Math.round(Math.min(f._vcap || 99, F.vD - 0.6, vl * 1.0) * 10) / 10; changed++; out.push(`${F.name}: lip ${vl.toFixed(1)} < vD ${F.vD.toFixed(1)} -> vmax ${f._vcap}`);
+      }
     }
     if (!changed) break;
     buildTrack(VEN);
@@ -4365,7 +4538,7 @@ async function boot() {
   }
 }
 window.mtb = { THREE, scene, camera, renderer, B, RIDE, TR, CR, CAM, INP, CTL, keys, ASSIST, GAME, HOSP, HELI, RAG, PDMG, STATS, get T() { return T; }, get VEN() { return VEN; },
-  heightAt, groundAt, speedLines, tq, trackPoint, loadVenue, sim1D, botRun, calibrate, placeOnTrack, tick, rideTick, buildTrack, testCrash, crashUntilCard, crashTick, heliStart,
+  heightAt, groundAt, speedLines, flatOut, tq, trackPoint, loadVenue, sim1D, botRun, calibrate, placeOnTrack, tick, rideTick, buildTrack, testCrash, crashUntilCard, crashTick, heliStart,
   selectVenue, startCountdown, toTitle, openVenues, openSettings, openRider, openHelp, showResults, finishRun, goHeli, leaveHospitalTo, respawnHere,
   loadVenueUI: v => loadVenue(v).then(() => { applyDustColor(); toTitle(); window.mtb.ready = true; }),
   pause: v => (paused = v), step: (dt = 1 / 60, n = 1) => { for (let i = 0; i < n; i++) tick(dt); },
