@@ -295,7 +295,7 @@
   <div class="titleL">
     <div class="logo big"><span>Amboola</span><b>MTB</b></div>
     <div class="tag">Big Mountain Finals</div>
-    <p class="lede">Eight finals on eight mountains: a red desert ridge, a steep pine forest, the Alps, a smoking volcano, a frozen peak, a green gorge, a pink mesa at dusk and the knife-edge ridges of Thunder Ridge. Huge jumps, cliff drops and tricks. Land it clean, or the helicopter takes you to the hospital.</p>
+    <p class="lede">Nine finals on nine mountains: a red desert ridge, a steep pine forest, the Alps, a smoking volcano, a frozen peak, a green gorge, a pink mesa at dusk, the knife-edge ridges of Thunder Ridge and Speedy, an 80° wall where you hit 300 km/h. Huge jumps, cliff drops and tricks. Land it clean, or the helicopter takes you to the hospital.</p>
     <div class="menu">
       <button class="btn primary big" data-act="finals">Finals</button>
       <button class="btn big" data-act="free">Free ride</button>
@@ -960,6 +960,40 @@ const VENUES = [
     ],
     veg: 'desert', tape: false,
   },
+  {
+    id: 'speedy', name: 'Speedy', kind: 'dh', short: 'Speed record · 80° wall', seed: 13901, speedy: true, drag: 0.31,
+    blurb: 'An 80° wall of snow and ice, 300 m straight down. Drop in, tuck and hold on: about 300 km/h at the bottom. No jumps, just speed.',
+    look: { sunEl: 26, sunAz: 160, turb: 2, ray: 1.3, mie: 0.004, mieG: 0.8, cloud: 0.2, cloudTint: '#ffffff', exposure: 0.78,
+      fog: '#d8e6f4', fogD: 0.00035, hemiSky: '#dceaff', hemiGround: '#b8c4d4', hemiI: 0.7, sunI: 3.1, sunCol: '#fff8ee', envGround: '#9aa8b8' },
+    pal: { g1: '#eef3f8', g2: '#dbe4ee', r1: '#5d6168', r2: '#7c8088', r3: '#a4a8ae', d1: '#a8b4c2', d2: '#c6d0dc', strata: 0.3, snow: 0, flowers: 0 },
+    knots: [[-600, 935], [0, 934], [700, 0], [2600, 0]],
+    // start deck, a drop-in curve that follows the path you fall along, the 80° wall, a long curve out at the bottom, flat run-out
+    prof(z) {
+      const H0 = 934, c = GRAV / (2 * 16 * 16), dA = Math.tan(80 * D2R) / (2 * c), zA = 10 + dA, hA = H0 - c * dA * dA;
+      const zB = zA + 100 / Math.tan(80 * D2R), hB = hA - 100, R = 500, zC = zB + R * Math.sin(80 * D2R), hC = hB - R * (1 - Math.cos(80 * D2R));
+      if (z < 10) return H0;
+      if (z < zA) return H0 - c * (z - 10) * (z - 10);
+      if (z < zB) return hA - (z - zA) * Math.tan(80 * D2R);
+      if (z < zC) return hC + R - Math.sqrt(Math.max(0, R * R - (zC - z) * (zC - z)));
+      return hC;
+    },
+    terrain(x, z) {
+      const N = this.N; let h = this.prof(Math.max(-40, z));
+      const ax = Math.abs(x);
+      h += smooth(22, 150, ax) * (70 + N.fbm(x / 120, z / 120, 2) * 40);        // the gully walls
+      h += smooth(-40, -260, z) * (120 + N(x / 200, 1.4) * 60);                // the mountain behind the start
+      h += smooth(1900, 2400, z) * 300;
+      h += N.fbm(x / 40, z / 40, 2) * 1.2 * smooth(8, 30, ax);
+      return h;
+    },
+    hw: 4, mg: 10,
+    pts: [[0, -26], [0, 0], [0, 100], [0, 200], [0, 300], [0, 400], [0, 500], [0, 600], [0, 700], [0, 800], [0, 900], [0, 1000], [0, 1100], [0, 1200], [0, 1300], [0, 1400], [0, 1500], [0, 1600], [0, 1700], [0, 1800]],
+    feats: [
+      { t: 'start', s: 0, len: 8, h: 2, roll: 8 },
+      { t: 'finish', s: 1e9, end: 1250 },
+    ],
+    veg: 'alpine', tape: true,
+  },
 ];
 const VBY = Object.fromEntries(VENUES.map(v => [v.id, v]));
 
@@ -1059,8 +1093,12 @@ function buildTrack(V) {
   const raw = new Float64Array(n);
   const q = { i: 0, f: 0, s: 0, u: 0, d: 0 };
   for (let i = 0; i < n; i++) { tq(X[i], Z[i], q); raw[i] = V.terrain(X[i], Z[i]) + shapesAt(X[i], Z[i], q, 0); }
-  const B = gauss(raw, 48);
-  for (let i = 1; i < n; i++) { B[i] = Math.min(B[i], B[i - 1] + 0.04 * DS); B[i] = Math.max(B[i], B[i - 1] - 0.62 * DS); }
+  let B;
+  if (V.prof) B = Float64Array.from(Z, z => V.prof(z));     // a hand-made profile (the speed track's 80° wall)
+  else {
+    B = gauss(raw, 48);
+    for (let i = 1; i < n; i++) { B[i] = Math.min(B[i], B[i - 1] + 0.04 * DS); B[i] = Math.max(B[i], B[i - 1] - 0.62 * DS); }
+  }
   T.B = B; T.P = Float64Array.from(B); T.PD = Float64Array.from(B);
   buildFeatures(V);
   // banked turns for the speed you can carry there
@@ -2508,6 +2546,21 @@ const GW = { pen: 0, n: V3(0, 1, 0), cp: V3(), surf: 0, h: 0 };
 // heading (robust on sharp lips, knuckles and steps). Sets out.pen (along the normal), out.n, out.cp, out.surf.
 function wheelContact(A, out) {
   const fx = Math.sin(B.yaw), fz = Math.cos(B.yaw), r = BK.r;
+  if (VEN.speedy) {
+    // the speed track: a smooth surface up to 80°, so measure the true slope at the wheel and press the circle on that plane
+    const e = 0.3, y0 = heightAt(A.x, A.z, A.y + 0.35), sf = SURF;
+    const m = (heightAt(A.x + fx * e, A.z + fz * e, A.y + 0.35) - heightAt(A.x - fx * e, A.z - fz * e, A.y + 0.35)) / (2 * e);
+    const ex = 0.12, hl = heightAt(A.x - fz * ex, A.z + fx * ex, A.y + 0.35), hr = heightAt(A.x + fz * ex, A.z - fx * ex, A.y + 0.35);
+    const ml = (hl - hr) / (2 * ex);
+    out.n.set(-m * fx + fz * ml, 1, -m * fz - fx * ml).normalize();
+    const dist = (A.y - y0) * out.n.y;                    // the axle's distance from the slope, along its normal
+    const pen = r - dist;
+    if (pen <= 0) return false;
+    out.wall = -9; out.pen = pen;
+    out.cp.set(A.x - out.n.x * dist, A.y - out.n.y * dist, A.z - out.n.z * dist);
+    out.surf = sf; out.h = y0;
+    return true;
+  }
   let best = 0, bo = 0, bg = 0, bs = 0;
   for (let k = -3; k <= 3; k++) {
     const o = k * 0.11, x = A.x + fx * o, z = A.z + fz * o;
@@ -2541,7 +2594,18 @@ function bikeStep(h, inp) {
   _F.set(0, -BK.m * GRAV, 0);
   let tq = 0, contacts = 0;
   const sp = B.v.length();
-  _F.addScaledVector(B.v, -0.5 * 1.2 * BK.cda * sp * (inp.tuck ? 0.55 : 1));
+  _F.addScaledVector(B.v, -0.5 * 1.2 * BK.cda * (VEN.drag || 1) * sp * (inp.tuck ? 0.55 : 1));
+  // the speed track: on an 80° wall gravity hardly presses the bike onto the snow, so glue it on and keep it lined up
+  let glue = 0, glueP = 0;
+  if (VEN.speedy && B.dTrack < 6 && !CR.on) {
+    const i = clamp(Math.round(B.s / DS), 3, T.n - 4), th = Math.atan2(T.P[i + 2] - T.P[i - 2], 4 * DS);
+    const fx = Math.sin(T.PSI[i]), fz = Math.cos(T.PSI[i]);
+    const nx = -fx * Math.sin(th), ny = Math.cos(th), nz = -fz * Math.sin(th);      // the slope's normal
+    const above = (B.p.y - T.P[i]) * Math.cos(th);                                  // height above the snow, along the normal
+    glue = smooth(2.2, 0.8, above);
+    const gl = BK.m * GRAV * Math.max(0, 1.05 - Math.cos(th)) * glue;               // only what gravity lacks on the steep part
+    if (glue > 0) { _F.x -= nx * gl; _F.y -= ny * gl; _F.z -= nz * gl; glueP = th; }
+  }
   _wv.copy(rt).multiplyScalar(B.wp); _wv.y += B.wy;
   // riders get behind the saddle on steep ground: the wheels move forward relative to the body
   const shift = clamp(-Math.sin(B.pitch) * 0.32, -0.1, 0.22) + CTL.brake * 0.1;
@@ -2601,6 +2665,7 @@ function bikeStep(h, inp) {
   if (!contacts) { B.wang[0] += B.v.dot(f) / BK.r * h * 0.995; B.wang[1] += B.v.dot(f) / BK.r * h * 0.995; }
   // pitch: wheel torques, rider input in the air (flips) and a rider's instinct to follow the flight path
   let aP = tq / BK.Ip;
+  if (glue > 0) aP += (wrapA(glueP - B.pitch) * 40 - B.wp * 9) * glue;   // speed track: stay lined up with the slope
   if (!contacts) {
     if (Math.abs(inp.lean) > 0.05) aP += -inp.lean * 17;
     else {
@@ -2736,7 +2801,7 @@ function prepareControls(dt) {
   CTL.lean = B.air ? (TR.lockLean ? 0 : fwd) - back : 0;
   CTL.tuck = INP.tuck;
   // the high-speed push: not on or just before a jump (jumps are built for normal pedalling)
-  { const F = nextFeature(B.s), k = Math.round(B.s / DS); CTL.boost = !(F && F.sR - B.s < 70) && !(T.FEAT[k] >= 0); }
+  { const F = nextFeature(B.s), k = Math.round(B.s / DS); CTL.boost = !VEN.speedy && !(F && F.sR - B.s < 70) && !(T.FEAT[k] >= 0); }
   // speed help: brake to the speed window before a jump, and never above a safe top speed (strong)
   if (ASSIST.level > 0 && grounded && (!RIDE.bot || RIDE.botFlat)) {
     const F = nextFeature(B.s);
@@ -2749,10 +2814,10 @@ function prepareControls(dt) {
     // look ahead: the speed you can still brake down from for corners, rock gardens, crests and the next jump
     { const Fc = featAt(B.s);                         // on a take-off ramp: pedal only if you are slower than that jump needs
       if (Fc && Fc.vD && B.s < Fc.sL && sp > lerp(Fc.lo, Fc.hi, 0.45) - 0.4) CTL.pedal = 0; }
-    const allow = assistAllow(F);
+    const allow = VEN.speedy ? 99 : assistAllow(F);
     if (sp > allow - 1) CTL.pedal = 0;
     if (sp > allow) CTL.brake = Math.max(CTL.brake, clamp((sp - allow) * 0.5 + 0.3, 0, 1));
-    const top = 36.5;                                  // about 130 km/h
+    const top = VEN.speedy ? 99 : 36.5;                // about 130 km/h (no limit on the speed track)
     if (sp > top) CTL.brake = Math.max(CTL.brake, clamp((sp - top) * 0.5, 0, 1));
   }
   // riding help at high speed: the fastest you may go now and still slow down in time (about 4 m/s² of braking)
@@ -2974,11 +3039,13 @@ function chaseCam(dt, close) {
   const dist = (close ? 3.0 : 4.4) - fast * 0.5 + clamp(CAM.acc * 0.16, -0.5, 1.1) + (B.air ? 1.0 : 0);
   const hgt = (close ? 1.3 : 1.8) - fast * 0.65 + (B.air ? 0.7 : 0);
   const want = V3(B.p.x - sy * dist, B.p.y + hgt, B.p.z - cy * dist);
+  if (VEN.speedy && B.v.length() > 3) { const d3 = B.v.clone().normalize(); want.set(B.p.x - d3.x * dist, B.p.y - d3.y * dist + hgt, B.p.z - d3.z * dist); }
   // stay above the ground, and above any hill between the camera and the rider
   let gy = heightAt(want.x, want.z, 1e9);
   for (let k = 1; k <= 3; k++) { const t = k / 4; gy = Math.max(gy, heightAt(lerp(want.x, B.p.x, t), lerp(want.z, B.p.z, t), 1e9) - 1.0 * t); }
   want.y = Math.max(want.y, gy + 1.1);
   const look = V3(B.p.x + sy * 4, B.p.y + 0.55, B.p.z + cy * 4);
+  if (VEN.speedy && B.v.length() > 3) { const d3 = B.v.clone().normalize(); look.set(B.p.x + d3.x * 7, B.p.y + d3.y * 7 + 0.55, B.p.z + d3.z * 7); }
   if (B.air && B.landAt) look.lerp(V3(B.landAt.x, B.landAt.y + 1, B.landAt.z), 0.25);
   if (CAM.snap) { CAM.pos.copy(want); CAM.look.copy(look); CAM.snap = false; }
   CAM.pos.lerp(want, 1 - Math.exp(-(8 + vh * 0.25) * dt));
@@ -3058,7 +3125,7 @@ function botControls() {
   else if (F && F.sR - B.s < 110) target = Math.min(target, F.hi + 3);   // don't arrive far too fast
   const k = Math.round(B.s / DS);
   const ka = Math.min(T.n - 1, k + Math.round(la / DS)), kk = Math.abs(T.K[ka]); if (kk > 1e-3 && T.FEAT[ka] < 0) target = Math.min(target, Math.sqrt(8 / kk));
-  if (RIDE.botFlat) return { steer, fwd: 1, back: 0 };
+  if (RIDE.botFlat || VEN.speedy) return { steer, fwd: 1, back: 0 };   // flat out (and on the speed track, never brake)
   return { steer, fwd: v < target - 0.4 ? 1 : 0, back: v > target + 0.3 ? clamp((v - target) * 0.6, 0.2, 1) : 0 };
 }
 
@@ -3923,7 +3990,8 @@ function rideTick(dt) {
   let k = 0;
   while (RIDE.acc >= PH && k < 40) {
     B.vPrev = vPrevBuf.copy(B.v);
-    bikeStep(PH, CTL); afterStep(PH);
+    const sub = speedNow() > 45 ? 3 : 1;          // very fast (the speed track): smaller steps so the wheels never skip over the snow
+    for (let j = 0; j < sub; j++) { if (j) B.vPrev = vPrevBuf.copy(B.v); bikeStep(PH / sub, CTL); afterStep(PH / sub); if (CR.on) break; }
     RIDE.acc -= PH; k++;
     if (CR.on) { RIDE.acc = 0; break; }
   }
