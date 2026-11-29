@@ -170,6 +170,9 @@ Press **Esc** (pause), then **💥 CRASH: OFF** at the bottom of the menu to tur
 - **Slow motion:** a crash over about 40 km/h plays in slow motion, with **💥 CRASH!** and the impact speed on screen.
 - **Rollovers:** a hard hit on the side of the car flips it into a roll. A huge head-on crash tumbles it over the nose. It can land on its roof, then it rolls back onto its wheels. Other hard hits spin the car round.
 - **A smashed car drives badly:** a crushed front loses power and smokes.
+- **🔥 Fire:**
+  - A really hard crash, about 70 km/h into something solid, sets the car on fire. Flames come out of the engine, black smoke pours off it, you hear it crackle, and it loses power.
+  - Press **R** for the tow truck to put it out. Leave it burning and after 12 seconds the fuel tank **explodes 💥**: a fireball throws the car into the air, blows panels off and leaves it burnt black and totaled.
 - **TOTALED:** crash it badly enough (hitting a building at about 90 km/h is enough) and the car is totaled. It only has a fifth of its power and smokes even when it stands still. Press **R** and the tow truck takes it away and brings it back fixed, for free. You can also repair it in the garage.
 
 Turn crash mode **OFF** and the cars look brand new again, and nothing dents.
