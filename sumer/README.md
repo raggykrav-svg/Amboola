@@ -43,7 +43,8 @@ A walking game in a 3D copy of **Limassol, Cyprus**, made from the real map. It 
 
 - **9 banks** stand where real banks are in Limassol (old town, Molos, Agia Zoni, Neapoli, Germasogeia, Zakaki, Kapsalos, Polemidia, Agios Athanasios), with made-up names. Walk to a bank's green 💰 light and press **E**: the alarm rings and you grab cash for as long as you stay in the circle (up to 12 s, about €300 a second). More money means more stars: 1 star when the alarm goes off, then 2, 3, 4 and 5 stars at €1,200, €2,400, €3,600 and €4,400. When you come out, two or three police cars are waiting on the street outside. **Lose the police and the money is yours; get busted and it's gone.** A robbed bank stays closed for 5 minutes.
 - **Talk to people (T, or 💬 on a phone):** walk up to someone and press T. Pick a question (hi, where should I go, tips, about Limassol, bye) or type your own. People answer with Cypriot greetings, facts about the city, tips about jobs and the police, and can put a famous place on your GPS. They have heard about you if you are wanted.
-- **Challenges (K or 🏆):** 14 goals with euro rewards, saved in the browser: drive a car, finish a taxi shift, the deliveries and the race, talk to 5 people, find 10 places, drive at 150 km/h, drift for 3 s, take a car and lose the police, lose 3 stars, rob a bank and get away, get away with €3,000, reach 5 stars, and have €10,000.
+- **Phone (P or 📱):** while you talk to someone, ask “📱 Your number?”. Most people give it to you (not when the police are after you) and it goes into your phone's contacts with where you met. Call them from the contacts or type the number on the keypad. Friends pick up (not always, and they are sleepy at night) and you pick what to say with the buttons or the keys 1-6: how are you, where should I go (they put a place on your GPS), tips, **let's meet** (they wait for you at a famous place for 5 minutes; get there and they buy you a frappé and give you €30), and when you are wanted **help!** (they send some of the police the wrong way: one star less, never the last one, once every 10 minutes per friend). Now and then a friend calls you (📞 Answer, or P). Hit a friend with your car and they won't talk to you for a while. The numbers are made-up 555-01xx numbers, like in films; 112 answers too, but only for real emergencies.
+- **Challenges (K or 🏆):** 16 goals with euro rewards, saved in the browser: drive a car, finish a taxi shift, the deliveries and the race, talk to 5 people, get 3 phone numbers, meet a friend you called, find 10 places, drive at 150 km/h, drift for 3 s, take a car and lose the police, lose 3 stars, rob a bank and get away, get away with €3,000, reach 5 stars, and have €10,000.
 
 | ![Driving the taxi in the Old Port](media/taxi.jpg) | ![A Cyprus police car](media/police.jpg) |
 |---|---|
@@ -70,6 +71,7 @@ A walking game in a 3D copy of **Limassol, Cyprus**, made from the real map. It 
 | Drone | F (E up, Q down) | | |
 | Talk to someone | T | 💬 | |
 | Time of day | N | 🌅 | Back |
+| Phone | P | 📱 | |
 | Challenges | K | 🏆 | |
 | Menu | Esc | ⏸ | Start |
 

@@ -196,6 +196,18 @@ export class Police {
     if (hit.kind === 'police' && hit.impact > 2) this.addWanted(1, 'You hit a police car!', 'hitpolice');
     else if (hit.kind === 'car' && hit.impact > 9) this.addWanted(1, 'Crash reported to the police', 'crash');
   }
+  // a friend sends some of the police the wrong way: one star less, never the last one
+  lower(n, msg) {
+    if (this.wanted <= 1 || this.busting) return false;
+    this.wanted = Math.max(1, this.wanted - n);
+    this.ui.flash(msg); this.sound.ding();
+    const P = this.player.pos, dist = (pc) => Math.hypot(pc.c.x - P.x, pc.c.z - P.z);
+    const want = Math.min(this.maxCars, this.wanted + (this.wanted >= 3 ? 1 : 0));
+    const chase = this.cars.filter((pc) => pc.mode === 'chase' && !pc.sees).sort((a, b) => dist(b) - dist(a));
+    let nChase = this.cars.filter((pc) => pc.mode === 'chase').length;
+    for (const pc of chase) { if (nChase <= want) break; pc.mode = 'patrol'; pc.route = null; pc.dest = this.jobs.randomSpot(pc.c.x, pc.c.z, 300, 700); nChase--; }
+    return true;
+  }
   escape() {
     this.wanted = 0; this.bustT = 0;
     this.ui.flash('😎 You lost the police!');

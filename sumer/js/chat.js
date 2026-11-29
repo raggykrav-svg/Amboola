@@ -2,7 +2,7 @@
 // city, give tips, and can put a place on your GPS.
 const NAMES = ['Andreas', 'Maria', 'Giorgos', 'Eleni', 'Christos', 'Panayiota', 'Nikos', 'Katerina', 'Michalis', 'Sotiroula', 'Kyriakos', 'Despina', 'Marios', 'Anna', 'Loizos', 'Chrystalla', 'Stelios', 'Androulla'];
 const HELLO = ['Yia sou! Welcome to Limassol!', 'Kalimera! A lovely day for the beach, no?', 'Yia! Are you a tourist? You will love it here.', 'Hello my friend! Have you tried the souvlaki in the old town?', 'Ela! Nice to meet you. What do you need?'];
-const FACTS = [
+export const FACTS = [
   'Limassol is the second-biggest city in Cyprus, and its port is the busiest on the island.',
   'They say King Richard the Lionheart married Berengaria in Limassol in 1191, at the castle.',
   'Every September we have the Wine Festival in the Municipal Garden. Free wine from the villages!',
@@ -14,7 +14,7 @@ const FACTS = [
   'Those white tanks on every roof? Solar water heaters. In Cyprus almost every home has one.',
   'Up in the hills are the Troodos mountains. In winter you can even ski there!',
 ];
-const TIPS = [
+export const TIPS = [
   'The taxi rank by the Old Port always needs drivers. Easy money!',
   'Souvlaki to go in the old town pays tips if you deliver fast.',
   'Careful with speed cameras: above 70 km/h they fine you, and above 100 the police come.',
@@ -24,7 +24,9 @@ const TIPS = [
   'Want to see the whole city? The drone (F) flies high over the roofs.',
   'At night the city lights up. Press N to change the time of day.',
   'The seafront race starts on the Molos. Beat the time for a big prize.',
+  'Ask people for their number (📱) and call them later with P. Friends help you!',
 ];
+const FRIEND_HI = ['Ela! There you are! So good to see you! 😄', 'Yia sou! You came! Let\'s get a frappé. ☕', 'Finally! I was waiting for you. 😄'];
 const BYE = ['Kalo taxidi! Good trip!', 'Yia sou, take care!', 'See you around, filos!', 'Bye bye! Enjoy Limassol.'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -39,7 +41,7 @@ export class Chat {
     this.nameEl.textContent = `💬 ${person.name}`;
     this.log.innerHTML = '';
     this.el.classList.remove('hide');
-    this.say(this.police.wanted ? `Eh! The police are looking for you! ${'★'.repeat(this.police.wanted)}... I didn't see anything, OK?` : pick(HELLO));
+    this.say(person.friend ? pick(FRIEND_HI) : this.police.wanted ? `Eh! The police are looking for you! ${'★'.repeat(this.police.wanted)}... I didn't see anything, OK?` : pick(HELLO));
   }
   close() {
     if (!this.open) return;
@@ -64,6 +66,7 @@ export class Chat {
       this.setGPS(l);
     } else if (kind === 'tip') r = pick(TIPS);
     else if (kind === 'city') r = pick(FACTS);
+    else if (kind === 'num') r = this.onNumber ? this.onNumber(this.person) : 'Sorry, I have no phone!';
     else if (kind === 'bye') { this.say(pick(BYE)); setTimeout(() => this.close(), 900); return; }
     else r = this.reply(text);
     setTimeout(() => this.say(r), 350);
@@ -73,6 +76,7 @@ export class Chat {
     const s = t.toLowerCase();
     const has = (...w) => w.some((x) => s.includes(x));
     if (has('hello', 'hi', 'yia', 'hey', 'kalimera')) return pick(HELLO);
+    if (has('number', 'phone')) return this.onNumber ? this.onNumber(this.person) : 'Sorry, I have no phone!';
     if (has('name')) return `My name is ${this.person.name}. Born and raised in Limassol!`;
     if (has('bank', 'money', 'rob', 'steal')) return 'Money? Work a taxi shift or deliver souvlaki. Robbing banks... the police wait right outside, you know.';
     if (has('police', 'cop')) return 'The police here are quick. If they chase you, break their line of sight and get far away.';

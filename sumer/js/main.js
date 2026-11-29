@@ -20,6 +20,7 @@ import { Police } from './police.js';
 import { Heist } from './heist.js';
 import { Chat } from './chat.js';
 import { Challenges } from './challenges.js';
+import { Phone } from './phone.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -61,7 +62,7 @@ const camera = new THREE.PerspectiveCamera(settings.fov, innerWidth / innerHeigh
 scene.add(camera);
 scene.userData.camera = camera;
 
-let data, city, env, mats, forest, player, painter, minimap, bigmap, props, life, carField, router, driving, jobs, police, heist, chat, challenges;
+let data, city, env, mats, forest, player, painter, minimap, bigmap, props, life, carField, router, driving, jobs, police, heist, chat, challenges, phone;
 let theftPending = false; // a witnessed car theft: lose the police for the challenge
 let witness = null;       // a car theft somebody may report in a moment
 const sound = new Sound(); sound.on = settings.sound; sound.vol = settings.vol;
@@ -127,8 +128,25 @@ async function boot() {
       setGPS: (l) => { if (!jobs.job) jobs.setTarget({ x: l.x, z: l.z }, l.n); },
       onTalk: () => { stats.talks = (stats.talks || 0) + 1; if (stats.talks >= 5) challenges.complete('chat'); },
     });
+    phone = new Phone({
+      el: $('phone'), scr: $('pscr'), ringEl: $('ring'), ringTxt: $('ringtxt'), store, sound, police, jobs, life, player, wallet, found,
+      ui: { flash, toast: showToast }, landmarks: () => landmarks, night: () => timeKey === 'night',
+      where: () => $('street').textContent || 'the street',
+      spot: (x, z) => { const d = heist.door(x, z); return { x: d.dx, z: d.dz }; },
+      setGPS: (p, label) => {
+        if (jobs.job) return;
+        if (p) jobs.setTarget(p, label); else if (jobs.target && /^Meet /.test(jobs.target.label || '')) jobs.setTarget(null);
+      },
+      canRing: () => state === 'play' && !chat.open && !(police.busting > 0),
+      onOpen: () => { if (document.pointerLockElement) document.exitPointerLock(); },
+      onClose: () => { if (state === 'play' && !isTouch && !chat.open) lockPointer(); },
+      onFriend: (n) => { if (n >= 3) challenges.complete('friends'); },
+      onMeet: () => challenges.complete('meet'),
+    });
+    chat.onNumber = (p) => phone.ask(p);
     police.onEscape = (peak) => {
       const cash = heist.escaped();
+      if (cash > 0) phone.lastBank = { n: heist.bank.n, t: Date.now() };
       if (cash > 0) challenges.complete('bank');
       if (cash >= 3000) challenges.complete('bigbank');
       if (peak >= 3) challenges.complete('escape3');
@@ -324,9 +342,10 @@ const keys = new Set();
 let mouseDX = 0, mouseDY = 0;
 const touchIn = { x: 0, y: 0, run: false, jump: false, lookX: 0, lookY: 0 };
 function lockPointer() { if (!isTouch && canvas.requestPointerLock) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* ignore */ } } }
-canvas.addEventListener('click', () => { if (state === 'play' && !document.pointerLockElement && !(chat && chat.open)) lockPointer(); });
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && state === 'play' && !isTouch && !(chat && chat.open)) pause(); });
+canvas.addEventListener('click', () => { if (state === 'play' && !document.pointerLockElement && !(chat && chat.open) && !(phone && phone.open)) lockPointer(); });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && state === 'play' && !isTouch && !(chat && chat.open) && !(phone && phone.open)) pause(); });
 document.addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { mouseDX += e.movementX; mouseDY += e.movementY; } });
+const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space', 'KeyB', 'KeyG'];
 addEventListener('keydown', (e) => {
   if (e.target && e.target.tagName === 'INPUT') { if (e.code === 'Escape') closeChat(); return; }
   if (chat && chat.open) { if (e.code === 'Escape' || e.code === 'KeyT') closeChat(); return; } // chatting: the game waits
@@ -335,6 +354,13 @@ addEventListener('keydown', (e) => {
   if (state === 'map' && (e.code === 'Escape' || e.code === 'KeyM')) { closeMap(); return; }
   if (state === 'menu' && e.code === 'Escape') { resume(); return; }
   if (state !== 'play') return;
+  if (phone && phone.open) { // the phone is open: its keys first; you can still walk and drive
+    if (phone.key(e)) { e.preventDefault(); return; }
+    if (MOVE_KEYS.includes(e.code)) { keys.add(e.code); if (e.code === 'KeyG' && driving.car) sound.horn(true); }
+    if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
+    return;
+  }
+  if (e.code === 'KeyP') { if (!phone.answer()) phone.toggle(); return; }
   if (e.code === 'KeyC') cycleView();
   if (e.code === 'KeyE' && player.mode !== 'drone') interact();
   if (e.code === 'KeyG' && driving.car) sound.horn(true);
@@ -527,6 +553,9 @@ function closeChat() {
   if (state === 'play' && !isTouch) lockPointer();
 }
 $('cclose').onclick = closeChat;
+$('tPhone').onclick = () => { if (state === 'play' && !phone.answer()) phone.toggle(); };
+$('ringYes').onclick = () => phone.answer();
+$('ringNo').onclick = () => phone.decline();
 for (const b of $('copts').children) b.onclick = () => { chat.ask(b.dataset.k, b.textContent); if (!isTouch) $('cin').focus(); };
 $('cform').onsubmit = (e) => { e.preventDefault(); const v = $('cin').value.trim(); if (v) chat.ask('free', v); $('cin').value = ''; };
 function jobHud() {
@@ -556,7 +585,7 @@ function jobHud() {
 }
 function mapExtras() {
   if (!jobs) return null;
-  return { route: jobs.route, goal: jobs.target, markers: jobs.job ? [] : [...jobs.givers, ...heist.markers()], police: police ? police.cars.map((p) => ({ x: p.c.x, z: p.c.z, chase: p.mode === 'chase' })) : [] };
+  return { route: jobs.route, goal: jobs.target, markers: jobs.job ? phone.markers() : [...jobs.givers, ...heist.markers(), ...phone.markers()], police: police ? police.cars.map((p) => ({ x: p.c.x, z: p.c.z, chase: p.mode === 'chase' })) : [] };
 }
 // big messages wait their turn, so a reward never hides another one
 const toastQ = [];
@@ -622,6 +651,7 @@ function tick(dt) {
     life.update(dt, player.pos.x, player.pos.z, player.mode !== 'drone', !!driving.car);
     jobs.update(dt);
     heist.update(dt);
+    phone.update(dt);
     if (witness && (witness.t -= dt) <= 0) {
       if (witness.none) flash('🤫 Nobody saw you take it');
       else { police.addWanted(1, witness.cop ? 'Car theft! A police car saw you' : 'Car theft! Someone saw you and called the police', 'theft'); theftPending = police.wanted > 0; }
@@ -656,7 +686,7 @@ if (settings.fps) $('fps').classList.remove('hide');
 window.sumer = {
   get city() { return city; }, get player() { return player; }, get life() { return life; }, get cars() { return carField; }, get driving() { return driving; }, get jobs() { return jobs; }, get police() { return police; }, get router() { return router; }, wallet, interact: () => interact(), get env() { return env; }, get forest() { return forest; },
   scene, camera, renderer, setTime, startPlay, openMap, closeMap, pause, resume, found, stats, talk, closeChat, openChallenges,
-  get heist() { return heist; }, get chat() { return chat; }, get challenges() { return challenges; },
+  get heist() { return heist; }, get chat() { return chat; }, get challenges() { return challenges; }, get phone() { return phone; },
   state: () => state, tick: (dt) => { tick(dt); draw(); }, step: (dt) => tick(dt), render: () => draw(), get post() { return post; },
   hud: () => { streetT = 0; hudT = 0; updateHud(0.01); },
   warm: () => warmUp(), bigmap: () => bigmap, landmarks: () => landmarks,

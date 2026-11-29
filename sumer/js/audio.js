@@ -182,6 +182,11 @@ export class Sound {
       setTimeout(() => { try { a.o.stop(); a.lfo.stop(); } catch { /* stopped */ } }, 600);
     }
   }
+  // phone: ringing at the other end, your ringtone, hanging up, "not in use" tones
+  ringback() { this.tone(425, 1.0, 0.06); }
+  ringtone() { for (const s of [0, 0.75]) [1319, 1568, 1319, 1568, 1976].forEach((f, i) => this.tone(f, 0.09, 0.07, 'square', s + i * 0.1)); }
+  hangup() { [0, 0.22, 0.44].forEach((at) => this.tone(425, 0.14, 0.06, 'sine', at)); }
+  sit() { [950, 1400, 1800].forEach((f, i) => this.tone(f, 0.3, 0.06, 'sine', i * 0.33)); }
   chirp() { // a short "whoop" when the police notice you
     const ctx = this.ctx; if (!ctx) return;
     const t = ctx.currentTime;

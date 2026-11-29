@@ -73,7 +73,7 @@ input[type=range]{width:150px;accent-color:var(--sea)}
 #miniwrap{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));width:clamp(120px,19vw,196px);height:clamp(120px,19vw,196px);border-radius:50%;overflow:hidden;border:3px solid rgba(255,255,255,.85);box-shadow:0 6px 20px rgba(0,0,0,.35);background:#2a7fa8}
 #mini{width:100%;height:100%;display:block}
 #north{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#e8453c;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center}
-#hint{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:8px 14px;font-size:13px;font-weight:700;text-align:center;transition:opacity 1s;max-width:92vw}
+#hint{position:absolute;left:50%;bottom:calc(124px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:8px 14px;font-size:13px;font-weight:700;text-align:center;transition:opacity 1s;max-width:92vw}
 #toast{position:absolute;left:50%;top:22%;transform:translate(-50%,-20px) scale(.96);opacity:0;transition:all .45s cubic-bezier(.2,1.4,.5,1);background:var(--paper);color:var(--ink);border-radius:22px;padding:18px 22px;width:min(440px,90vw);box-shadow:0 20px 60px rgba(0,0,0,.4);text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0) scale(1)}
 #toast .ic{font-size:46px;line-height:1}
@@ -114,6 +114,39 @@ input[type=range]{width:150px;accent-color:var(--sea)}
 #busted.on{opacity:1}
 #busted .st{font-family:var(--head);font-weight:700;font-size:clamp(64px,14vw,140px);color:#fff;letter-spacing:.06em;padding:0 .3em;border:8px solid #fff;border-radius:18px;transform:rotate(-6deg);text-shadow:0 6px 30px rgba(60,100,255,.8);box-shadow:0 0 60px rgba(60,100,255,.5)}
 #busted .sm{margin-top:28px;font-weight:800;font-size:18px;text-align:center;padding:0 16px}
+/* phone */
+#phone{position:absolute;left:calc(16px + env(safe-area-inset-left));top:165px;width:300px;max-height:calc(100vh - 185px);display:flex;flex-direction:column;background:#10161c;border-radius:30px;padding:9px;box-shadow:0 18px 40px rgba(0,0,0,.45);pointer-events:auto;z-index:14}
+#pscr{background:var(--paper);color:var(--ink);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;min-height:0;flex:1}
+.phead{display:flex;justify-content:space-between;align-items:center;padding:9px 14px 6px;font:800 14px var(--ui)}
+.phead button{background:none;font-size:16px;color:var(--ink)}
+.ptabs{display:flex;gap:4px;padding:0 10px 8px}
+.ptabs button{flex:1;border-radius:10px;padding:6px;background:#eae3d2;color:var(--ink);font-size:13px}
+.ptabs .on{background:var(--sea);color:#fff}
+.plist{overflow:auto;flex:1;min-height:0;padding:0 6px 8px}
+.pc{display:flex;width:100%;align-items:center;gap:10px;padding:8px;background:none;text-align:left;border-bottom:1px solid rgba(0,0,0,.07);color:var(--ink)}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 16px var(--ui);flex:none}
+.av.big{width:46px;height:46px;font-size:20px}
+.pn{flex:1;min-width:0}.pn b{display:block;font-size:15px}
+.pn small{display:block;opacity:.7;font:600 12px var(--ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pempty{padding:30px 16px;text-align:center;opacity:.75;font-weight:700;line-height:1.5}
+.pdisp{font:800 26px var(--ui);text-align:center;padding:8px;letter-spacing:2px;min-height:1.4em}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;padding:0 22px}
+.pad button{height:44px;border-radius:14px;background:#eae3d2;font:700 20px var(--ui);color:var(--ink)}
+.prow{display:flex;gap:10px;justify-content:center;padding:10px}
+.pgo{background:#2c9a52;color:#fff;border-radius:999px;padding:7px 26px;font-size:20px}
+.pdel{background:#eae3d2;border-radius:999px;padding:7px 18px;font-size:18px;color:var(--ink)}
+.pend{background:#d33c3c;color:#fff;border-radius:999px;padding:8px 22px;font-size:15px}
+.pcallh{display:flex;gap:10px;align-items:center;padding:2px 14px 8px}
+.pcallh .t b{display:block;font-size:16px}.pcallh small{display:block;opacity:.75;font:700 12px var(--ui)}
+.plog{overflow:auto;flex:1;min-height:60px;display:flex;flex-direction:column;gap:6px;padding:0 10px 8px}
+.popts{display:flex;flex-direction:column;gap:5px;padding:0 10px}
+.popts button{background:#eae3d2;color:var(--ink);border-radius:10px;padding:6px 10px;font-size:13px;text-align:left}
+.kn{display:inline-block;width:18px;height:18px;border-radius:5px;background:rgba(0,0,0,.12);text-align:center;font:800 11px/18px var(--ui);margin-right:6px}
+#ring{position:absolute;left:50%;top:74px;transform:translateX(-50%);background:var(--paper);color:var(--ink);border-radius:999px;padding:6px 8px 6px 16px;display:flex;gap:8px;align-items:center;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.35);pointer-events:auto;z-index:16;animation:ringshake .5s infinite;white-space:nowrap}
+#ring button{border-radius:999px;padding:6px 12px;font-size:14px}
+#ringYes{background:#2c9a52;color:#fff}#ringNo{background:#d33c3c;color:#fff}
+@keyframes ringshake{0%,100%{transform:translateX(-50%) rotate(0)}25%{transform:translateX(-50%) rotate(-2deg)}75%{transform:translateX(-50%) rotate(2deg)}}
+@media (max-width:600px){#phone{left:12px;right:12px;width:auto;top:205px;max-height:calc(100vh - 440px)}#ring{top:210px}}
 /* chat and challenges */
 body.chatting #touch,body.chatting #prompt,body.chatting #hint{display:none}
 #chat{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(520px,calc(100vw - 24px));background:var(--paper);color:var(--ink);border-radius:18px;box-shadow:0 14px 40px rgba(0,0,0,.4);padding:12px;pointer-events:auto;z-index:15}
@@ -220,11 +253,13 @@ body.chatting #touch,body.chatting #prompt,body.chatting #hint{display:none}
   <div id="wanted" class="hide"></div>
   <div id="bustbar" class="hide">🚔 The police are stopping you: drive away!<i id="bustfill"></i></div>
   <div id="prompt" class="hide"></div>
+  <div id="phone" class="hide"><div id="pscr"></div></div>
+  <div id="ring" class="hide"><span id="ringtxt"></span><button id="ringYes">📞 Answer</button><button id="ringNo" aria-label="Decline">📵</button></div>
   <div id="chat" class="hide"><h4><span id="cname">💬</span><button id="cclose" aria-label="Close">✕</button></h4><div id="clog"></div>
-    <div id="copts"><button data-k="hi">👋 Hi!</button><button data-k="go">🗺️ Where should I go?</button><button data-k="tip">💡 Any tips?</button><button data-k="city">🏛️ Tell me about Limassol</button><button data-k="bye">👋 Bye</button></div>
+    <div id="copts"><button data-k="hi">👋 Hi!</button><button data-k="go">🗺️ Where should I go?</button><button data-k="num">📱 Your number?</button><button data-k="tip">💡 Any tips?</button><button data-k="city">🏛️ Tell me about Limassol</button><button data-k="bye">👋 Bye</button></div>
     <form id="cform"><input id="cin" autocomplete="off" placeholder="Type something…" maxlength="120"><button type="submit">Send</button></form></div>
   <div id="cross"></div>
-  <div id="hint">Click to look around · <b>WASD</b> walk · <b>E</b> get in a car · <b>Shift</b> run · <b>M</b> map · <b>C</b> camera · <b>T</b> talk · <b>N</b> time · <b>F</b> drone</div>
+  <div id="hint">Click to look around · <b>WASD</b> walk · <b>E</b> get in a car · <b>Shift</b> run · <b>M</b> map · <b>C</b> camera · <b>T</b> talk · <b>P</b> phone · <b>N</b> time · <b>F</b> drone</div>
   <div id="toast"><div class="ic" id="tic">🏰</div><div class="k">NEW PLACE FOUND</div><div class="n" id="tname"></div><div class="d" id="tdesc"></div></div>
   <div id="msg"></div>
   <div id="fps" class="hide"></div>
@@ -232,6 +267,7 @@ body.chatting #touch,body.chatting #prompt,body.chatting #hint{display:none}
     <button class="tb" id="tMap">🗺️<small>MAP</small></button>
     <button class="tb" id="tCam">👁️<small>VIEW</small></button>
     <button class="tb" id="tTime">🌅<small>TIME</small></button>
+    <button class="tb" id="tPhone">📱<small>PHONE</small></button>
     <button class="tb" id="tCh">🏆<small>GOALS</small></button>
     <button class="tb" id="tMenu">⏸<small>MENU</small></button>
   </div>
@@ -304,6 +340,7 @@ body.chatting #touch,body.chatting #prompt,body.chatting #hint{display:none}
     <tr><td>View</td><td><span class="kbd">C</span>: your eyes / behind you</td></tr>
     <tr><td>Drone</td><td><span class="kbd">F</span>: fly over the city (<span class="kbd">E</span> up, <span class="kbd">Q</span> down)</td></tr>
     <tr><td>Talk</td><td><span class="kbd">T</span> next to a person: chat · phone: 💬</td></tr>
+    <tr><td>Phone</td><td><span class="kbd">P</span> or 📱: call the people whose number you got (ask them while you talk: “📱 Your number?”). Friends give tips, meet you, and can send some police the wrong way. <span class="kbd">1</span>-<span class="kbd">6</span> pick what to say</td></tr>
     <tr><td>Time</td><td><span class="kbd">N</span>: morning, midday, sunset, night</td></tr>
     <tr><td>Banks</td><td>Press <span class="kbd">E</span> at a bank's green 💰 marker and stay in it to grab cash. The more you take, the more ★ stars. Police wait outside: lose them and the money is yours, get busted and it's gone</td></tr>
     <tr><td>Goals</td><td><span class="kbd">K</span> or 🏆: the challenges and their rewards</td></tr>

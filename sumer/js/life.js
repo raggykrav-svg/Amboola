@@ -186,7 +186,8 @@ export class Life {
       }
       const a = along(p.r, p.s); x = a[0]; z = a[1];
       const dx = a[2] * p.dir, dz = a[3] * p.dir;
-      const ry = p.talk ? Math.atan2(-(px - x), -(pz - z)) + Math.PI : Math.atan2(-dx, -dz);
+      const look = p.talk || (p.friend && dp < 12); // a friend waiting for you looks at you
+      const ry = look ? Math.atan2(-(px - x), -(pz - z)) + Math.PI : Math.atan2(-dx, -dz);
       this.e.set(0, ry, 0); this.q4.setFromEuler(this.e); this.v.set(x, this.city.surfaceAt(x, z) === 7 ? 0.12 : 0, z); this.sc.setScalar(p.sc);
       this.m.compose(this.v, this.q4, this.sc); this.pm.setMatrixAt(k, this.m);
       this.walk.setXY(k, p.ph, stop ? 0 : p.v / 1.3);
@@ -241,6 +242,14 @@ export class Life {
     let n = 0;
     for (const p of this.people) if (p.x !== undefined && p.down === undefined && Math.hypot(p.x - x, p.z - z) < r + 0.3) { p.down = 8; p.fall = fall; p.talk = false; n++; }
     return n;
+  }
+  // a friend waiting at a meeting place: stands still (makes room if every person is in use)
+  addFriend(x, z, name, contact) {
+    if (!this.nP) return null;
+    if (this.people.length >= this.nP) { const i = this.people.findIndex((p) => !p.friend); if (i < 0) return null; this.people.splice(i, 1); }
+    const p = { r: { pts: [x, z, x + 0.01, z], len: 0.01 }, s: 0, dir: 1, v: 0, ph: 0, sc: 1, wait: 0, friend: true, name, contact, met: true };
+    this.people.push(p);
+    return p;
   }
   // the standing person nearest (x, z) within r
   nearest(x, z, r) {

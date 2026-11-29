@@ -5,6 +5,8 @@ export const CHALLENGES = [
   { id: 'food', i: '🥙', n: 'Hot and fast', d: 'Finish 4 souvlaki deliveries.', pay: 150 },
   { id: 'race', i: '🏁', n: 'Seafront champion', d: 'Win the seafront race (beat the par time).', pay: 250 },
   { id: 'chat', i: '💬', n: 'Local friend', d: 'Talk to 5 people (press T next to someone).', pay: 100 },
+  { id: 'friends', i: '📱', n: 'Popular', d: 'Get 3 phone numbers (ask people while you talk to them).', pay: 100 },
+  { id: 'meet', i: '☕', n: 'Coffee with a friend', d: 'Call a friend (P) and meet them.', pay: 150 },
   { id: 'places', i: '🗺️', n: 'Tourist', d: 'Find 10 famous places.', pay: 300 },
   { id: 'speed', i: '💨', n: 'Speed demon', d: 'Drive at 150 km/h.', pay: 150 },
   { id: 'drift', i: '🌀', n: 'Drift king', d: 'Drift sideways for 3 seconds without stopping (Space).', pay: 200 },

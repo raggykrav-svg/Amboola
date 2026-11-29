@@ -14,7 +14,7 @@ Everything is in one file, `index.html`: the city, the cars, the physics and the
 
 ## 🌴 New: SUMER, a walking game in Limassol
 
-A separate game in the [`sumer/`](sumer/) folder: walk, run and swim through a 3D copy of **Limassol, Cyprus**, built from the real map (31,545 buildings, every street, the beaches, the Molos and the marina). Find 23 famous places, drive any parked car, work taxi and delivery jobs, rob banks and lose the police, talk to the people of Limassol and finish challenges for euros. It does not use any Amboola code. Read more in [sumer/README.md](sumer/README.md); on GitHub Pages it is at [raggykrav-svg.github.io/Amboola/sumer](https://raggykrav-svg.github.io/Amboola/sumer/) once this folder is on the Pages branch.
+A separate game in the [`sumer/`](sumer/) folder: walk, run and swim through a 3D copy of **Limassol, Cyprus**, built from the real map (31,545 buildings, every street, the beaches, the Molos and the marina). Find 23 famous places, drive any parked car, work taxi and delivery jobs, rob banks and lose the police, talk to the people of Limassol, get their phone numbers and call them, and finish challenges for euros. It does not use any Amboola code. Read more in [sumer/README.md](sumer/README.md); on GitHub Pages it is at [raggykrav-svg.github.io/Amboola/sumer](https://raggykrav-svg.github.io/Amboola/sumer/) once this folder is on the Pages branch.
 
 [![Sumer: Limassol in 3D](sumer/media/sumer-collage.jpg)](sumer/README.md)
 
