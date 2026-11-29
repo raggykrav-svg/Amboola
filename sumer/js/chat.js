@@ -41,7 +41,8 @@ export class Chat {
     this.nameEl.textContent = `💬 ${person.name}`;
     this.log.innerHTML = '';
     this.el.classList.remove('hide');
-    this.say(person.friend ? pick(FRIEND_HI) : this.police.wanted ? `Eh! The police are looking for you! ${'★'.repeat(this.police.wanted)}... I didn't see anything, OK?` : pick(HELLO));
+    const jb = this.el.querySelector('[data-k="job"]'); if (jb) jb.classList.toggle('hide', !(this.canInvite && this.canInvite()));
+    this.say(person.hello ? person.hello : person.friend ? pick(FRIEND_HI) : this.police.wanted ? `Eh! The police are looking for you! ${'★'.repeat(this.police.wanted)}... I didn't see anything, OK?` : pick(HELLO));
   }
   close() {
     if (!this.open) return;
@@ -66,6 +67,7 @@ export class Chat {
       this.setGPS(l);
     } else if (kind === 'tip') r = pick(TIPS);
     else if (kind === 'city') r = pick(FACTS);
+    else if (kind === 'job') r = this.onInvite ? this.onInvite(this.person) : 'Work? Maybe one day!';
     else if (kind === 'num') r = this.onNumber ? this.onNumber(this.person) : 'Sorry, I have no phone!';
     else if (kind === 'bye') { this.say(pick(BYE)); setTimeout(() => this.close(), 900); return; }
     else r = this.reply(text);
@@ -76,6 +78,7 @@ export class Chat {
     const s = t.toLowerCase();
     const has = (...w) => w.some((x) => s.includes(x));
     if (has('hello', 'hi', 'yia', 'hey', 'kalimera')) return pick(HELLO);
+    if (has('work for me', 'job for you', 'hire')) return this.onInvite ? this.onInvite(this.person) : 'Work? Maybe one day!';
     if (has('number', 'phone')) return this.onNumber ? this.onNumber(this.person) : 'Sorry, I have no phone!';
     if (has('name')) return `My name is ${this.person.name}. Born and raised in Limassol!`;
     if (has('bank', 'money', 'rob', 'steal')) return 'Money? Work a taxi shift or deliver souvlaki. Robbing banks... the police wait right outside, you know.';

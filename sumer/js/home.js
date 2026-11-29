@@ -5,6 +5,7 @@
 // saved), the TV (local news), the wardrobe (a new shirt), the fridge, the shower and the front door.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ITEMS, buildItem } from './furniture.js';
 
 export const HOME_TYPES = {
   house: { W: 11, D: 9, H: 2.8, bw: 4.2, floor: 'wood', wall: 0xf1e8d6, accent: 0x6f9fb8, sofa: 0x7a8f6a, bed: 0xd8c3a0, cab: 0xa8794e, top: 0xe7dfd0, view: 'street', win: 1, upper: true },
@@ -12,6 +13,22 @@ export const HOME_TYPES = {
   villa: { W: 14, D: 11, H: 3.1, bw: 5, floor: 'terracotta', wall: 0xf6efe2, accent: 0xb5643c, sofa: 0xe6dccb, bed: 0xe7d8bd, cab: 0x7d8f7a, top: 0xeeeae2, view: 'pool', win: 1.7, upper: false },
   penthouse: { W: 16, D: 12, H: 3.3, bw: 5.4, floor: 'marble', wall: 0xf6f6f3, accent: 0x2c3a47, sofa: 0x3a3d42, bed: 0xe9e9e9, cab: 0x2a2c2f, top: 0xf2f2f2, view: 'high', win: 2.2, upper: false },
 };
+// free places where delivered furniture goes: against a wall, facing into the room (front = -sin ry, -cos ry)
+export const ROOM_NAMES = { living: 'the living room', window: 'by the big window', kitchen: 'the kitchen', bedroom: 'the bedroom' };
+export function homeSpots(type) {
+  const t = HOME_TYPES[type], { W, D, bw } = t, x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2, T = 0.16;
+  const xb = x0 + bw, zb = z1 - 3.2, doorX = xb + 1.15, tvz = (zb - 0.7 + z1 - 1.25) / 2;
+  const s = [
+    { id: 'win', room: 'window', x: x1 - 0.5, z: tvz - 0.6, ry: Math.PI / 2 },
+    { id: 'liv1', room: 'living', x: doorX + 1.75, z: z1 - 0.5, ry: 0 },
+    { id: 'liv2', room: 'living', x: x1 - 0.5, z: z1 - 1.5, ry: Math.PI / 2 },
+    { id: 'kit', room: 'kitchen', x: x1 - 0.5, z: z0 + 1.95, ry: Math.PI / 2 },
+    { id: 'bed1', room: 'bedroom', x: xb - T / 2 - 0.5, z: z0 + 2.95, ry: Math.PI / 2 },
+    { id: 'bed2', room: 'bedroom', x: x0 + 0.5, z: z0 + 2.95, ry: -Math.PI / 2 },
+  ];
+  if (W >= 14) s.push({ id: 'liv3', room: 'living', x: doorX + 3.4, z: z1 - 0.5, ry: 0 });
+  return s;
+}
 const SHIRTS = [[0x2f8fb8, 'Sea blue'], [0xe0533d, 'Coral red'], [0xf2c94c, 'Lemon yellow'], [0x3aa36b, 'Olive green'], [0xf4f1ea, 'White linen'], [0x1d2430, 'Night black'], [0xb45cc4, 'Bougainvillea pink'], [0xe07a3f, 'Sunset orange']];
 const R = 0.28; // your size
 
@@ -202,6 +219,19 @@ class Kit {
     const m = new THREE.Mesh(g, mat); m.position.copy(pos); m.rotation.set(rx, ry, 0, 'YXZ');
     this.extra.push(m); return m;
   }
+  // build something in its own space (front at -z) and put it at (x, z) turned by ry
+  place(x, z, ry, fn) {
+    const n0 = new Map([...this.parts].map(([k, a]) => [k, a.length])), s0 = this.solid.length, e0 = this.extra.length;
+    fn();
+    const m = new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z), c = Math.cos(ry), sn = Math.sin(ry);
+    for (const [k, a] of this.parts) for (let i = n0.get(k) || 0; i < a.length; i++) a[i].applyMatrix4(m);
+    for (let i = e0; i < this.extra.length; i++) this.extra[i].applyMatrix4(m);
+    for (let i = s0; i < this.solid.length; i++) {
+      const [a, b, cc, d] = this.solid[i], xs = [], zs = [];
+      for (const [px, pz] of [[a, b], [cc, b], [a, d], [cc, d]]) { xs.push(x + px * c + pz * sn); zs.push(z - px * sn + pz * c); }
+      this.solid[i] = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+    }
+  }
   build(group) {
     for (const [key, geos] of this.parts) { const m = new THREE.Mesh(mergeGeometries(geos), this.mats[key]); group.add(m); geos.forEach((g) => g.dispose()); }
     for (const m of this.extra) group.add(m);
@@ -237,6 +267,9 @@ export class Home {
       glow: new THREE.MeshBasicMaterial({ color: 0xfff0cc }), shade: S({ color: 0xf2e6cf, roughness: 0.9, emissive: 0x000000 }),
       tile: S({ map: tex(tileCanvas('#3c78a8'), [2, 2]), roughness: 0.3 }), glass: new THREE.MeshStandardMaterial({ color: 0xcfe6ec, transparent: true, opacity: 0.22, roughness: 0.05 }),
       mirror: S({ color: 0xc9d4da, roughness: 0.08, metalness: 0.5 }), water: S({ color: 0xe8f1f3, roughness: 0.2 }),
+      olive: S({ color: 0x7d9460, roughness: 0.9 }), fur: S({ color: 0x9a6a3f, roughness: 1 }), red: S({ color: 0xc0392b, roughness: 0.5 }), gold: S({ color: 0xe0b040, roughness: 0.3, metalness: 0.6 }),
+      neon: new THREE.MeshBasicMaterial({ color: 0xff4fa3 }), neon2: new THREE.MeshBasicMaterial({ color: 0x5ad7ff }), screen: new THREE.MeshBasicMaterial({ color: 0x1b3a7a }),
+      aqua: new THREE.MeshStandardMaterial({ color: 0x4fb8d8, transparent: true, opacity: 0.55, roughness: 0.1 }), sand: S({ color: 0xe8d6a8, roughness: 1 }), fish: S({ color: 0xff8a2a, roughness: 0.5 }),
       b1: S({ color: 0xb5443c, roughness: 0.8 }), b2: S({ color: 0x2f6f8f, roughness: 0.8 }), b3: S({ color: 0xd9a066, roughness: 0.8 }), b4: S({ color: 0x3f6b4a, roughness: 0.8 }),
     };
     const floorMat = S({ map: floorTex, roughness: t.floor === 'marble' ? 0.25 : 0.55 });
@@ -349,7 +382,6 @@ export class Home {
       const ax = x1 - 1.35, az0 = tvz - 2.3;
       for (const s of [-1, 1]) { const az = az0 + s * 0.75; K.box('sofa', ax, 0.1, az, 0.8, 0.32, 0.8, true); K.box('sofa', ax - 0.32, 0.42, az, 0.16, 0.48, 0.8); for (const q of [-1, 1]) K.box('sofa', ax, 0.1, az + q * 0.36, 0.8, 0.52, 0.1); K.box('cushion', ax - 0.2, 0.42, az, 0.1, 0.34, 0.36); }
       K.cyl('light', ax + 0.05, 0, az0, 0.24, 0.24, 0.5); K.block(ax - 0.2, az0 - 0.25, ax + 0.3, az0 + 0.25);
-      plant(x1 - 0.5, z0 + 1.6, 1.4);
     }
     // east windows (big glass in the villa and the penthouse)
     if (type === 'penthouse' || type === 'villa') {
@@ -410,7 +442,7 @@ export class Home {
       { x: fx - 0.1, z: z0 + 1.25, k: 'fridge', label: '🥤 Have a cold lemonade' },
       { x: x0 + 0.9, z: tubZ + 0.75, k: 'shower', label: '🚿 Have a shower' },
     ];
-    const H2 = { type, t, scene, solid: K.solid, spots, start: { x: doorX, z: z1 - 0.9 }, viewTex, viewMat, tvTex, tv, hemi, sun, lamps, mats, time: null };
+    const H2 = { type, t, scene, solid: K.solid, spots, extras: null, extraSolid: [], extraSpots: [], start: { x: doorX, z: z1 - 0.9 }, viewTex, viewMat, tvTex, tvMat, tv, hemi, sun, lamps, mats, time: null };
     this.cache.set(type, H2);
     return H2;
   }
@@ -422,7 +454,26 @@ export class Home {
     this.pos.set(h.start.x, h.start.z); this.yaw = 0; this.pitch = -0.05;
     this.setTime(time);
     this.channel = -1; this.setTV(-1);
+    this.placeFurniture();
     this.sound.door();
+  }
+  // the things you bought for this house (delivered by the van)
+  placeFurniture() {
+    const h = this.inside, house = this.house; if (!h) return;
+    if (h.extras) { h.scene.remove(h.extras); h.extras.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.userData.own) o.material.dispose(); }); }
+    h.extras = new THREE.Group(); h.extraSolid = []; h.extraSpots = [];
+    const list = this.furniture ? this.furniture(house.id) : [];
+    if (list.length) {
+      const K = new Kit(h.mats), spots = homeSpots(house.t);
+      for (const f of list) {
+        const sp = spots.find((q) => q.id === f.spot); if (!sp || !ITEMS[f.item]) continue;
+        K.place(sp.x, sp.z, sp.ry, () => buildItem(K, f.item, h));
+        const it = ITEMS[f.item];
+        if (it.use) { const d = f.item === 'piano' || f.item === 'gaming' ? 1.25 : 0.95; h.extraSpots.push({ x: sp.x - Math.sin(sp.ry) * d, z: sp.z - Math.cos(sp.ry) * d, k: 'item', item: f.item, label: it.use }); }
+      }
+      K.build(h.extras); h.extraSolid = K.solid;
+    }
+    h.scene.add(h.extras);
   }
   exit() { this.inside = null; this.sound.door(); }
   setTime(time) {
@@ -456,7 +507,7 @@ export class Home {
     let vx = (fx * inp.y + rx * inp.x) * sp, vz = (fz * inp.y + rz * inp.x) * sp;
     const before = this.pos.clone();
     this.pos.x += vx * dt; this.pos.y += vz * dt;
-    for (let it = 0; it < 2; it++) for (const [a, b, c, d] of h.solid) {
+    for (let it = 0; it < 2; it++) for (const [a, b, c, d] of h.solid.concat(h.extraSolid)) {
       const px = Math.max(a, Math.min(c, this.pos.x)), pz = Math.max(b, Math.min(d, this.pos.y));
       const ex = this.pos.x - px, ez = this.pos.y - pz, dd = Math.hypot(ex, ez);
       if (dd < R) {
@@ -483,17 +534,34 @@ export class Home {
     const h = this.inside; if (!h) return null;
     let best = null, bd = 1.3;
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
-    for (const s of h.spots) {
+    for (const s of h.spots.concat(h.extraSpots)) {
       const dx = s.x - this.pos.x, dz = s.z - this.pos.y, d = Math.hypot(dx, dz);
       if (d < bd && (d < 0.6 || (dx * fx + dz * fz) / d > -0.2)) { bd = d; best = s; }
     }
     return best;
   }
   prompt() { const s = this.near(); return s ? s.label : null; }
+  useItem(id) {
+    const tune = (notes, step = 0.22, type = 'triangle') => notes.forEach((f, i) => this.sound.tone(f, step * 0.95, 0.08, type, i * step));
+    const pick = (a) => a[Math.floor(Math.random() * a.length)];
+    const say = {
+      armchair: () => 'Ahh, so comfy. 😌', rocker: () => 'Rock... rock... so relaxing. 😌',
+      shelf: () => `📖 You read: "${pick(['The history of Limassol', 'Cyprus cooking with halloumi', 'Fast cars of the world', 'The legend of Aphrodite'])}"`,
+      aquarium: () => '🐠 The fish come up to eat. Blub blub!', teddy: () => '🧸 Big hug! You feel happy.',
+      piano: () => { tune([523, 587, 659, 698, 784, 698, 659, 587, 523], 0.2, 'sine'); return '🎹 You play a nice tune'; },
+      bigtv: () => { this.channel = (this.channel + 1) % CHANNELS.length; this.setTV(this.channel); return `📺 ${this.channel === 0 ? this.line : CHANNELS[this.channel]}`; },
+      gaming: () => { tune([659, 784, 1046], 0.12, 'square'); return pick(['🎮 You won the race! 🏆', '🎮 Level complete! ⭐⭐⭐', '🎮 New high score!']); },
+      arcade: () => { tune([392, 523, 659, 784, 1046], 0.1, 'square'); return `🕹️ Score: ${(1000 + Math.floor(Math.random() * 90000)).toLocaleString('en')}!`; },
+      speakers: () => { tune([440, 494, 523, 587, 523, 494, 440, 392, 440, 523, 659, 587], 0.18, 'sawtooth'); return '🔊 Music! Time to dance 💃'; },
+      drinks: () => '🥤 A cold drink. Perfect on a hot day.', bike: () => '🚴 You cycle for a while. 50 calories gone! 💪',
+    }[id];
+    if (say) this.ui.flash(say());
+  }
   // E: use what is in front of you; returns 'out' when you leave
   act() {
     const s = this.near(); if (!s) return null;
     if (s.k === 'out') return 'out';
+    if (s.k === 'item') { this.useItem(s.item); return 'item'; }
     if (s.k === 'sleep') { if (this.onSleep) this.onSleep(); }
     else if (s.k === 'tv') { this.channel = (this.channel + 1) % CHANNELS.length; this.setTV(this.channel); this.sound.click(); this.ui.flash(this.channel === 0 ? `📺 ${this.line}` : `📺 ${CHANNELS[this.channel]}`); }
     else if (s.k === 'clothes') { this.shirt = (this.shirt + 1) % SHIRTS.length; this.store.set('shirt', this.shirt); this.applyShirt(); this.sound.door(); this.ui.flash(`👕 New shirt: ${SHIRTS[this.shirt][1]}. You'll see it outside (C: view from behind)`); }

@@ -23,6 +23,8 @@ import { Challenges } from './challenges.js';
 import { Phone } from './phone.js';
 import { Houses, kindName } from './houses.js';
 import { Home } from './home.js';
+import { Business, rate as bizRate } from './business.js';
+import { Market } from './market.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -66,7 +68,7 @@ const camera = new THREE.PerspectiveCamera(settings.fov, innerWidth / innerHeigh
 scene.add(camera);
 scene.userData.camera = camera;
 
-let data, city, env, mats, forest, player, painter, minimap, bigmap, props, life, carField, router, driving, jobs, police, heist, chat, challenges, phone, houses, home;
+let data, city, env, mats, forest, player, painter, minimap, bigmap, props, life, carField, router, driving, jobs, police, heist, chat, challenges, phone, houses, home, business, market;
 let homeHideT = 0, sleepT = 0, sleepTo = 'morning', slept = false, buyH = null, lastHeist = null;
 let theftPending = false; // a witnessed car theft: lose the police for the challenge
 let witness = null;       // a car theft somebody may report in a moment
@@ -152,6 +154,19 @@ async function boot() {
     houses = new Houses({ scene, city, jobs, store, wallet, sound, driving, player, ui: { flash, toast: showToast } });
     houses.onBuy = (n) => { challenges.complete('home'); if (n >= 4) challenges.complete('estate'); };
     home = new Home({ camera, sound, store, ui: { flash }, shirtMat: player.body.userData.torso.material, news: () => newsLines(), onSleep: () => goSleep() });
+    const msg = (th, name, text) => phone.post(th, name, text);
+    business = new Business({ scene, city, jobs, houses, store, wallet, sound, life, player, driving, police, msg, later: (t, fn) => phone.later(t, fn), ui: { flash, toast: showToast } });
+    business.onBuy = () => challenges.complete('boss');
+    business.onStaff = (n) => { if (n >= 10) challenges.complete('team'); };
+    market = new Market({ scene, city, router, jobs, houses, home, store, wallet, sound, player, driving, U: mats.U, msg, biz: business, ui: { flash, toast: showToast } });
+    market.onDelivered = () => challenges.complete('delivery');
+    market.onClose = () => resume();
+    home.furniture = (id) => market.furniture.filter((f) => f.house === id);
+    Object.assign(phone, { market, biz: business, houses, badgeEl: $('pBadge'), openMap: () => openMap() });
+    phone.badge();
+    chat.onInvite = (p) => business.invite(p);
+    chat.canInvite = () => business.owned().length > 0;
+    driving.extra = (x, z, fn) => { police.colliders(x, z, fn); market.colliders(x, z, fn); };
     police.onEscape = (peak) => {
       const cash = heist.escaped();
       if (cash > 0) { phone.lastBank = { n: heist.bank.n, t: Date.now() }; lastHeist = { n: heist.bank.n, cash }; }
@@ -260,7 +275,7 @@ function warmUp() {
 }
 
 // ---------------------------------------------------------------- panels
-function hidePanels() { for (const id of ['pause', 'settings', 'help', 'challenges', 'buy']) $(id).classList.add('hide'); }
+function hidePanels() { for (const id of ['pause', 'settings', 'help', 'challenges', 'buy', 'shop']) $(id).classList.add('hide'); }
 function openChallenges() {
   if (state === 'play') { pause(); }
   if (state !== 'menu') return;
@@ -535,6 +550,8 @@ function interact() {
   if (home.inside) { if (home.act() === 'out') leaveHome(); return; }
   const b = heist.near(); if (b) { heist.start(b); return; } // a bank door
   const hz = houses.near(); if (hz) { if (houses.owned.has(hz.id)) goHome(hz); else openBuy(hz); return; }
+  const sh = market.near(); if (sh) { openShop(sh); return; }
+  const bz = business.near(); if (bz) { if (bz.owned) phone.show('biz'); else openBizBuy(bz); return; }
   const g = jobs.giverNear(); if (g) { jobs.start(g); return; } // walking or driving into a job marker
   if (driving.car) { driving.exit(player); flash('Out of the car'); return; }
   const f = driving.findCar(player.pos.x, player.pos.z);
@@ -551,7 +568,7 @@ function interact() {
 // houses: buy one, go in, come out, sleep
 const ROOMS = { house: 'Living room with kitchen, bedroom, bathroom', flat: 'Living room with kitchen, bedroom, bathroom, sea view', villa: 'Big living room with a glass wall to the pool, kitchen, bedroom, bathroom', penthouse: 'Huge living room with glass walls, kitchen, bedroom, bathroom' };
 function openBuy(h) {
-  buyH = h; state = 'menu'; hidePanels();
+  buyH = h; buyDo = () => houses.buy(h); state = 'menu'; hidePanels();
   if (document.pointerLockElement) document.exitPointerLock();
   $('bTitle').textContent = `🏠 ${h.n}`; $('bDesc').textContent = h.d;
   $('bInfo').innerHTML = `<tr><td>Type</td><td>${kindName(h.t)}</td></tr><tr><td>Rooms</td><td>${ROOMS[h.t]}</td></tr><tr><td>Price</td><td>€${h.price.toLocaleString('en')}</td></tr><tr><td>Your money</td><td>€${wallet.money.toLocaleString('en')}</td></tr>`;
@@ -560,8 +577,26 @@ function openBuy(h) {
   $('bBuy').textContent = ok ? `🔑 Buy for €${h.price.toLocaleString('en')}` : `You need €${(h.price - wallet.money).toLocaleString('en')} more`;
   $('buy').classList.remove('hide');
 }
-$('bBuy').onclick = () => { if (buyH && houses.buy(buyH)) resume(); };
+let buyDo = null;
+$('bBuy').onclick = () => { if (buyDo && buyDo()) resume(); };
 $('bNo').onclick = () => resume();
+function openBizBuy(b) {
+  buyDo = () => business.buy(b); state = 'menu'; hidePanels();
+  if (document.pointerLockElement) document.exitPointerLock();
+  $('bTitle').textContent = `${b.i} ${b.n}`; $('bDesc').textContent = b.d;
+  const one = bizRate({ staff: [], busy: b.busy, earned: 0 }), ten = bizRate({ staff: new Array(9).fill(''), busy: b.busy, earned: 0 });
+  $('bInfo').innerHTML = `<tr><td>Type</td><td>Business</td></tr><tr><td>Earns</td><td>€${one} an hour with only you, €${ten} with 10 people (1 hour = 1 minute of play). More every level.</td></tr><tr><td>People</td><td>Talk to people (T) and ask “💼 Work for me?”</td></tr><tr><td>Price</td><td>€${b.price.toLocaleString('en')}</td></tr><tr><td>Your money</td><td>€${wallet.money.toLocaleString('en')}</td></tr>`;
+  const ok = wallet.money >= b.price;
+  $('bBuy').disabled = !ok;
+  $('bBuy').textContent = ok ? `🔑 Buy for €${b.price.toLocaleString('en')}` : `You need €${(b.price - wallet.money).toLocaleString('en')} more`;
+  $('buy').classList.remove('hide');
+}
+function openShop(s) {
+  state = 'menu'; hidePanels();
+  if (document.pointerLockElement) document.exitPointerLock();
+  market.openShop(s, $('shopc'));
+  $('shop').classList.remove('hide');
+}
 function goHome(h) {
   if (police.wanted && police.seen) { flash('🚨 Not now: the police can see you!'); return; }
   if (jobs.job) jobs.stop('Job stopped: you went home');
@@ -629,9 +664,11 @@ function jobHud() {
   let pr = null;
   if (home.inside) pr = home.prompt();
   else if (player.mode !== 'drone') {
-    const b = heist.near(), g = jobs.giverNear(), hz = houses.near();
+    const b = heist.near(), g = jobs.giverNear(), hz = houses.near(), sh = market.near(), bz = business.near();
     if (b) pr = b.closed > heist.t ? `🔒 ${b.n} (closed)` : `💰 Rob ${b.n}`;
     else if (hz) pr = houses.owned.has(hz.id) ? `🏡 Go inside: ${hz.n}` : `🏠 For sale: ${hz.n} · €${hz.price.toLocaleString('en')}`;
+    else if (sh) pr = `${sh.i} Go shopping: ${sh.n}`;
+    else if (bz) pr = bz.owned ? `🏪 Your business: ${bz.n} · €${bizRate(bz)}/h` : `💼 For sale: ${bz.n} · €${bz.price.toLocaleString('en')}`;
     else if (g) pr = `${g.i} Start: ${g.n}`;
     else if (!driving.car && driving.findCar(player.pos.x, player.pos.z)) pr = '🚗 Drive this car';
   }
@@ -640,7 +677,7 @@ function jobHud() {
   const key = pr === '💬 Talk' ? 'T' : 'E';
   document.body.classList.toggle('chatting', !!chat.open);
   $('prompt').classList.toggle('hide', !pr);
-  const actIcon = home.inside ? '✋' : driving.car ? '🚶' : heist.near() ? '💰' : houses.near() ? '🏠' : '🚗';
+  const actIcon = home.inside ? '✋' : driving.car ? '🚶' : heist.near() ? '💰' : houses.near() ? '🏠' : market.near() ? '🛒' : business.near() ? '💼' : '🚗';
   if (pr) $('prompt').innerHTML = isTouch ? `${pr} · tap ${key === 'T' ? '💬' : actIcon}` : `<span class="key">${key}</span>${pr}`;
   if (pr && isTouch) $('hint').style.opacity = 0;
   $('speedo').classList.toggle('hide', !driving.car);
@@ -651,7 +688,7 @@ function jobHud() {
 }
 function mapExtras() {
   if (!jobs) return null;
-  return { route: jobs.route, goal: jobs.target, markers: jobs.job ? phone.markers() : [...jobs.givers, ...heist.markers(), ...phone.markers(), ...houses.markers()], police: police ? police.cars.map((p) => ({ x: p.c.x, z: p.c.z, chase: p.mode === 'chase' })) : [] };
+  return { route: jobs.route, goal: jobs.target, markers: jobs.job ? phone.markers() : [...jobs.givers, ...heist.markers(), ...phone.markers(), ...houses.markers(), ...market.markers(), ...business.markers()], police: police ? police.cars.map((p) => ({ x: p.c.x, z: p.c.z, chase: p.mode === 'chase' })) : [] };
 }
 // big messages wait their turn, so a reward never hides another one
 const toastQ = [];
@@ -719,7 +756,7 @@ function tick(dt) {
         if (!slept && sleepT < 1.0) { slept = true; setTime(sleepTo); home.setTime(sleepTo); savePos(); }
         if (sleepT <= 0) { $('fade').classList.remove('on'); flash(sleepTo === 'morning' ? '🌅 Good morning! Game saved' : '😴 A nice nap. Good evening! Game saved'); }
       }
-      phone.update(dt);
+      phone.update(dt); market.update(dt); business.update(dt);
       chT -= dt;
       if (chT <= 0) { chT = 0.25; challenges.update(0.25, { inCar: false, kmh: 0, slip: 0, stars: police.wanted, money: wallet.money, found: found.size }); }
       stats.played += dt;
@@ -734,6 +771,8 @@ function tick(dt) {
     heist.update(dt);
     houses.update(dt);
     phone.update(dt);
+    market.update(dt);
+    business.update(dt);
     if (witness && (witness.t -= dt) <= 0) {
       if (witness.none) flash('🤫 Nobody saw you take it');
       else { police.addWanted(1, witness.cop ? 'Car theft! A police car saw you' : 'Car theft! Someone saw you and called the police', 'theft'); theftPending = police.wanted > 0; }
@@ -768,7 +807,7 @@ if (settings.fps) $('fps').classList.remove('hide');
 window.sumer = {
   get city() { return city; }, get player() { return player; }, get life() { return life; }, get cars() { return carField; }, get driving() { return driving; }, get jobs() { return jobs; }, get police() { return police; }, get router() { return router; }, wallet, interact: () => interact(), get env() { return env; }, get forest() { return forest; },
   scene, camera, renderer, setTime, startPlay, openMap, closeMap, pause, resume, found, stats, talk, closeChat, openChallenges,
-  get heist() { return heist; }, get chat() { return chat; }, get challenges() { return challenges; }, get phone() { return phone; }, get houses() { return houses; }, get home() { return home; }, goHome: (h) => goHome(h), leaveHome: () => leaveHome(),
+  get heist() { return heist; }, get chat() { return chat; }, get challenges() { return challenges; }, get phone() { return phone; }, get houses() { return houses; }, get home() { return home; }, get market() { return market; }, get business() { return business; }, openShop: (s) => openShop(s), goHome: (h) => goHome(h), leaveHome: () => leaveHome(),
   state: () => state, tick: (dt) => { tick(dt); draw(); }, step: (dt) => tick(dt), render: () => draw(), get post() { return post; },
   hud: () => { streetT = 0; hudT = 0; updateHud(0.01); },
   warm: () => warmUp(), bigmap: () => bigmap, landmarks: () => landmarks,

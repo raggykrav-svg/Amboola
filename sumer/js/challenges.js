@@ -17,6 +17,9 @@ export const CHALLENGES = [
   { id: 'stars5', i: '⭐', n: 'Most wanted', d: 'Reach 5 wanted stars.', pay: 300 },
   { id: 'home', i: '🏡', n: 'Home sweet home', d: 'Buy a house (🏠 on the map).', pay: 250 },
   { id: 'estate', i: '🏘️', n: 'Property tycoon', d: 'Own 4 houses.', pay: 2000 },
+  { id: 'boss', i: '💼', n: 'The boss', d: 'Buy a business (💼 on the map).', pay: 300 },
+  { id: 'team', i: '👥', n: 'Big team', d: 'Have 10 people in one business.', pay: 1000 },
+  { id: 'delivery', i: '🚚', n: 'Special delivery', d: 'Buy something in a shop and get it delivered to your house.', pay: 100 },
   { id: 'rich', i: '🤑', n: 'Rich in Limassol', d: 'Have €10,000.', pay: 1000 },
 ];
 

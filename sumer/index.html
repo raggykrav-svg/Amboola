@@ -116,6 +116,39 @@ input[type=range]{width:150px;accent-color:var(--sea)}
 #busted .sm{margin-top:28px;font-weight:800;font-size:18px;text-align:center;padding:0 16px}
 #fade{position:fixed;inset:0;background:#05080c;opacity:0;pointer-events:none;transition:opacity .7s;z-index:30}#fade.on{opacity:1}
 .card .big:disabled{opacity:.5;cursor:default}
+/* phone apps */
+.papps{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;padding:10px 16px}
+.papps button{background:none;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:5px;font:800 13px var(--ui)}
+.papps .ico{position:relative;width:62px;height:62px;border-radius:18px;display:grid;place-items:center;font-size:30px;box-shadow:0 4px 10px rgba(0,0,0,.15)}
+.pbadge,.pdot{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#e0322e;color:#fff;font:800 12px/20px var(--ui);font-style:normal;text-align:center}
+.pdot{position:static;margin-left:auto}
+.pwid{margin:6px 12px 12px;padding:10px 12px;border-radius:14px;background:#efe8d8;font:700 13px/1.5 var(--ui)}
+.pwid small{opacity:.7}
+.pbody{overflow:auto;flex:1;min-height:0;padding:0 10px 10px}
+.ord{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-bottom:1px solid rgba(0,0,0,.08)}
+.oi{font-size:26px;width:34px;text-align:center;flex:none}
+.ot{flex:1;min-width:0}.ot b{display:block;font-size:14px}.ot small{display:block;opacity:.75;font:700 12px var(--ui)}
+.bar{height:7px;border-radius:4px;background:#e3dccb;margin:5px 0 3px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#2f8fbf,#3aa36b);border-radius:4px}
+.pmini{margin-top:5px;background:#eae3d2;color:var(--ink);border-radius:9px;padding:5px 9px;font-size:12px}
+.pmini.sell{margin-top:0;white-space:nowrap;align-self:center;background:#2c9a52;color:#fff}
+.prow2{padding:0 10px 6px}
+.phint{padding:0 12px 6px;font:700 12px var(--ui);opacity:.75}
+.pbiz{padding:10px 4px;border-bottom:1px solid rgba(0,0,0,.08)}
+.pbh{display:flex;gap:8px;align-items:center}.pbh b{display:block}.pbh small{display:block;opacity:.75;font:700 12px var(--ui)}.pbh .pr{margin-left:auto;font-weight:800;color:#2c9a52}
+.pbiz small{display:block;font:700 12px var(--ui);opacity:.8}.pbiz .hint{opacity:.55;margin-top:3px}
+#tPhone{position:relative}
+#pBadge{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:#e0322e;color:#fff;font:800 11px/18px var(--ui);padding:0 4px}
+/* shops */
+.shopcard{width:min(640px,100%)}
+.sdesc{margin:0 0 10px;font-weight:700}
+.swarn{background:#fff1d6;border-radius:12px;padding:8px 12px;font-weight:800}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.sitem{background:#f4eee1;color:var(--ink);border-radius:14px;padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;font:700 13px var(--ui)}
+.sitem:disabled{opacity:.5}.sitem .si{font-size:36px}.sitem .sp{font-weight:800;color:var(--sea2)}
+.schat{display:flex;flex-direction:column;gap:7px;margin:6px 0 10px}
+.sopts{display:flex;flex-direction:column;gap:6px}
+.sopts button{background:#eae3d2;color:var(--ink);border-radius:12px;padding:9px 12px;font-size:15px;text-align:left}
+.sopts button:disabled{opacity:.45}
 /* phone */
 #phone{position:absolute;left:calc(16px + env(safe-area-inset-left));top:165px;width:300px;max-height:calc(100vh - 185px);display:flex;flex-direction:column;background:#10161c;border-radius:30px;padding:9px;box-shadow:0 18px 40px rgba(0,0,0,.45);pointer-events:auto;z-index:14}
 #pscr{background:var(--paper);color:var(--ink);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;min-height:0;flex:1}
@@ -258,7 +291,7 @@ body.chatting #touch,body.chatting #prompt,body.chatting #hint{display:none}
   <div id="phone" class="hide"><div id="pscr"></div></div>
   <div id="ring" class="hide"><span id="ringtxt"></span><button id="ringYes">📞 Answer</button><button id="ringNo" aria-label="Decline">📵</button></div>
   <div id="chat" class="hide"><h4><span id="cname">💬</span><button id="cclose" aria-label="Close">✕</button></h4><div id="clog"></div>
-    <div id="copts"><button data-k="hi">👋 Hi!</button><button data-k="go">🗺️ Where should I go?</button><button data-k="num">📱 Your number?</button><button data-k="tip">💡 Any tips?</button><button data-k="city">🏛️ Tell me about Limassol</button><button data-k="bye">👋 Bye</button></div>
+    <div id="copts"><button data-k="hi">👋 Hi!</button><button data-k="go">🗺️ Where should I go?</button><button data-k="num">📱 Your number?</button><button data-k="job" class="hide">💼 Work for me?</button><button data-k="tip">💡 Any tips?</button><button data-k="city">🏛️ Tell me about Limassol</button><button data-k="bye">👋 Bye</button></div>
     <form id="cform"><input id="cin" autocomplete="off" placeholder="Type something…" maxlength="120"><button type="submit">Send</button></form></div>
   <div id="cross"></div>
   <div id="hint">Click to look around · <b>WASD</b> walk · <b>E</b> get in a car · <b>Shift</b> run · <b>M</b> map · <b>C</b> camera · <b>T</b> talk · <b>P</b> phone · <b>N</b> time · <b>F</b> drone</div>
@@ -269,7 +302,7 @@ body.chatting #touch,body.chatting #prompt,body.chatting #hint{display:none}
     <button class="tb" id="tMap">🗺️<small>MAP</small></button>
     <button class="tb" id="tCam">👁️<small>VIEW</small></button>
     <button class="tb" id="tTime">🌅<small>TIME</small></button>
-    <button class="tb" id="tPhone">📱<small>PHONE</small></button>
+    <button class="tb" id="tPhone">📱<small>PHONE</small><b id="pBadge" class="hide">0</b></button>
     <button class="tb" id="tCh">🏆<small>GOALS</small></button>
     <button class="tb" id="tMenu">⏸<small>MENU</small></button>
   </div>
@@ -313,6 +346,7 @@ body.chatting #touch,body.chatting #prompt,body.chatting #hint{display:none}
   <div class="btns"><button class="big go" id="bBuy">Buy</button><button class="big" id="bNo">Not now</button></div>
 </div></div>
 <div id="fade"></div>
+<div id="shop" class="panel hide"><div class="card shopcard" id="shopc"></div></div>
 
 <div id="challenges" class="panel hide"><div class="card">
   <h2>🏆 Challenges</h2>
@@ -352,6 +386,9 @@ body.chatting #touch,body.chatting #prompt,body.chatting #hint{display:none}
     <tr><td>Talk</td><td><span class="kbd">T</span> next to a person: chat · phone: 💬</td></tr>
     <tr><td>Phone</td><td><span class="kbd">P</span> or 📱: call the people whose number you got (ask them while you talk: “📱 Your number?”). Friends give tips, meet you, and can send some police the wrong way. <span class="kbd">1</span>-<span class="kbd">6</span> pick what to say</td></tr>
     <tr><td>Houses</td><td>8 houses are for sale (🏠 on the map, a FOR SALE sign at the door). Press <span class="kbd">E</span> at the sign to see the price and buy. At your house, <span class="kbd">E</span> at the door takes you inside: walk around, sleep (saves the game), watch TV, change your shirt. Go home while the police can't see you and they lose you</td></tr>
+    <tr><td>Phone apps</td><td>📞 Phone (calls), 💬 Messages (write to friends, news about your orders and businesses), 🛒 Buy &amp; Sell (follow deliveries, sell things), 💼 My Business</td></tr>
+    <tr><td>Businesses</td><td>💼 on the map: buy a kiosk, café, car wash, bakery, beach bar or hotel. It pays every game hour (1 minute): €200 with only you, €500 with 10 people. Talk to people (T) and ask “💼 Work for me?”</td></tr>
+    <tr><td>Shops</td><td>🛋️ Sumer Home and 📺 Sumer Electric: buy things for your house, say where to put them, and a van brings them</td></tr>
     <tr><td>Time</td><td><span class="kbd">N</span>: morning, midday, sunset, night</td></tr>
     <tr><td>Banks</td><td>Press <span class="kbd">E</span> at a bank's green 💰 marker and stay in it to grab cash. The more you take, the more ★ stars. Police wait outside: lose them and the money is yours, get busted and it's gone</td></tr>
     <tr><td>Goals</td><td><span class="kbd">K</span> or 🏆: the challenges and their rewards</td></tr>
