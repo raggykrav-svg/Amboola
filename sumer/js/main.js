@@ -27,6 +27,7 @@ import { Business, rate as bizRate } from './business.js';
 import { Market } from './market.js';
 import { Taxi } from './taxi.js';
 import { Lights } from './lights.js';
+import { Fuel } from './fuel.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -70,7 +71,7 @@ const camera = new THREE.PerspectiveCamera(settings.fov, innerWidth / innerHeigh
 scene.add(camera);
 scene.userData.camera = camera;
 
-let data, city, env, mats, forest, player, painter, minimap, bigmap, props, life, carField, router, driving, jobs, police, heist, chat, challenges, phone, houses, home, business, market, taxi, lights;
+let data, city, env, mats, forest, player, painter, minimap, bigmap, props, life, carField, router, driving, jobs, police, heist, chat, challenges, phone, houses, home, business, market, taxi, lights, fuel;
 let homeHideT = 0, sleepT = 0, sleepTo = 'morning', slept = false, buyH = null, lastHeist = null;
 let theftPending = false; // a witnessed car theft: lose the police for the challenge
 let witness = null;       // a car theft somebody may report in a moment
@@ -171,6 +172,8 @@ async function boot() {
     taxi = new Taxi({ scene, router, jobs, player, wallet, sound, police, U: mats.U, places: () => taxiPlaces(), ui: { flash, toast: showToast } });
     lights = new Lights({ scene, city, jobs, player, driving, police, ui: { flash } });
     Object.assign(phone, { taxi, city, inside: () => !!home.inside });
+    fuel = new Fuel({ scene, city, jobs, player, driving, wallet, sound, gaugeEl: $('fuel'), ui: { flash, toast: showToast } });
+    driving.noFuel = (c) => fuel.noFuel(c);
     driving.extra = (x, z, fn) => { police.colliders(x, z, fn); market.colliders(x, z, fn); taxi.colliders(x, z, fn); };
     police.onEscape = (peak) => {
       const cash = heist.escaped();
@@ -557,6 +560,7 @@ function interact() {
   if (home.inside) { if (home.act() === 'out') leaveHome(); return; }
   if (taxi.state === 'ride') { taxi.getOut(); return; }
   if (!driving.car && taxi.near()) { taxi.board(); return; }
+  if (driving.car && fuel.near() && fuel.fill()) return;
   const b = heist.near(); if (b) { heist.start(b); return; } // a bank door
   const hz = houses.near(); if (hz) { if (houses.owned.has(hz.id)) goHome(hz); else openBuy(hz); return; }
   const sh = market.near(); if (sh) { openShop(sh); return; }
@@ -684,6 +688,7 @@ function jobHud() {
   if (home.inside) pr = home.prompt();
   else if (taxi.state === 'ride') pr = `🚕 To ${taxi.dest.n} · get out here`;
   else if (!driving.car && taxi.near()) pr = '🚕 Get in the taxi';
+  else if (driving.car && fuel.near() && driving.car.fuel < 0.98 && !fuel.filling) pr = `⛽ Fill up (${Math.round(driving.car.fuel * 100)}% now)`;
   else if (player.mode !== 'drone') {
     const b = heist.near(), g = jobs.giverNear(), hz = houses.near(), sh = market.near(), bz = business.near();
     if (b) pr = b.closed > heist.t ? `🔒 ${b.n} (closed)` : `💰 Rob ${b.n}`;
@@ -698,7 +703,7 @@ function jobHud() {
   const key = pr === '💬 Talk' ? 'T' : 'E';
   document.body.classList.toggle('chatting', !!chat.open);
   $('prompt').classList.toggle('hide', !pr);
-  const actIcon = home.inside ? '✋' : driving.car ? '🚶' : heist.near() ? '💰' : houses.near() ? '🏠' : market.near() ? '🛒' : business.near() ? '💼' : '🚗';
+  const actIcon = home.inside ? '✋' : driving.car ? (fuel.near() && driving.car.fuel < 0.98 ? '⛽' : '🚶') : heist.near() ? '💰' : houses.near() ? '🏠' : market.near() ? '🛒' : business.near() ? '💼' : '🚗';
   if (pr) $('prompt').innerHTML = isTouch ? `${pr} · tap ${key === 'T' ? '💬' : actIcon}` : `<span class="key">${key}</span>${pr}`;
   if (pr && isTouch) $('hint').style.opacity = 0;
   $('speedo').classList.toggle('hide', !driving.car);
@@ -709,7 +714,7 @@ function jobHud() {
 }
 function mapExtras() {
   if (!jobs) return null;
-  return { route: jobs.route, goal: jobs.target, markers: jobs.job ? phone.markers() : [...jobs.givers, ...heist.markers(), ...phone.markers(), ...houses.markers(), ...market.markers(), ...business.markers(), ...taxi.markers()], police: police ? police.cars.map((p) => ({ x: p.c.x, z: p.c.z, chase: p.mode === 'chase' })) : [] };
+  return { route: jobs.route, goal: jobs.target, markers: jobs.job ? phone.markers() : [...jobs.givers, ...heist.markers(), ...phone.markers(), ...houses.markers(), ...market.markers(), ...business.markers(), ...taxi.markers(), ...fuel.markers()], police: police ? police.cars.map((p) => ({ x: p.c.x, z: p.c.z, chase: p.mode === 'chase' })) : [] };
 }
 // big messages wait their turn, so a reward never hides another one
 const toastQ = [];
@@ -794,6 +799,7 @@ function tick(dt) {
     houses.update(dt);
     if (taxi.state !== 'ride') taxi.update(dt, inp, camera);
     lights.update(dt);
+    fuel.update(dt);
     phone.update(dt);
     market.update(dt);
     business.update(dt);
@@ -831,7 +837,7 @@ if (settings.fps) $('fps').classList.remove('hide');
 window.sumer = {
   get city() { return city; }, get player() { return player; }, get life() { return life; }, get cars() { return carField; }, get driving() { return driving; }, get jobs() { return jobs; }, get police() { return police; }, get router() { return router; }, wallet, interact: () => interact(), get env() { return env; }, get forest() { return forest; },
   scene, camera, renderer, setTime, startPlay, openMap, closeMap, pause, resume, found, stats, talk, closeChat, openChallenges,
-  get heist() { return heist; }, get chat() { return chat; }, get challenges() { return challenges; }, get phone() { return phone; }, get houses() { return houses; }, get home() { return home; }, get market() { return market; }, get business() { return business; }, get taxi() { return taxi; }, get lights() { return lights; }, openShop: (s) => openShop(s), goHome: (h) => goHome(h), leaveHome: () => leaveHome(),
+  get heist() { return heist; }, get chat() { return chat; }, get challenges() { return challenges; }, get phone() { return phone; }, get houses() { return houses; }, get home() { return home; }, get market() { return market; }, get business() { return business; }, get taxi() { return taxi; }, get lights() { return lights; }, get fuel() { return fuel; }, openShop: (s) => openShop(s), goHome: (h) => goHome(h), leaveHome: () => leaveHome(),
   state: () => state, tick: (dt) => { tick(dt); draw(); }, step: (dt) => tick(dt), render: () => draw(), get post() { return post; },
   hud: () => { streetT = 0; hudT = 0; updateHud(0.01); },
   warm: () => warmUp(), bigmap: () => bigmap, landmarks: () => landmarks,

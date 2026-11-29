@@ -54,12 +54,12 @@ export class Driving {
       }
       this.removeColliders(o);
       this.city.detailVersion++;
-      o = { t: o.t, c: o.c, x: o.x, z: o.z, ry: o.ry };
+      o = { t: o.t, c: o.c, x: o.x, z: o.z, ry: o.ry, fuel: 0.3 + Math.random() * 0.6 }; // somebody's car: some fuel in it
     } else if (found.src === 'left') {
       this.left.splice(this.left.indexOf(o), 1);
     }
     const mesh = o.mesh || this.makeMesh(o.t, o.c);
-    this.car = { t: o.t, c: o.c, x: o.x, z: o.z, ry: o.ry, vx: 0, vz: 0, vF: 0, steer: 0, y: 0, pitch: 0, roll: 0, mesh, slip: 0, job: o.job || null };
+    this.car = { t: o.t, c: o.c, x: o.x, z: o.z, ry: o.ry, vx: 0, vz: 0, vF: 0, steer: 0, y: 0, pitch: 0, roll: 0, mesh, slip: 0, job: o.job || null, fuel: o.fuel ?? 0.6 };
     this.camYaw = o.ry; this.camD = 0; this.orbit = 0; this.camPos.set(o.x - Math.cos(o.ry) * 7, 3, o.z + Math.sin(o.ry) * 7);
     player.body.visible = false;
     this.sound.door(); this.sound.engineOn();
@@ -83,7 +83,7 @@ export class Driving {
     }
     if (!spot) spot = [c.x + rx * (T.W / 2 + 0.7), c.z + rz * (T.W / 2 + 0.7)];
     c.vx = c.vz = 0;
-    this.left.push({ t: c.t, c: c.c, x: c.x, z: c.z, ry: c.ry, mesh: c.mesh });
+    this.left.push({ t: c.t, c: c.c, x: c.x, z: c.z, ry: c.ry, mesh: c.mesh, fuel: c.fuel });
     if (this.left.length > KEEP_LEFT) { const old = this.left.shift(); this.scene.remove(old.mesh); old.mesh.material.dispose(); }
     this.car = null;
     player.teleport(spot[0], spot[1], c.ry - Math.PI / 2);
@@ -205,8 +205,12 @@ export class Driving {
   update(dt, inp, player, camera) {
     const c = this.car; if (!c) return;
     dt = Math.min(dt, 0.05);
+    // fuel: a full tank lasts about 8 km; with an empty tank the engine stops (you can still brake and steer)
+    const x0 = c.x, z0 = c.z;
+    if (this.noFuel && this.noFuel(c)) inp = { ...inp, y: c.vF > 0.5 ? Math.min(0, inp.y) : 0 };
     const fast = Math.abs(c.vF) > 3;
-    const hit = this.step(c, inp, dt, this.extra, !fast); // people only block a slow car
+    const hit = this.step(c, inp, dt, this.extra, !fast);
+    if (c.fuel !== undefined) c.fuel = Math.max(0, c.fuel - Math.hypot(c.x - x0, c.z - z0) / 8000); // people only block a slow car
     if (fast && this.life && this.onKnock) { // a fast car knocks people over
       const cc = carCircles(c.t), fx = Math.cos(c.ry), fz = -Math.sin(c.ry); let n = 0;
       for (const k of [-1, 0, 1]) n += this.life.knock(c.x + fx * cc.off * k, c.z + fz * cc.off * k, CAR_TYPES[c.t].W / 2, c.ry);

@@ -149,6 +149,7 @@ input[type=range]{width:150px;accent-color:var(--sea)}
 .sopts{display:flex;flex-direction:column;gap:6px}
 .sopts button{background:#eae3d2;color:var(--ink);border-radius:12px;padding:9px 12px;font-size:15px;text-align:left}
 .sopts button:disabled{opacity:.45}
+#fuel{width:92px;height:8px;border-radius:4px;background:rgba(255,255,255,.25);margin:6px 0 0 auto;overflow:hidden;position:relative}#fuel::before{content:'⛽';position:absolute;left:-22px;top:-6px;font-size:13px}#fuel i{display:block;height:100%;width:60%;background:#3ad17a;border-radius:4px}#fuel.low i{background:#ff4a3a}
 /* phone */
 #phone{position:absolute;left:calc(16px + env(safe-area-inset-left));top:165px;width:300px;max-height:calc(100vh - 185px);display:flex;flex-direction:column;background:#10161c;border-radius:30px;padding:9px;box-shadow:0 18px 40px rgba(0,0,0,.45);pointer-events:auto;z-index:14}
 #pscr{background:var(--paper);color:var(--ink);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;min-height:0;flex:1}
@@ -284,7 +285,7 @@ body.chatting #touch,body.chatting #prompt,body.chatting #hint{display:none}
   <div id="miniwrap"><canvas id="mini" width="392" height="392"></canvas><div id="north">N</div></div>
   <div id="money">€0<span class="plus" id="plus"></span></div>
   <div id="job" class="hide"><div class="jt" id="jt"></div><div class="jr" id="jr"></div><div class="jx" id="jx"></div></div>
-  <div id="speedo" class="hide"><b id="kmh">0</b><span>KM/H</span></div>
+  <div id="speedo" class="hide"><b id="kmh">0</b><span>KM/H</span><div id="fuel" title="Fuel"><i></i></div></div>
   <div id="wanted" class="hide"></div>
   <div id="bustbar" class="hide">🚔 The police are stopping you: drive away!<i id="bustfill"></i></div>
   <div id="prompt" class="hide"></div>
@@ -391,6 +392,7 @@ body.chatting #touch,body.chatting #prompt,body.chatting #hint{display:none}
     <tr><td>Shops</td><td>🛋️ Sumer Home and 📺 Sumer Electric: buy things for your house, say where to put them, and a van brings them</td></tr>
     <tr><td>Taxi</td><td>📱 → 🚕 Taxi: pick where to go and a taxi comes to the street near you, anywhere. Press <span class="kbd">E</span> next to it to get in, E again to get out early. €4 + €1.50 a km</td></tr>
     <tr><td>Red lights</td><td>🚦 Traffic lights at the real junctions of Limassol. Drive through a red light and the police chase you</td></tr>
+    <tr><td>Fuel</td><td>⛽ Every car has its own tank (the bar under the speed). Drive to a gas station (⛽ on the map), stop at a pump and press <span class="kbd">E</span> to fill up. €1.45 a litre</td></tr>
     <tr><td>Time</td><td><span class="kbd">N</span>: morning, midday, sunset, night</td></tr>
     <tr><td>Banks</td><td>Press <span class="kbd">E</span> at a bank's green 💰 marker and stay in it to grab cash. The more you take, the more ★ stars. Police wait outside: lose them and the money is yours, get busted and it's gone</td></tr>
     <tr><td>Goals</td><td><span class="kbd">K</span> or 🏆: the challenges and their rewards</td></tr>
