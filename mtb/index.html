@@ -295,7 +295,7 @@
   <div class="titleL">
     <div class="logo big"><span>Amboola</span><b>MTB</b></div>
     <div class="tag">Big Mountain Finals</div>
-    <p class="lede">Eleven finals on eleven mountains: a red desert ridge, a steep pine forest, the Alps, a smoking volcano, a frozen peak, a green gorge, a pink mesa at dusk, the knife-edge ridges of Thunder Ridge, golden autumn woods, giant sand dunes and Speedy, an 80° wall where you hit 300 km/h. Huge jumps, cliff drops and tricks. Land it clean, or the helicopter takes you to the hospital.</p>
+    <p class="lede">Thirteen finals: a red desert ridge, a steep pine forest, the Alps, a smoking volcano, a frozen peak, a green gorge, a pink mesa at dusk, the knife-edge ridges of Thunder Ridge, golden autumn woods, giant sand dunes, two city downhills down stairs and streets, and Speedy, an 80° wall where you hit 300 km/h. Huge jumps, cliff drops and tricks. Land it clean, or the helicopter takes you to the hospital.</p>
     <div class="menu">
       <button class="btn primary big" data-act="finals">Finals</button>
       <button class="btn big" data-act="free">Free ride</button>
@@ -1028,6 +1028,79 @@ const VENUES = [
     veg: 'desert', tape: false,
   },
   {
+    id: 'city', name: 'Colour Hill', kind: 'dh', short: 'City downhill final', seed: 16811, parScale: 0.8,
+    blurb: 'A downhill race straight through a steep harbour city of colourful houses. Long flights of stairs, wooden ramps off the walls and gaps over the streets, with the whole town watching.',
+    city: { colors: ['#f2c94c', '#6fb3e0', '#ef8a9a', '#8fd19e', '#f29e4c', '#f4efe6', '#b89ad9', '#e5604d'] },
+    look: { sunEl: 38, sunAz: 220, turb: 3, ray: 1.3, mie: 0.005, mieG: 0.82, cloud: 0.3, cloudTint: '#ffffff', exposure: 0.82,
+      fog: '#cfdbe6', fogD: 0.0008, hemiSky: '#cfe0f4', hemiGround: '#8a7a68', hemiI: 0.72, sunI: 3.1, sunCol: '#fff4e4', envGround: '#6a5a4a' },
+    pal: { g1: '#9c8e7c', g2: '#b4a690', r1: '#6e6a66', r2: '#8e8a84', r3: '#b8b2a8', d1: '#5e5e62', d2: '#7a7a7e', strata: 0.2, snow: 0, flowers: 0 },
+    knots: [[-600, 300], [-170, 262], [-60, 248], [0, 240], [160, 200], [320, 160], [480, 120], [620, 84], [740, 52], [840, 26], [905, 10], [960, 2], [1020, 0], [2600, 0]],
+    terrain(x, z) {
+      const N = this.N; let h = this.macro(z);
+      const city = smooth(1060, 900, z);
+      h += city * N.fbm(x / 300 + 2.2, z / 300, 2) * 10;
+      const st = 6, tf = h / st, fl = Math.floor(tf);
+      h = lerp(h, (fl + smooth(0.75, 0.95, tf - fl)) * st, 0.5 * city);                    // terraces the houses stand on
+      h += smooth(260, 600, Math.abs(x)) * (90 + N(z / 300, 2.2) * 50);
+      h += smooth(-200, -500, z) * 120;
+      return h;
+    },
+    hw: 2.8, mg: 4,
+    pts: [[0, -26], [0, 0], [10, 50], [40, 95], [70, 140], [74, 190], [48, 232], [6, 262], [-40, 292], [-70, 336], [-72, 390], [-44, 434], [-2, 466], [40, 500], [66, 546], [62, 600], [34, 642], [-6, 672], [-42, 706], [-60, 752], [-50, 806], [-20, 848], [8, 890], [14, 940], [10, 990], [8, 1040], [8, 1090]],
+    feats: [
+      { t: 'start', s: 0, len: 10, h: 3, roll: 14 },
+      { t: 'stairs', s: 40, len: 40, name: 'Market stairs' },
+      { t: 'kick', s: 130, lip: 1.8, ang: 28, vmax: 14, wood: true, spend: 3, name: 'Rooftop ramp', crowd: 1 },
+      { t: 'stairs', s: 215, len: 55, name: 'Long stairs' },
+      { t: 'kick', s: 360, lip: 2.2, ang: 28, vmax: 15, road: true, name: 'Street gap', crowd: 2 },
+      { t: 'stairs', s: 420, len: 45, name: 'Church stairs' },
+      { t: 'drop', s: 510, ang: 4, vmax: 11, spend: 4, name: 'Wall drop' },
+      { t: 'kick', s: 610, lip: 2.4, ang: 30, vmax: 14, wood: true, spend: 3, name: 'Container gap', crowd: 1 },
+      { t: 'stairs', s: 700, len: 45, name: 'Alley stairs' },
+      { t: 'kick', s: 790, lip: 2.2, ang: 28, vmax: 15, road: true, name: 'Plaza gap', crowd: 2 },
+      { t: 'kick', s: 920, lip: 2.4, ang: 32, vmax: 14, wood: true, spend: 3, name: 'Final ramp', crowd: 2 },
+      { t: 'finish', s: 1e9, end: 64 },
+    ],
+    veg: 'city', tape: true,
+  },
+  {
+    id: 'oldtown', name: 'Old Town', kind: 'dh', short: 'Evening city downhill', seed: 17923, parScale: 0.8,
+    blurb: 'An evening race down the old town: brick and stone houses, steep cobbled alleys, five flights of stairs, a castle-wall drop and gaps over the streets.',
+    city: { colors: ['#b5523b', '#c9874f', '#d9b27c', '#8c4a3a', '#e3d2b4', '#a86a48', '#7f6a5a', '#d47a5a'] },
+    look: { sunEl: 11, sunAz: 255, turb: 5, ray: 2.4, mie: 0.008, mieG: 0.86, cloud: 0.4, cloudTint: '#ffc39a', exposure: 0.95,
+      fog: '#c9a48c', fogD: 0.0009, hemiSky: '#ffcfae', hemiGround: '#5a4436', hemiI: 0.66, sunI: 2.7, sunCol: '#ffb57a', envGround: '#4a3a30' },
+    pal: { g1: '#8a7262', g2: '#a48a76', r1: '#6a5e56', r2: '#8a7c70', r3: '#b0a292', d1: '#6a625c', d2: '#867c74', strata: 0.2, snow: 0, flowers: 0 },
+    knots: [[-600, 310], [-170, 270], [-60, 256], [0, 248], [160, 206], [320, 165], [480, 124], [620, 87], [740, 54], [840, 27], [905, 10], [960, 2], [1020, 0], [2600, 0]],
+    terrain(x, z) {
+      const N = this.N; let h = this.macro(z);
+      const city = smooth(1060, 900, z);
+      h += city * N.fbm(x / 280 + 6.2, z / 280, 2) * 10;
+      const st = 5, tf = h / st, fl = Math.floor(tf);
+      h = lerp(h, (fl + smooth(0.75, 0.95, tf - fl)) * st, 0.5 * city);
+      h += smooth(240, 560, Math.abs(x)) * (100 + N(z / 300, 7.7) * 50);
+      h += smooth(-200, -500, z) * 140;
+      return h;
+    },
+    hw: 2.6, mg: 4,
+    pts: [[0, -26], [0, 0], [-10, 50], [-40, 95], [-70, 140], [-74, 190], [-48, 232], [-6, 262], [40, 292], [70, 336], [72, 390], [44, 434], [2, 466], [-40, 500], [-66, 546], [-62, 600], [-34, 642], [6, 672], [42, 706], [60, 752], [50, 806], [20, 848], [-8, 890], [-14, 940], [-10, 990], [-8, 1040], [-8, 1090]],
+    feats: [
+      { t: 'start', s: 0, len: 10, h: 3, roll: 14 },
+      { t: 'stairs', s: 35, len: 45, name: 'Castle stairs' },
+      { t: 'kick', s: 125, lip: 1.8, ang: 28, vmax: 14, wood: true, spend: 3, name: 'Balcony ramp', crowd: 1 },
+      { t: 'stairs', s: 205, len: 50, name: 'Cathedral stairs' },
+      { t: 'drop', s: 300, ang: 4, vmax: 11, spend: 5, name: 'Castle-wall drop', crowd: 1 },
+      { t: 'stairs', s: 380, len: 40, name: 'Cobbled stairs' },
+      { t: 'kick', s: 470, lip: 2.2, ang: 28, vmax: 15, road: true, name: 'Market gap', crowd: 2 },
+      { t: 'stairs', s: 560, len: 45, name: 'Bell-tower stairs' },
+      { t: 'kick', s: 660, lip: 2.4, ang: 30, vmax: 14, wood: true, spend: 3, name: 'Rooftop gap', crowd: 1 },
+      { t: 'stairs', s: 745, len: 40, name: 'Harbour stairs' },
+      { t: 'kick', s: 840, lip: 2.2, ang: 28, vmax: 15, road: true, name: 'Bridge gap', crowd: 2 },
+      { t: 'kick', s: 940, lip: 2.4, ang: 32, vmax: 14, wood: true, spend: 3, name: 'Final ramp', crowd: 2 },
+      { t: 'finish', s: 1e9, end: 64 },
+    ],
+    veg: 'city', tape: true,
+  },
+  {
     id: 'speedy', name: 'Speedy', kind: 'dh', short: 'Speed record · 80° wall', seed: 13901, speedy: true, drag: 0.31,
     blurb: 'An 80° wall of snow and ice, 300 m straight down. Drop in, tuck and hold on: about 300 km/h at the bottom. No jumps, just speed.',
     look: { sunEl: 26, sunAz: 160, turb: 2, ray: 1.3, mie: 0.004, mieG: 0.8, cloud: 0.2, cloudTint: '#ffffff', exposure: 0.78,
@@ -1351,6 +1424,16 @@ function buildFeatures(V) {
       // flatten the finish area around the end of the track
       const tp = trackPoint(T.finishS + 20, {}), y = tp.y;
       T.shapes.push({ kind: 'pad', fn: (x, z, q, h) => { const d = Math.hypot(x - tp.x, z - tp.z); return d > 95 ? h : lerp(h, y - 0.15, 1 - smooth(55, 95, d)); } });
+      continue;
+    }
+    if (f.t === 'stairs') {
+      // a flight of city stairs: the ground drops in steps (the ribbon and the physics see real steps)
+      const i0 = Math.round(f.s / DS), i1 = Math.min(n - 2, Math.round((f.s + f.len) / DS)), tread = f.tread || 1.1;
+      const top = P[i0], drop = Math.max(0.5, top - P[i1]), nS = Math.max(2, Math.round(f.len / tread)), rise = drop / nS;
+      const idx = T.feats.length;
+      for (let i = i0; i <= i1; i++) { const k = Math.min(nS - 1, Math.floor((i - i0) * DS / tread)); P[i] = PD[i] = top - (k + 1) * rise; T.FEAT[i] = idx; }
+      T.feats.push({ t: 'stairs', name: f.name || 'Stairs', sR: f.s, sL: f.s, sEnd: f.s + f.len, idx, tread, rise, nS, top });
+      lastEnd = f.s + f.len;
       continue;
     }
     if (f.t === 'rock' || f.t === 'roots') {
@@ -1820,6 +1903,67 @@ function buildRibbon() {
   WORLD.group.add(g); WORLD.ribbon = g;
 }
 
+// ---------------------------------------------------------------- the city: houses along the streets, stairs with walls
+function windowTexture() {
+  if (WORLD_TEX.win) return WORLD_TEX.win;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 3; x++) {
+    g.fillStyle = (x + y) % 3 ? '#4a5563' : '#6f7c8c'; g.fillRect(14 + x * 40, 10 + y * 30, 20, 18);
+    g.fillStyle = '#d8d2c6'; g.fillRect(12 + x * 40, 28 + y * 30, 24, 3);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return (WORLD_TEX.win = t);
+}
+const WORLD_TEX = {};
+function buildCity() {
+  const r = mulberry(VEN.seed * 13 + 5), q = { i: 0, f: 0, s: 0, u: 0, d: 0 }, cols = VEN.city.colors.map(c => new THREE.Color(c));
+  const houses = [];
+  const clear = (x, z, rad) => { tq(x, z, q); return q.d > VEN.hw + 3 + rad; };
+  for (let s = 6; s < T.finishS - 25; s += 6 + r() * 5) {
+    for (const side of [-1, 1]) {
+      if (r() < 0.12) continue;
+      const tp = trackPoint(s, {}), w = 5 + r() * 5, d = 6 + r() * 5, h = 6 + r() * 13, u = side * (VEN.hw + 4.5 + r() * 3 + d / 2);
+      const x = tp.x + tp.rx * u, z = tp.z + tp.rz * u;
+      if (!clear(x, z, Math.max(w, d) * 0.6)) continue;
+      let gmin = 1e9, gmax = -1e9;
+      for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) { const gy = heightAt(x + tp.rx * a * d / 2 + tp.rz * b * w / 2, z + tp.rz * a * d / 2 - tp.rx * b * w / 2); gmin = Math.min(gmin, gy); gmax = Math.max(gmax, gy); }
+      houses.push({ x, z, w, d, y0: gmin - 2, y1: gmax + h, rot: Math.atan2(tp.rx, tp.rz), col: cols[Math.floor(r() * cols.length)] });
+    }
+  }
+  const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const mat = new THREE.MeshStandardMaterial({ map: windowTexture(), roughness: 0.85 });
+  const im = new THREE.InstancedMesh(box, mat, houses.length), m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), sc = V3();
+  houses.forEach((hs, k) => {
+    qt.setFromAxisAngle(V3(0, 1, 0), hs.rot); sc.set(hs.w, hs.y1 - hs.y0, hs.d);
+    im.setMatrixAt(k, m4.compose(V3(hs.x, hs.y0, hs.z), qt, sc)); im.setColorAt(k, hs.col);
+  });
+  im.castShadow = true; im.receiveShadow = true;
+  // flat roofs with a dark rim
+  const roof = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0x5a4a42, roughness: 0.9 }), houses.length);
+  houses.forEach((hs, k) => { qt.setFromAxisAngle(V3(0, 1, 0), hs.rot); sc.set(hs.w + 0.4, 0.5, hs.d + 0.4); roof.setMatrixAt(k, m4.compose(V3(hs.x, hs.y1, hs.z), qt, sc)); });
+  WORLD.group.add(im, roof);
+  // stairs: a concrete block per step and low walls on both sides
+  const steps = [], walls = [];
+  for (const F of T.feats) if (F.t === 'stairs') {
+    for (let k = 0; k < F.nS; k++) {
+      const s0 = F.sR + (k + 0.5) * F.tread, tp = trackPoint(s0, {}), top = F.top - (k + 1) * F.rise;
+      steps.push({ x: tp.x, z: tp.z, y: top, rot: Math.atan2(tp.rx, tp.rz) + Math.PI / 2, rx: tp.rx, rz: tp.rz });
+    }
+  }
+  const stepMat = new THREE.MeshStandardMaterial({ color: 0xb9b2a6, roughness: 0.95 }), wallMat = new THREE.MeshStandardMaterial({ color: 0xd8cfc0, roughness: 0.9 });
+  const st = new THREE.InstancedMesh(box, stepMat, Math.max(1, steps.length)), wl = new THREE.InstancedMesh(box, wallMat, Math.max(1, steps.length * 2));
+  steps.forEach((p, k) => {
+    const tr = T.feats.find(F => F.t === 'stairs' && true).tread;
+    qt.setFromAxisAngle(V3(0, 1, 0), p.rot - Math.PI / 2); sc.set(VEN.hw * 2 + 0.6, 2.2, tr + 0.02);
+    st.setMatrixAt(k, m4.compose(V3(p.x, p.y - 2.2, p.z), qt, sc));
+    for (const side of [-1, 1]) { const u = side * (VEN.hw + 0.5); sc.set(0.35, 3.1, tr + 0.04); wl.setMatrixAt(k * 2 + (side > 0 ? 1 : 0), m4.compose(V3(p.x + p.rx * u, p.y - 2.2, p.z + p.rz * u), qt, sc)); }
+  });
+  st.count = steps.length; wl.count = steps.length * 2;
+  st.receiveShadow = true; wl.castShadow = true; wl.receiveShadow = true;
+  WORLD.group.add(st, wl);
+}
+
 // ---------------------------------------------------------------- wooden decks, ramps and the start
 function deckRanges() {
   const out = []; let s = -1;
@@ -1940,7 +2084,8 @@ function nearTrunk(x, z, rad) {
 function buildVegetation() {
   TREES.cells.clear();
   const kind = VEN.veg, cellW = 512;
-  const specs = kind === 'forest' ? [{ k: 'pine', grid: 6.2, near: 2.2, p: (x, z, h, sl) => 0.92 * (1 - smooth(0.42, 0.6, sl)) * smooth(-0.6, 0.0, VEN.N(x / 220, z / 220) + 0.55) * (z > 1225 && z < 1420 ? 0.05 : 1), s: [0.8, 1.45], col: true },
+  const specs = kind === 'city' ? [{ k: 'shrub', grid: 15, near: 1.6, p: () => 0.3, s: [0.6, 1.2] }]
+    : kind === 'forest' ? [{ k: 'pine', grid: 6.2, near: 2.2, p: (x, z, h, sl) => 0.92 * (1 - smooth(0.42, 0.6, sl)) * smooth(-0.6, 0.0, VEN.N(x / 220, z / 220) + 0.55) * (z > 1225 && z < 1420 ? 0.05 : 1), s: [0.8, 1.45], col: true },
                                  { k: 'shrub', grid: 9, near: 1.6, p: () => 0.35, s: [0.6, 1.4] }]
     : kind === 'alpine' ? [{ k: 'fir', grid: 8, near: 2.6, p: (x, z, h, sl) => (1 - smooth(0.4, 0.6, sl)) * smooth(0.05, 0.3, VEN.N(x / 160 + 4, z / 160)) * (1 - smooth(470, 520, h)) * (z > 1420 && z < 1650 ? 0.1 : 1), s: [0.7, 1.35], col: true },
                           { k: 'larch', grid: 16, near: 3, p: (x, z, h, sl) => 0.3 * (1 - smooth(0.4, 0.6, sl)) * (1 - smooth(450, 500, h)), s: [0.8, 1.3], col: true }]
@@ -2034,7 +2179,7 @@ function buildRocks() {
     }
   }
   // boulders scattered over the mountain
-  const bb = T.bbox, n = VEN.veg === 'desert' ? 900 : VEN.veg === 'alpine' ? 600 : 420;
+  const bb = T.bbox, n = VEN.veg === 'city' ? 60 : VEN.veg === 'desert' ? 900 : VEN.veg === 'alpine' ? 600 : 420;
   for (let k = 0; k < n * Q.trees; k++) {
     const x = lerp(bb.x0 - 300, bb.x1 + 300, hash2(k, 11)), z = lerp(bb.z0 - 300, bb.z1 + 300, hash2(k, 23));
     tq(x, z, q);
@@ -2358,8 +2503,8 @@ async function loadVenue(id, progress = async () => {}) {
   await buildGround(async f => progress(0.08 + f * 0.5, 'Carving the track'));
   await progress(0.6, 'Building the jumps');
   buildRibbon(); buildDecks();
-  await progress(0.7, VEN.veg === 'desert' ? 'Placing the rocks' : 'Growing the forest');
-  buildVegetation(); buildRocks();
+  await progress(0.7, VEN.city ? 'Building the city' : VEN.veg === 'desert' ? 'Placing the rocks' : 'Growing the forest');
+  buildVegetation(); buildRocks(); if (VEN.city) buildCity();
   await progress(0.82, 'Bringing in the crowd');
   buildTape(); buildCrowds(); buildStartFinish();
   await progress(0.9, 'Lighting the sky');
@@ -2896,6 +3041,7 @@ function assistAllow(F) {
     const i = k0 + Math.round(x / DS); if (i < 2 || i >= T.n - 2) break;
     const kk = Math.abs(T.K[i]); if (kk > 1e-4) lim(x, Math.sqrt(5 / kk) + 1);           // corners
     if (T.FL[i] & (F_ROUGH | F_ROOTS)) lim(x, 18);                                       // rock gardens and roots
+    if (T.FEAT[i] >= 0 && T.feats[T.FEAT[i]].t === 'stairs') lim(x, 13);                // stairs
     if (T.FEAT[i] < 0) {                                                                // crests that would throw you off
       const kv = (T.P[i + 4] - 2 * T.P[i] + T.P[i - 4]) / (4 * DS * 4 * DS);
       if (kv < -0.004) lim(x, Math.sqrt(GRAV * 0.85 / -kv));
@@ -3874,7 +4020,7 @@ const spdUnit = () => UNITS.mph ? 'MPH' : 'KM/H';
 function saveStats() { store.set('stats', STATS); }
 function rivalField(V) {
   // fixed per venue, so a final has the same rivals every time
-  const r = mulberry(V.seed * 31 + 7), base = T.par * 1.12;
+  const r = mulberry(V.seed * 31 + 7), base = T.par * 1.12 * (V.parScale || 1);
   const list = RIVALS.slice().sort(() => r() - 0.5).slice(0, 9);
   return list.map(([name, nat], k) => V.kind === 'freeride'
     ? { name, nat, score: Math.round((93 - k * 3.4 - r() * 2.5) * 10) / 10 }

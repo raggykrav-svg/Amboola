@@ -15,14 +15,14 @@ It prints `loaded in N s: Ready`, one line per step and the page errors at the e
 
 | step | effect |
 |---|---|
-| `venue: "forest"` | load another venue (desert, forest, alpine, volcano, snow, gorge, mesa, ridge, autumn, dunes, speedy) and go to the title |
+| `venue: "forest"` | load another venue (desert, forest, alpine, volcano, snow, gorge, mesa, ridge, autumn, dunes, city, oldtown, speedy) and go to the title |
 | `eval: "js"` / `"@file.js"` | run JS in the page (awaits promises); `window.mtb` is the debug handle |
 | `frames: n` | simulate n frames of 1/60 s (game ticks, no rendering) |
 | `shot: "name"` | render and save `<outDir>/name.png` |
 
-Env: `MTB_Q` (low/medium/high/ultra, default low), `MTB_VENUE` (desert/forest/alpine/volcano/snow/gorge/mesa/ridge/autumn/dunes/speedy), `MTB_VIEWPORT=1280x720`, `MTB_MOBILE=1` (touch phone: joystick and buttons; with `MTB_VIEWPORT=844x390` or `390x844`), `MTB_LOG=1` (echo the page console).
+Env: `MTB_Q` (low/medium/high/ultra, default low), `MTB_VENUE` (desert/forest/alpine/volcano/snow/gorge/mesa/ridge/autumn/dunes/city/oldtown/speedy), `MTB_VIEWPORT=1280x720`, `MTB_MOBILE=1` (touch phone: joystick and buttons; with `MTB_VIEWPORT=844x390` or `390x844`), `MTB_LOG=1` (echo the page console).
 
-Timing in SwiftShader: load about 1.3 s (all eleven tracks are built at boot for the menu cards). A Low frame is about 1 s, High 2-5 s, but a High frame inside a loop that renders every few ticks adds up: keep High renders few, and run long ones in the background.
+Timing in SwiftShader: load about 1.3 s (all thirteen tracks are built at boot for the menu cards). A Low frame is about 1 s, High 2-5 s, but a High frame inside a loop that renders every few ticks adds up: keep High renders few, and run long ones in the background.
 
 In `?test=1` the page's own loop is paused; `mtb.step(dt, n)` ticks the game and `mtb.render()` draws one frame. DOM timers (callout fades, the hint fade) do not run during a synchronous eval, so old callouts stay on screen in test shots; clear `#callouts` before a picture.
 
@@ -38,7 +38,7 @@ mtb.selectVenue('forest', 'final')   // menus: then mtb.startCountdown(), tick, 
 
 `T.par` comes from a steady-rider model (`sim1D` with `pedal: 'par'`) and sets the downhill rivals' times; the jump sizing uses the stronger pedalling model.
 
-`botRun` must report `crashes: []` on all ten jump venues (and at `botRun(400, 0.3)` and `0.7` too) after any track or physics change. Crash severity tiers come from per-body-part impacts: 0 clean bail, 1 scrapes (ride on), 2 sprain (medics; DNF in a final), 3 fracture or concussion (helicopter, hospital, X-ray).
+`botRun` must report `crashes: []` on all twelve jump venues (and at `botRun(400, 0.3)` and `0.7` too) after any track or physics change. Crash severity tiers come from per-body-part impacts: 0 clean bail, 1 scrapes (ride on), 2 sprain (medics; DNF in a final), 3 fracture or concussion (helicopter, hospital, X-ray).
 
 To ride the menus end to end: click `[data-act=finals]`, click a `.card`, wait for `GAME.mode === 'intro'`, `mtb.startCountdown()`, tick until `ride`, set `mtb.RIDE.bot = true`, tick until `GAME.mode === 'results'`.
 
@@ -58,6 +58,10 @@ To ride the menus end to end: click `[data-act=finals]`, click a `.card`, wait f
 8. Riding (`prepareControls`, `afterStep`, `landing`, `checkCrash`): riding help (steer, brake to the speed window, level in the air), take-off locks for held keys (pedal and steer, not pull-back), landing quality, crash triggers (endo, wall, slide, head, trees).
 9. Crashes: verlet ragdoll for rider (16 particles) and bike (5), impacts measured from each particle's own velocity before the links pull on it, `PARTS` with vulnerability (helmet, pads), `evalInjuries` tiers, crash names in `CRASH_INFO`, rescue helicopter with a winch and stretcher, the hospital scene (bed, casts, sling, traction, monitor) and the X-ray SVG.
 10. Sound (synthesized), dust particles, game flow (intro, countdown, splits, finish, judges' score, rivals, results, DNF), menus and panels, input (keyboard, gamepad, touch), main loop, test tools, boot.
+
+## City tracks
+
+`VEN.city` (house colours) builds houses along the streets (`buildCity`: instanced boxes with a window texture, flat roofs) and, for every `{ t: 'stairs', s, len }` feature, a concrete block per step and low walls. Stairs set `P` to real steps (tread about 1.1 m) and `FEAT` (so the ribbon samples every 0.5 m); riding help slows you to 13 m/s for them. `veg: 'city'` means a few shrubs and almost no rocks. `parScale` scales the downhill rivals (the steady-rider par is far too slow on stairs).
 
 ## Speedy (the 80° speed track)
 
