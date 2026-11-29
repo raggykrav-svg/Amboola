@@ -1,0 +1,100 @@
+// Now and then, when you walk around, a woman comes up to you: "Hello! Follow me, my car broke down!"
+// She walks you along the streets to her car (bonnet up, smoking). Hold E there to fix it, and she pays
+// you for the work. Walk away and she gives up.
+import * as THREE from 'three';
+import { CAR_TYPES } from './cars.js';
+
+const NAMES = ['Maria', 'Eleni', 'Katerina', 'Despina', 'Androulla', 'Chrystalla', 'Panayiota', 'Sotiroula', 'Anna'];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const FIX = 5, PAY = 80;
+
+export class Stranger {
+  constructor(o) {
+    Object.assign(this, o); // scene, city, router, life, player, driving, police, wallet, sound, ui {flash, toast}, home, canStart()
+    this.state = null; this.nextT = 90 + Math.random() * 90;
+    this.smoke = new THREE.Group();
+    const m = new THREE.MeshBasicMaterial({ color: 0x9a9a9a, transparent: true, opacity: 0.5, depthWrite: false });
+    for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), m); b.userData.k = i / 6; this.smoke.add(b); }
+    this.smoke.visible = false; this.scene.add(this.smoke);
+    this.hood = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, 1.4), new THREE.MeshStandardMaterial({ color: 0x777777, roughness: 0.5 }));
+    this.hood.visible = false; this.scene.add(this.hood);
+  }
+  say(t) { this.ui.flash(`👩 ${this.name}: ${t}`); }
+  // a parked car 40-130 m away
+  findCar() {
+    const P = this.player.pos; let best = null;
+    for (const grp of this.city.details.values()) for (const c of (grp.userData.parked || [])) {
+      const d = Math.hypot(c.x - P.x, c.z - P.z);
+      if (d > 40 && d < 130 && (!best || Math.abs(d - 80) < Math.abs(best.d - 80))) best = { c, d };
+    }
+    return best && best.c;
+  }
+  start() {
+    const car = this.findCar(); if (!car) return false;
+    const P = this.player.pos, fx = -Math.sin(this.player.yaw), fz = -Math.cos(this.player.yaw);
+    let at = null;
+    for (const [f, s] of [[3, 1.5], [3, -1.5], [2, 2.5], [2, -2.5], [4, 0]]) { const x = P.x + fx * f - fz * s, z = P.z + fz * f + fx * s, srf = this.city.surfaceAt(x, z); if (srf !== 12 && srf !== 0 && srf !== 8) { at = [x, z]; break; } }
+    if (!at) return false;
+    const p = this.life.addFriend(at[0], at[1], null, null); if (!p) return false;
+    this.name = pick(NAMES); p.name = this.name; p.friend = false; p.hello = 'Please, follow me! My car is just over there. 🙏';
+    const fxC = Math.cos(car.ry), fzC = -Math.sin(car.ry), T = CAR_TYPES[car.t];
+    this.car = car; this.front = { x: car.x + fxC * (T.L / 2 + 0.9), z: car.z + fzC * (T.L / 2 + 0.9) };
+    const r = this.router.route(at[0], at[1], this.front.x, this.front.z, 3) || [[at[0], at[1]], [this.front.x, this.front.z]];
+    this.path = r; this.i = 1; this.p = p; this.pos = { x: at[0], z: at[1] };
+    this.state = 'lead'; this.fix = 0; this.lostT = 0;
+    this.say('Hello! Can you help me? My car broke down. Follow me! 🙏');
+    this.sound.ding();
+    // the broken car: bonnet up and smoke
+    this.hood.position.set(car.x + fxC * (T.L / 2 - T.fo * 0.6), T.bh + 0.35, car.z + fzC * (T.L / 2 - T.fo * 0.6)); this.hood.rotation.set(0, car.ry, 0.5, 'YXZ'); this.hood.visible = true;
+    this.smoke.position.set(car.x + fxC * (T.L / 2 - 0.5), T.bh, car.z + fzC * (T.L / 2 - 0.5)); this.smoke.visible = true;
+    return true;
+  }
+  place(x, z, dx, dz) { const p = this.p; const l = Math.hypot(dx, dz) || 1; p.r = { pts: [x, z, x + dx / l * 0.01, z + dz / l * 0.01], len: 0.01 }; p.s = 0; p.dir = 1; }
+  end(msg) {
+    if (msg) this.say(msg);
+    const p = this.p;
+    if (p) setTimeout(() => { const i = this.life.people.indexOf(p); if (i >= 0) this.life.people.splice(i, 1); }, 8000);
+    this.state = null; this.p = null; this.smoke.visible = false; this.hood.visible = false;
+    this.nextT = 180 + Math.random() * 180;
+  }
+  tap() { this.fix = Math.min(FIX - 0.01, this.fix + 1); this.sound.tone(420, 0.06, 0.05, 'square'); } // a tap on the phone's button
+  near() { return this.state === 'wait' && !this.driving.car && Math.hypot(this.player.pos.x - this.front.x, this.player.pos.z - this.front.z) < 3.2; }
+  prompt() { return this.state === 'wait' && this.near() ? (this.fix > 0 ? `🔧 Fixing… ${Math.round(this.fix / FIX * 100)}%` : '🔧 Fix her car (hold E)') : null; }
+  update(dt, holdE) {
+    // smoke
+    if (this.smoke.visible) for (const b of this.smoke.children) { b.userData.k = (b.userData.k + dt * 0.35) % 1; const k = b.userData.k; b.position.set(Math.sin(k * 9) * 0.2, k * 2.2, Math.cos(k * 7) * 0.2); b.scale.setScalar(0.6 + k * 1.6); }
+    if (!this.state) {
+      if ((this.nextT -= dt) <= 0) { this.nextT = 20; if (this.canStart() && !this.driving.car && !this.police.wanted && this.player.mode !== 'drone') this.start(); }
+      return;
+    }
+    const P = this.player.pos, p = this.p;
+    if (!p || !this.life.people.includes(p)) { this.end(null); return; }
+    const dPl = Math.hypot(P.x - this.pos.x, P.z - this.pos.z);
+    if (dPl > 70 || this.police.wanted) { this.end('Oh... never mind. I\'ll call my cousin. 😕'); return; }
+    if (this.state === 'lead') {
+      // walk ahead, wait when you fall behind
+      const t = this.path[this.i];
+      if (dPl < 14) {
+        const dx = t[0] - this.pos.x, dz = t[1] - this.pos.z, d = Math.hypot(dx, dz), step = 2.0 * dt;
+        if (d <= step) { this.pos.x = t[0]; this.pos.z = t[1]; this.i++; }
+        else { this.pos.x += dx / d * step; this.pos.z += dz / d * step; }
+        this.place(this.pos.x, this.pos.z, dx, dz); p.v = 2.0; this.lostT = 0;
+      } else { this.place(this.pos.x, this.pos.z, P.x - this.pos.x, P.z - this.pos.z); p.v = 0; if ((this.lostT += dt) > 0.1 && this.lostT < 0.2) this.say('This way! Follow me! 👋'); }
+      if (this.i >= this.path.length) { this.state = 'wait'; p.v = 0; p.hello = 'Can you fix it? It just stopped and started smoking! 😟'; this.say('Here it is! It just stopped and started smoking. Can you fix it? 🔧'); }
+    } else if (this.state === 'wait') {
+      this.place(this.pos.x, this.pos.z, P.x - this.pos.x, P.z - this.pos.z);
+      if (this.near() && (holdE || this.fix > 0)) {
+        if (holdE) this.fix += dt;
+        if ((this.fix % 0.6) < dt) this.sound.tone(300 + Math.random() * 500, 0.06, 0.05, 'square');
+        if (this.fix >= FIX - 0.02) {
+          this.wallet.add(PAY, 'fixed a car');
+          this.ui.toast('🔧', 'CAR FIXED', `${this.name} is happy`, `You fixed her car! She paid you €${PAY}. "Efcharisto! You're a real mechanic!"`);
+          this.sound.ding();
+          if (this.onFixed) this.onFixed();
+          this.end('Efcharisto! Thank you so much! 😊');
+        }
+      }
+    }
+  }
+  markers() { return this.state ? [{ x: this.state === 'wait' ? this.front.x : this.pos.x, z: this.state === 'wait' ? this.front.z : this.pos.z, i: '🙋' }] : []; }
+}
