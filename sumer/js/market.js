@@ -214,7 +214,8 @@ export class Market {
 
   // ---------------------------------------------------------------- the Buy & Sell app
   appHTML(tab, confirm) {
-    const tabs = `<div class="ptabs"><button data-mt="orders" class="${tab === 'orders' ? 'on' : ''}">📦 Orders</button><button data-mt="sell" class="${tab === 'sell' ? 'on' : ''}">💰 Sell</button></div>`;
+    const tabs = `<div class="ptabs"><button data-mt="shop" class="${tab === 'shop' ? 'on' : ''}">🛍️ Shop</button><button data-mt="orders" class="${tab === 'orders' ? 'on' : ''}">📦 Orders</button><button data-mt="sell" class="${tab === 'sell' ? 'on' : ''}">💰 Sell</button></div>`;
+    if (tab === 'shop') return tabs + `<div class="pbody">${this.appShopHTML()}</div>`;
     if (tab === 'sell') return tabs + `<div class="pbody">${this.sellHTML(confirm)}</div>`;
     const list = this.orders.slice().reverse().slice(0, 10);
     if (!list.length) return tabs + `<div class="pbody"><div class="pempty">No orders yet.<br>Shops: 🛋️ Sumer Home and 📺 Sumer Electric (on the map).<br>Buy something there and follow the delivery here.</div></div>`;
@@ -228,6 +229,27 @@ export class Market {
       return `<div class="ord"><span class="oi">${it.i}</span><div class="ot"><b>${it.n}</b><small>to ${esc(h ? h.n : '?')}${o.said ? ' · ' + ROOM_NAMES[o.room] : ''}</small><div class="bar"><i style="width:${Math.round(pct)}%"></i></div><small>${st}</small>${o.state === 'way' ? '<button class="pmini" data-mk="map">🗺️ Show the van</button>' : ''}</div></div>`;
     }).join('') + '</div>';
   }
+  // order from the phone: the same things as in the shops, the same delivery
+  appShopHTML() {
+    const v = this.appSel, homes = this.myHouses();
+    if (!homes.length) return '<div class="pempty">You need a house to put things in.<br>Look for 🏠 on the map!</div>';
+    if (!v) {
+      return this.shops.map((sh) => `<div class="phint">${sh.i} ${sh.n}</div>` + Object.entries(ITEMS).filter(([, it]) => it.shop === sh.id).map(([id, it]) =>
+        `<div class="ord"><span class="oi">${it.i}</span><div class="ot"><b>${it.n}</b><small>${money(it.price)} · free delivery</small></div><button class="pmini sell" data-mk="pick" data-arg="${id}">Buy</button></div>`).join('')).join('');
+    }
+    const it = ITEMS[v.item];
+    let html = `<div class="ord"><span class="oi">${it.i}</span><div class="ot"><b>${it.n}</b><small>${money(it.price)} · from ${this.shops.find((q) => q.id === it.shop).n}</small></div></div>`;
+    const opt = (arg, label, ok = true) => `<button class="pmini" style="display:block;width:100%;text-align:left;margin-top:6px" data-mk="${arg[0]}" data-arg="${arg[1]}" ${ok ? '' : 'disabled'}>${label}</button>`;
+    if (!v.house) {
+      if (homes.length === 1) v.house = homes[0].id;
+      else return html + '<div class="phint">Which house?</div>' + homes.map((h) => { const n = this.freeSpots(h).length; return opt(['house', h.id], `🏠 ${esc(h.n)}${n ? '' : ' (full)'}`, n > 0); }).join('') + opt(['cancel', ''], '‹ Back');
+    }
+    const h = this.houses.list.find((q) => q.id === v.house), free = this.freeSpots(h);
+    if (!free.length) return html + `<div class="phint">${esc(h.n)} is full. Sell something first.</div>` + opt(['cancel', ''], '‹ Back');
+    if (!v.room) return html + `<div class="phint">Where in ${esc(h.n)} should they put it?</div>` + ROOMS.filter(([r]) => homeSpots(h.t).some((q) => q.room === r)).map(([r, label]) => opt(['room', r], label, free.some((q) => q.room === r))).join('') + opt(['room', 'any'], '🤷 Anywhere, you choose') + opt(['cancel', ''], '‹ Back');
+    const ok = this.wallet.money >= it.price;
+    return html + `<div class="phint">To ${esc(h.n)}, ${v.room === 'any' ? 'anywhere' : ROOM_NAMES[v.room]}.</div>` + opt(['pay', ''], ok ? `💳 Pay ${money(it.price)}` : `You need ${money(it.price - this.wallet.money)} more`, ok) + opt(['cancel', ''], '‹ Back');
+  }
   sellHTML(confirm) {
     const rows = [];
     const row = (key, icon, name, sub, price) => rows.push(`<div class="ord"><span class="oi">${icon}</span><div class="ot"><b>${esc(name)}</b><small>${esc(sub)}</small></div><button class="pmini sell" data-mk="sell" data-arg="${key}">${confirm === key ? `Sure? ${money(price)}` : `Sell ${money(price)}`}</button></div>`);
@@ -239,6 +261,17 @@ export class Market {
   housePrice(h) { return Math.round(h.price * 0.7 / 10) * 10 + this.furniture.filter((f) => f.house === h.id).reduce((a, f) => a + Math.round(ITEMS[f.item].price * 0.5), 0); }
   // a tap in the app; returns a message for the phone or nothing
   action(kind, arg, confirm) {
+    if (kind === 'pick') { this.appSel = { item: arg }; return {}; }
+    if (kind === 'cancel') { this.appSel = null; return {}; }
+    if (kind === 'house') { this.appSel.house = arg; return {}; }
+    if (kind === 'room') { this.appSel.room = arg; return {}; }
+    if (kind === 'pay') {
+      const v = this.appSel; if (!v) return {};
+      this.shop = this.shops.find((q) => q.id === ITEMS[v.item].shop);
+      this.order(v);
+      this.appSel = null;
+      return v.paid ? { tab: 'orders', flash: '✅ Ordered! Follow the van in 📦 Orders' } : {};
+    }
     if (kind !== 'sell') return null;
     if (confirm !== arg) return { confirm: arg };
     const [t, id] = [arg.slice(0, 1), arg.slice(2)];

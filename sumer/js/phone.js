@@ -95,6 +95,7 @@ export class Phone {
         <button data-app="phone"><span class="ico" style="background:#2c9a52">📞</span>Phone</button>
         <button data-app="msgs"><span class="ico" style="background:#2f8fbf">💬${badge(n)}</span>Messages</button>
         <button data-app="market"><span class="ico" style="background:#e07a3f">🛒${badge(m)}</span>Buy &amp; Sell</button>
+        <button data-app="taxi"><span class="ico" style="background:#f2c230">🚕</span>Taxi</button>
         <button data-app="biz"><span class="ico" style="background:#7b5cc4">💼</span>My Business</button></div>`
         + `<div class="pwid">💶 <b>€${this.wallet.money.toLocaleString('en')}</b>${this.biz && this.biz.owned().length ? `<br>💼 Your businesses: €${this.biz.totalRate().toLocaleString('en')} an hour` : ''}${m ? `<br>🚚 ${m} ${m > 1 ? 'deliveries' : 'delivery'} on the way` : ''}</div>`;
     } else if (app === 'phone') {
@@ -110,6 +111,7 @@ export class Phone {
       body = this.thread ? this.threadHTML() : this.picking ? this.pickHTML() : this.inboxHTML();
       if (this.thread) title = `💬 ${esc(this.threadName(this.thread))}`;
     } else if (app === 'market') { title = '🛒 Buy &amp; Sell'; body = this.market ? this.market.appHTML(this.mtab || 'orders', this.confirm) : ''; }
+    else if (app === 'taxi') { title = '🚕 Taxi'; body = `<div class="pbody">${this.taxi ? this.taxi.appHTML() : ''}</div>`; }
     else if (app === 'biz') { title = '💼 My Business'; body = `<div class="pbody">${this.biz ? this.biz.appHTML() : ''}</div>`; }
     const html = this.head(title, app !== 'home') + body;
     if (html === this.lastHTML) { this.badge(); return; } // nothing changed: keep the buttons (a tap is not lost)
@@ -160,8 +162,10 @@ export class Phone {
           const r = this.market.action(d.mk, d.arg, this.confirm) || {};
           if ('confirm' in r) this.confirm = r.confirm;
           if (r.flash) this.ui.flash(r.flash);
+          if (r.tab) this.mtab = r.tab;
           this.render();
         }
+        else if (d.tx) { this.taxi.action(d.tx, d.arg); if (d.tx === 'skip' || d.tx === 'go') this.close(); else this.render(); }
         else if (d.th) this.openThread(d.th);
         else if (d.q) this.quick(d.q);
         else if (d.i !== undefined) this.startCall(this.contacts[+d.i]);
@@ -185,7 +189,7 @@ export class Phone {
       return !!dg;
     }
     const app = this.app || 'home';
-    if (app === 'home') { const a = ['phone', 'msgs', 'market', 'biz'][+dg - 1]; if (a) { this.app = a; this.render(); return true; } return false; }
+    if (app === 'home') { const a = ['phone', 'msgs', 'market', 'taxi', 'biz'][+dg - 1]; if (a) { this.app = a; this.render(); return true; } return false; }
     if (app === 'phone' && this.tab === 'dial') {
       if (dg) { this.press(dg); return true; }
       if (e.code === 'Backspace') { if (this.dialed) { this.dialed = this.dialed.slice(0, -1); this.render(); } else this.back(); return true; }
@@ -253,9 +257,29 @@ export class Phone {
       else if (k === 'joke') r = pick(JOKES);
       else if (k === 'meet') r = this.meet ? 'We already have a plan! See you there. 😊' : this.startMeet(c, false);
       else if (k === 'help') r = this.help(c);
-      else if (k === 'job') r = this.biz.invite(null, c.name);
+      else if (k === 'job') {
+        const before = this.biz.owned().reduce((a, b) => a + b.staff.length, 0);
+        r = this.biz.invite(null, c.name);
+        if (this.biz.owned().reduce((a, b) => a + b.staff.length, 0) > before) this.later(2.5, () => this.helperArrives(c));
+      }
       this.post(th, c.name, r);
     });
+  }
+  // a friend who just joined your business turns up next to you, ready to work
+  helperArrives(c) {
+    const b = this.biz.owned().find((q) => q.staff.includes(c.name));
+    const msg = `Let's start the job, boss! 💪${b ? ` See you at ${b.n}!` : ''}`;
+    if (this.inside && this.inside()) { this.post(c.id, c.name, `I'm waiting outside your house. ${msg}`); return; }
+    const P = this.player.pos, fx = -Math.sin(this.player.yaw), fz = -Math.cos(this.player.yaw);
+    for (const [f, sd] of [[2.2, 0], [2, 1.5], [2, -1.5], [0, 2.5], [0, -2.5], [3.5, 0]]) {
+      const x = P.x + fx * f - fz * sd, z = P.z + fz * f + fx * sd, srf = this.city.surfaceAt(x, z);
+      if (srf === 12 || srf === 0 || srf === 8) continue;
+      const p = this.life.addFriend(x, z, c.name, c.id);
+      if (p) { p.hello = msg; if (b) p.staffOf = b.id; }
+      break;
+    }
+    this.ui.flash(`🙋 ${c.name}: ${msg}`);
+    this.sound.ding();
   }
   // now and then a friend writes to you
   friendText(c) {
@@ -400,7 +424,7 @@ export class Phone {
       if (ok.length && !this.night() && this.canRing()) { const c = pick(ok); this.post(c.id, c.name, this.friendText(c)); }
     }
     // keep the open app up to date (deliveries, money)
-    if (this.open && !this.call && (this.app === 'market' || this.app === 'biz' || this.app === 'home') && (this.refreshT -= dt) <= 0) { this.refreshT = 1; this.render(); }
+    if (this.open && !this.call && (this.app === 'market' || this.app === 'biz' || this.app === 'home' || this.app === 'taxi') && (this.refreshT -= dt) <= 0) { this.refreshT = 1; this.render(); }
     // a friend calls you now and then
     if (!this.call && !this.incoming && this.contacts.length && (this.nextIn -= dt) <= 0) {
       this.nextIn = 240 + Math.random() * 180;
