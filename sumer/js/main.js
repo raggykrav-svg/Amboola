@@ -21,6 +21,8 @@ import { Heist } from './heist.js';
 import { Chat } from './chat.js';
 import { Challenges } from './challenges.js';
 import { Phone } from './phone.js';
+import { Houses, kindName } from './houses.js';
+import { Home } from './home.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -53,7 +55,9 @@ if (Q.post) renderer.toneMapping = THREE.NeutralToneMapping;
 let post = null;
 function draw() {
   renderer.info.reset();
-  if (post) post.render(); else renderer.render(scene, camera);
+  const sc = home && home.inside ? home.inside.scene : scene; // inside your house: its own little scene
+  if (sc !== scene) renderer.toneMappingExposure = home.exposure;
+  if (post) { post.scene = sc; if (post.ao) post.ao.scene = sc; post.render(); } else renderer.render(sc, camera);
 }
 renderer.shadowMap.enabled = Q.shadows > 0;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -62,7 +66,8 @@ const camera = new THREE.PerspectiveCamera(settings.fov, innerWidth / innerHeigh
 scene.add(camera);
 scene.userData.camera = camera;
 
-let data, city, env, mats, forest, player, painter, minimap, bigmap, props, life, carField, router, driving, jobs, police, heist, chat, challenges, phone;
+let data, city, env, mats, forest, player, painter, minimap, bigmap, props, life, carField, router, driving, jobs, police, heist, chat, challenges, phone, houses, home;
+let homeHideT = 0, sleepT = 0, sleepTo = 'morning', slept = false, buyH = null, lastHeist = null;
 let theftPending = false; // a witnessed car theft: lose the police for the challenge
 let witness = null;       // a car theft somebody may report in a moment
 const sound = new Sound(); sound.on = settings.sound; sound.vol = settings.vol;
@@ -144,9 +149,12 @@ async function boot() {
       onMeet: () => challenges.complete('meet'),
     });
     chat.onNumber = (p) => phone.ask(p);
+    houses = new Houses({ scene, city, jobs, store, wallet, sound, driving, player, ui: { flash, toast: showToast } });
+    houses.onBuy = (n) => { challenges.complete('home'); if (n >= 4) challenges.complete('estate'); };
+    home = new Home({ camera, sound, store, ui: { flash }, shirtMat: player.body.userData.torso.material, news: () => newsLines(), onSleep: () => goSleep() });
     police.onEscape = (peak) => {
       const cash = heist.escaped();
-      if (cash > 0) phone.lastBank = { n: heist.bank.n, t: Date.now() };
+      if (cash > 0) { phone.lastBank = { n: heist.bank.n, t: Date.now() }; lastHeist = { n: heist.bank.n, cash }; }
       if (cash > 0) challenges.complete('bank');
       if (cash >= 3000) challenges.complete('bigbank');
       if (peak >= 3) challenges.complete('escape3');
@@ -215,6 +223,7 @@ function setTime(k) {
 // ---------------------------------------------------------------- title
 const TITLE = { cx: 40, cz: 260, r: 360, h: 150, a: 0.6 };
 function showTitle() {
+  if (home && home.inside) leaveHome();
   state = 'title';
   placeTitleCamera();
   $('title').classList.remove('hide'); $('hud').classList.add('hide'); $('touch').classList.add('hide');
@@ -251,7 +260,7 @@ function warmUp() {
 }
 
 // ---------------------------------------------------------------- panels
-function hidePanels() { for (const id of ['pause', 'settings', 'help', 'challenges']) $(id).classList.add('hide'); }
+function hidePanels() { for (const id of ['pause', 'settings', 'help', 'challenges', 'buy']) $(id).classList.add('hide'); }
 function openChallenges() {
   if (state === 'play') { pause(); }
   if (state !== 'menu') return;
@@ -287,6 +296,7 @@ $('mapgo').onclick = () => goTo(bigmap.sel);
 function goTo(s) {
   if (!s) return;
   if (police && police.wanted) { closeMap(); flash('🚨 You can’t use the map to escape the police!'); return; }
+  if (home && home.inside) leaveHome();
   bigmap.hide();
   if (jobs && jobs.job) jobs.stop('Job stopped: you used the map');
   if (driving && driving.car) driving.exit(player, true);
@@ -365,6 +375,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' && player.mode !== 'drone') interact();
   if (e.code === 'KeyG' && driving.car) sound.horn(true);
   if (e.code === 'KeyJ' && jobs.job) jobs.stop('Job stopped');
+  if (e.code === 'KeyF' && home.inside) { flash('Go outside first'); return; }
   if (e.code === 'KeyF' && driving.car) { flash('Get out of the car first (E)'); return; }
   if (e.code === 'KeyF' && police.wanted) { flash('🚨 Not now: the police are after you'); return; }
   if (e.code === 'KeyF') { player.setMode(player.mode === 'drone' ? 'first' : 'drone'); flash(player.mode === 'drone' ? 'Drone view: fly with WASD, E up, Q down' : 'Walking'); }
@@ -379,6 +390,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyG') sound.horn(false); });
 addEventListener('blur', () => keys.clear());
 function cycleView() {
+  if (home && home.inside) { flash('At home you look with your own eyes'); return; }
   if (driving && driving.car) { driving.view = driving.view === 'chase' ? 'seat' : 'chase'; flash(driving.view === 'seat' ? 'Driver’s seat (on the right, as in Cyprus)' : 'Behind the car'); return; }
   if (player.mode === 'drone') player.setMode('first');
   else player.setMode(player.mode === 'first' ? 'third' : 'first');
@@ -476,7 +488,7 @@ function targetLandmark() {
 function updateHud(dt) {
   hudT -= dt; streetT -= dt;
   const px = player.mode === 'drone' ? player.drone.x : player.pos.x, pz = player.mode === 'drone' ? player.drone.z : player.pos.z;
-  if (streetT <= 0) {
+  if (streetT <= 0 && !(home && home.inside)) {
     streetT = 0.5;
     const surf = player.surface;
     let st = player.mode === 'drone' ? 'Flying over Limassol' : player.swim ? 'Swimming in the sea' : surf === 10 ? 'On the pier' : surf === 11 ? 'On the rocks' : nearestStreet(px, pz);
@@ -520,7 +532,9 @@ function updateHud(dt) {
 // what can be done here: get in/out of a car, start a job
 function interact() {
   if (state !== 'play' || !driving) return;
+  if (home.inside) { if (home.act() === 'out') leaveHome(); return; }
   const b = heist.near(); if (b) { heist.start(b); return; } // a bank door
+  const hz = houses.near(); if (hz) { if (houses.owned.has(hz.id)) goHome(hz); else openBuy(hz); return; }
   const g = jobs.giverNear(); if (g) { jobs.start(g); return; } // walking or driving into a job marker
   if (driving.car) { driving.exit(player); flash('Out of the car'); return; }
   const f = driving.findCar(player.pos.x, player.pos.z);
@@ -534,10 +548,59 @@ function interact() {
     witness = cop || people ? { t: 0.9, cop } : { t: 1.9, none: true };
   }
 }
+// houses: buy one, go in, come out, sleep
+const ROOMS = { house: 'Living room with kitchen, bedroom, bathroom', flat: 'Living room with kitchen, bedroom, bathroom, sea view', villa: 'Big living room with a glass wall to the pool, kitchen, bedroom, bathroom', penthouse: 'Huge living room with glass walls, kitchen, bedroom, bathroom' };
+function openBuy(h) {
+  buyH = h; state = 'menu'; hidePanels();
+  if (document.pointerLockElement) document.exitPointerLock();
+  $('bTitle').textContent = `🏠 ${h.n}`; $('bDesc').textContent = h.d;
+  $('bInfo').innerHTML = `<tr><td>Type</td><td>${kindName(h.t)}</td></tr><tr><td>Rooms</td><td>${ROOMS[h.t]}</td></tr><tr><td>Price</td><td>€${h.price.toLocaleString('en')}</td></tr><tr><td>Your money</td><td>€${wallet.money.toLocaleString('en')}</td></tr>`;
+  const ok = wallet.money >= h.price;
+  $('bBuy').disabled = !ok;
+  $('bBuy').textContent = ok ? `🔑 Buy for €${h.price.toLocaleString('en')}` : `You need €${(h.price - wallet.money).toLocaleString('en')} more`;
+  $('buy').classList.remove('hide');
+}
+$('bBuy').onclick = () => { if (buyH && houses.buy(buyH)) resume(); };
+$('bNo').onclick = () => resume();
+function goHome(h) {
+  if (police.wanted && police.seen) { flash('🚨 Not now: the police can see you!'); return; }
+  if (jobs.job) jobs.stop('Job stopped: you went home');
+  closeChat();
+  home.enter(h, timeKey); homeHideT = 0;
+  $('street').textContent = h.n; $('district').textContent = 'Your home';
+  flash(`🏡 ${h.n}`);
+}
+function leaveHome() {
+  const h = home.house; home.exit();
+  sleepT = 0; $('fade').classList.remove('on');
+  const T = TIMES[timeKey]; renderer.toneMappingExposure = env.neutral ? T.expN : T.exp;
+  player.teleport(h.dx, h.dz, h.ry + Math.PI); // out of the door, back to the street
+  warmUp(); streetT = 0;
+}
+function goSleep() {
+  if (sleepT > 0) return;
+  sleepTo = timeKey === 'sunset' || timeKey === 'night' ? 'morning' : 'sunset';
+  sleepT = 2.2; slept = false; $('fade').classList.add('on');
+}
+function newsLines() {
+  const L = [
+    'The Wine Festival is back in the Municipal Garden this September, with free wine from the villages.',
+    'A hot weekend ahead: 34°C on the coast, cooler up in the Troodos mountains.',
+    'New palm trees planted along the Molos promenade.',
+    'Halloumi wins another prize abroad. Cypriots say: of course!',
+    'Slow traffic on the seafront road this evening. Take the bypass.',
+    found.size ? `Tourists love Limassol: one visitor has already found ${found.size} famous places!` : 'The old town is full of visitors this week.',
+  ];
+  if (lastHeist) L.push(`Breaking: robbers got away with €${lastHeist.cash.toLocaleString('en')} from ${lastHeist.n}! The police ask for help.`, `${lastHeist.n} robbery: still no arrests.`);
+  if (houses.owned.size) L.push('House prices in Limassol keep going up. Good news for owners!');
+  if (stats.driven > 2000) L.push('Drivers are asked to slow down: more speed cameras on the main roads.');
+  return L;
+}
 // T: talk to the person next to you
 function talk() {
   if (state !== 'play' || !chat) return;
   if (chat.open) { closeChat(); return; }
+  if (home.inside) { flash('Nobody else is here. Call a friend with P 📱'); return; }
   if (driving.car) { flash('Get out of the car to talk to people'); return; }
   if (player.mode === 'drone') return;
   const p = life.nearest(player.pos.x, player.pos.z, 3.2);
@@ -564,28 +627,31 @@ function jobHud() {
   if (st) { $('jt').textContent = st.title; $('jx').textContent = st.text; $('jr').textContent = st.right; }
   // the prompt
   let pr = null;
-  if (player.mode !== 'drone') {
-    const b = heist.near(), g = jobs.giverNear();
+  if (home.inside) pr = home.prompt();
+  else if (player.mode !== 'drone') {
+    const b = heist.near(), g = jobs.giverNear(), hz = houses.near();
     if (b) pr = b.closed > heist.t ? `🔒 ${b.n} (closed)` : `💰 Rob ${b.n}`;
+    else if (hz) pr = houses.owned.has(hz.id) ? `🏡 Go inside: ${hz.n}` : `🏠 For sale: ${hz.n} · €${hz.price.toLocaleString('en')}`;
     else if (g) pr = `${g.i} Start: ${g.n}`;
     else if (!driving.car && driving.findCar(player.pos.x, player.pos.z)) pr = '🚗 Drive this car';
   }
-  const near = !driving.car && player.mode !== 'drone' && !chat.open && life.nearest(player.pos.x, player.pos.z, 2.6);
+  const near = !home.inside && !driving.car && player.mode !== 'drone' && !chat.open && life.nearest(player.pos.x, player.pos.z, 2.6);
   if (!pr && near) { pr = '💬 Talk'; }
   const key = pr === '💬 Talk' ? 'T' : 'E';
   document.body.classList.toggle('chatting', !!chat.open);
   $('prompt').classList.toggle('hide', !pr);
-  if (pr) $('prompt').innerHTML = isTouch ? `${pr} · tap ${key === 'T' ? '💬' : driving.car ? '🚶' : '🚗'}` : `<span class="key">${key}</span>${pr}`;
+  const actIcon = home.inside ? '✋' : driving.car ? '🚶' : heist.near() ? '💰' : houses.near() ? '🏠' : '🚗';
+  if (pr) $('prompt').innerHTML = isTouch ? `${pr} · tap ${key === 'T' ? '💬' : actIcon}` : `<span class="key">${key}</span>${pr}`;
   if (pr && isTouch) $('hint').style.opacity = 0;
   $('speedo').classList.toggle('hide', !driving.car);
   if (isTouch) {
-    $('tAct').classList.toggle('hide', (!pr || key === 'T') && !driving.car); $('tAct').textContent = driving.car ? '🚶' : heist.near() ? '💰' : '🚗';
+    $('tAct').classList.toggle('hide', (!pr || key === 'T') && !driving.car); $('tAct').textContent = actIcon;
     $('tTalk').classList.toggle('hide', !near && !chat.open);
   }
 }
 function mapExtras() {
   if (!jobs) return null;
-  return { route: jobs.route, goal: jobs.target, markers: jobs.job ? phone.markers() : [...jobs.givers, ...heist.markers(), ...phone.markers()], police: police ? police.cars.map((p) => ({ x: p.c.x, z: p.c.z, chase: p.mode === 'chase' })) : [] };
+  return { route: jobs.route, goal: jobs.target, markers: jobs.job ? phone.markers() : [...jobs.givers, ...heist.markers(), ...phone.markers(), ...houses.markers()], police: police ? police.cars.map((p) => ({ x: p.c.x, z: p.c.z, chase: p.mode === 'chase' })) : [] };
 }
 // big messages wait their turn, so a reward never hides another one
 const toastQ = [];
@@ -644,13 +710,29 @@ function tick(dt) {
   }
   if (state === 'play') {
     const inp = readInput(dt);
-    if (chat.open) { inp.x = inp.y = 0; inp.run = inp.jump = false; inp.lookX = inp.lookY = 0; }
+    if (chat.open || sleepT > 0) { inp.x = inp.y = 0; inp.run = inp.jump = false; inp.lookX = inp.lookY = 0; }
+    if (home.inside) { // at home: only the house, the phone and the clock go on
+      home.update(dt, inp);
+      if (police.wanted && !(police.busting > 0) && (homeHideT += dt) > 3) { police.escape(); flash('🏡 You hid at home. The police lost you'); }
+      if (sleepT > 0) {
+        sleepT -= dt;
+        if (!slept && sleepT < 1.0) { slept = true; setTime(sleepTo); home.setTime(sleepTo); savePos(); }
+        if (sleepT <= 0) { $('fade').classList.remove('on'); flash(sleepTo === 'morning' ? '🌅 Good morning! Game saved' : '😴 A nice nap. Good evening! Game saved'); }
+      }
+      phone.update(dt);
+      chT -= dt;
+      if (chT <= 0) { chT = 0.25; challenges.update(0.25, { inCar: false, kmh: 0, slip: 0, stars: police.wanted, money: wallet.money, found: found.size }); }
+      stats.played += dt;
+      updateHud(dt);
+      return;
+    }
     const before = player.walked, bx = player.pos.x, bz = player.pos.z;
     if (driving.car) { driving.update(dt, inp, player, camera); stats.driven += Math.hypot(player.pos.x - bx, player.pos.z - bz); }
     else { player.update(dt, inp); stats.walked += player.walked - before; }
     life.update(dt, player.pos.x, player.pos.z, player.mode !== 'drone', !!driving.car);
     jobs.update(dt);
     heist.update(dt);
+    houses.update(dt);
     phone.update(dt);
     if (witness && (witness.t -= dt) <= 0) {
       if (witness.none) flash('🤫 Nobody saw you take it');
@@ -686,7 +768,7 @@ if (settings.fps) $('fps').classList.remove('hide');
 window.sumer = {
   get city() { return city; }, get player() { return player; }, get life() { return life; }, get cars() { return carField; }, get driving() { return driving; }, get jobs() { return jobs; }, get police() { return police; }, get router() { return router; }, wallet, interact: () => interact(), get env() { return env; }, get forest() { return forest; },
   scene, camera, renderer, setTime, startPlay, openMap, closeMap, pause, resume, found, stats, talk, closeChat, openChallenges,
-  get heist() { return heist; }, get chat() { return chat; }, get challenges() { return challenges; }, get phone() { return phone; },
+  get heist() { return heist; }, get chat() { return chat; }, get challenges() { return challenges; }, get phone() { return phone; }, get houses() { return houses; }, get home() { return home; }, goHome: (h) => goHome(h), leaveHome: () => leaveHome(),
   state: () => state, tick: (dt) => { tick(dt); draw(); }, step: (dt) => tick(dt), render: () => draw(), get post() { return post; },
   hud: () => { streetT = 0; hudT = 0; updateHud(0.01); },
   warm: () => warmUp(), bigmap: () => bigmap, landmarks: () => landmarks,

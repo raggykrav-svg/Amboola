@@ -114,6 +114,8 @@ input[type=range]{width:150px;accent-color:var(--sea)}
 #busted.on{opacity:1}
 #busted .st{font-family:var(--head);font-weight:700;font-size:clamp(64px,14vw,140px);color:#fff;letter-spacing:.06em;padding:0 .3em;border:8px solid #fff;border-radius:18px;transform:rotate(-6deg);text-shadow:0 6px 30px rgba(60,100,255,.8);box-shadow:0 0 60px rgba(60,100,255,.5)}
 #busted .sm{margin-top:28px;font-weight:800;font-size:18px;text-align:center;padding:0 16px}
+#fade{position:fixed;inset:0;background:#05080c;opacity:0;pointer-events:none;transition:opacity .7s;z-index:30}#fade.on{opacity:1}
+.card .big:disabled{opacity:.5;cursor:default}
 /* phone */
 #phone{position:absolute;left:calc(16px + env(safe-area-inset-left));top:165px;width:300px;max-height:calc(100vh - 185px);display:flex;flex-direction:column;background:#10161c;border-radius:30px;padding:9px;box-shadow:0 18px 40px rgba(0,0,0,.45);pointer-events:auto;z-index:14}
 #pscr{background:var(--paper);color:var(--ink);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;min-height:0;flex:1}
@@ -304,6 +306,14 @@ body.chatting #touch,body.chatting #prompt,body.chatting #hint{display:none}
   <div class="btns"><button class="big" id="pHelp">❓ Help</button><button class="big" id="pTitle">🏠 Title</button></div>
 </div></div>
 
+<div id="buy" class="panel hide"><div class="card">
+  <h2 id="bTitle">🏠</h2>
+  <p id="bDesc" style="margin:0 0 12px;font-weight:700;line-height:1.4"></p>
+  <table id="bInfo"></table>
+  <div class="btns"><button class="big go" id="bBuy">Buy</button><button class="big" id="bNo">Not now</button></div>
+</div></div>
+<div id="fade"></div>
+
 <div id="challenges" class="panel hide"><div class="card">
   <h2>🏆 Challenges</h2>
   <div id="chlist"></div>
@@ -341,6 +351,7 @@ body.chatting #touch,body.chatting #prompt,body.chatting #hint{display:none}
     <tr><td>Drone</td><td><span class="kbd">F</span>: fly over the city (<span class="kbd">E</span> up, <span class="kbd">Q</span> down)</td></tr>
     <tr><td>Talk</td><td><span class="kbd">T</span> next to a person: chat · phone: 💬</td></tr>
     <tr><td>Phone</td><td><span class="kbd">P</span> or 📱: call the people whose number you got (ask them while you talk: “📱 Your number?”). Friends give tips, meet you, and can send some police the wrong way. <span class="kbd">1</span>-<span class="kbd">6</span> pick what to say</td></tr>
+    <tr><td>Houses</td><td>8 houses are for sale (🏠 on the map, a FOR SALE sign at the door). Press <span class="kbd">E</span> at the sign to see the price and buy. At your house, <span class="kbd">E</span> at the door takes you inside: walk around, sleep (saves the game), watch TV, change your shirt. Go home while the police can't see you and they lose you</td></tr>
     <tr><td>Time</td><td><span class="kbd">N</span>: morning, midday, sunset, night</td></tr>
     <tr><td>Banks</td><td>Press <span class="kbd">E</span> at a bank's green 💰 marker and stay in it to grab cash. The more you take, the more ★ stars. Police wait outside: lose them and the money is yours, get busted and it's gone</td></tr>
     <tr><td>Goals</td><td><span class="kbd">K</span> or 🏆: the challenges and their rewards</td></tr>

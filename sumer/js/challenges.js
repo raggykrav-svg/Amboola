@@ -15,6 +15,8 @@ export const CHALLENGES = [
   { id: 'bank', i: '💰', n: 'The bank job', d: 'Rob a bank and get away with the money.', pay: 300 },
   { id: 'bigbank', i: '🏦', n: 'The big score', d: 'Get away with €3,000 or more from one bank.', pay: 600 },
   { id: 'stars5', i: '⭐', n: 'Most wanted', d: 'Reach 5 wanted stars.', pay: 300 },
+  { id: 'home', i: '🏡', n: 'Home sweet home', d: 'Buy a house (🏠 on the map).', pay: 250 },
+  { id: 'estate', i: '🏘️', n: 'Property tycoon', d: 'Own 4 houses.', pay: 2000 },
   { id: 'rich', i: '🤑', n: 'Rich in Limassol', d: 'Have €10,000.', pay: 1000 },
 ];
 
