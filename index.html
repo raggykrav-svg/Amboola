@@ -10207,7 +10207,7 @@ function updateTrafficFires(dt, p) {
     F.t += dt; const grow = F.boom ? clamp(1.5 - (F.t - F.boomAt) / 20, .3, 1.5) : clamp(F.t / 2, .25, 1) * (1 + F.t / 22);
     // the flames stand up whichever way the wreck lies (they live in the car's group)
     F.g.quaternion.copy(c.mesh.quaternion).invert();
-    for (const s of F.flames) { const u = s.userData, f = .75 + Math.sin(now * 9 + u.ph) * .15 + Math.sin(now * 23 + u.ph * 2) * .1; s.position.set(u.x + Math.sin(now * 3 + u.ph) * .12, u.y * grow + f * .5 * grow, u.z); s.scale.setScalar(u.sc * f * grow * 1.5); }
+    for (const s of F.flames) { const u = s.userData, f = .75 + Math.sin(now * 9 + u.ph) * .15 + Math.sin(now * 23 + u.ph * 2) * .1; s.position.set(u.x + Math.sin(now * 3 + u.ph) * .15, u.y * grow * 1.4 + f * .7 * grow, u.z); s.scale.setScalar(u.sc * f * grow * 2.5); }
     const m = c.mesh.position, d = Math.hypot(m.x - p.x, m.z - p.z);
     if (d < 350 && Math.random() < dt * 18 * grow) dmgSmoke.emit(m.x + rr(-.8, .8), m.z + rr(-.8, .8), 0, 0, 1, m.y + 1 + grow);
     if (d < 70 && Math.random() < dt * 7 * grow) audio.burst({ type: 'bandpass', freq: 900 + Math.random() * 2000, q: 1.5, gain: (.03 + .05 * grow) * clamp(1 - d / 70, 0, 1), dur: .07 });
