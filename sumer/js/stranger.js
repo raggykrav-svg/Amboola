@@ -81,6 +81,9 @@ export class Stranger {
         this.place(this.pos.x, this.pos.z, dx, dz); p.v = 2.0; this.lostT = 0;
       } else { this.place(this.pos.x, this.pos.z, P.x - this.pos.x, P.z - this.pos.z); p.v = 0; if ((this.lostT += dt) > 0.1 && this.lostT < 0.2) this.say('This way! Follow me! 👋'); }
       if (this.i >= this.path.length) { this.state = 'wait'; p.v = 0; p.hello = 'Can you fix it? It just stopped and started smoking! 😟'; this.say('Here it is! It just stopped and started smoking. Can you fix it? 🔧'); }
+    } else if (this.state === 'asks') {
+      this.place(this.pos.x, this.pos.z, P.x - this.pos.x, P.z - this.pos.z);
+      if ((this.askT += dt) > 90) this.end('I have to go. Bye! 👋');
     } else if (this.state === 'wait') {
       this.place(this.pos.x, this.pos.z, P.x - this.pos.x, P.z - this.pos.z);
       if (this.near() && (holdE || this.fix > 0)) {
@@ -91,10 +94,33 @@ export class Stranger {
           this.ui.toast('🔧', 'CAR FIXED', `${this.name} is happy`, `You fixed her car! She paid you €${PAY}. "Efcharisto! You're a real mechanic!"`);
           this.sound.ding();
           if (this.onFixed) this.onFixed();
-          this.end('Efcharisto! Thank you so much! 😊');
+          this.thanked();
         }
       }
     }
+  }
+  // after the repair she asks you for a job: say anything to her (T) and she joins your business,
+  // or, if you have none, she tells you where one is for sale
+  thanked() {
+    const p = this.p;
+    p.wantsJob = true; p.hello = 'Thank you! 😊 Say, do you have a job for me? I need work!';
+    this.say('Efcharisto! You fixed it! 😊 Do you have a job for me? Talk to me (T)!');
+    this.smoke.visible = false; this.hood.visible = false;
+    this.state = 'asks'; this.askT = 0;
+  }
+  answer(p) { // what she says when you talk to her
+    p.wantsJob = false;
+    const b = this.biz.hireAsked(p, p.name);
+    if (b) { this.done(false); this.ui.flash(`💼 ${p.name} works at ${b.n} now and is walking there`); return `You have a business? ${b.n}! I'll start today. I'm going there now! 👋`; }
+    const s = this.biz.forSale();
+    if (s && !this.jobs.job) this.jobs.setTarget({ x: s.dx, z: s.dz }, `${s.n} (for sale)`);
+    this.done(true);
+    return s ? `You don't have a business? You should get one! ${s.i} ${s.n} is for sale, €${s.price.toLocaleString('en')}. I put it on your GPS. Then call me! 😉` : 'No business? Ah, never mind. Thank you anyway! 😊';
+  }
+  done(remove) {
+    const p = this.p;
+    if (remove && p) setTimeout(() => { const i = this.life.people.indexOf(p); if (i >= 0) this.life.people.splice(i, 1); }, 15000);
+    this.state = null; this.p = null; this.nextT = 180 + Math.random() * 180;
   }
   markers() { return this.state ? [{ x: this.state === 'wait' ? this.front.x : this.pos.x, z: this.state === 'wait' ? this.front.z : this.pos.z, i: '🙋' }] : []; }
 }

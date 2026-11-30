@@ -58,6 +58,7 @@ export class Chat {
   ask(kind, text) {
     if (!this.open) return;
     this.line('me', text);
+    if (this.person.wantsJob && this.onAsk && kind !== 'bye') { const a = this.onAsk(this.person); setTimeout(() => this.say(a), 350); return; } // she wants a job: whatever you say
     let r;
     if (kind === 'hi') r = pick(HELLO);
     else if (kind === 'go') {
@@ -78,6 +79,7 @@ export class Chat {
     const s = t.toLowerCase();
     const has = (...w) => w.some((x) => s.includes(x));
     if (has('hello', 'hi', 'yia', 'hey', 'kalimera')) return pick(HELLO);
+    if (this.person.wantsJob && this.onAsk) return this.onAsk(this.person);
     if (has('work for me', 'job for you', 'hire')) return this.onInvite ? this.onInvite(this.person) : 'Work? Maybe one day!';
     if (has('number', 'phone')) return this.onNumber ? this.onNumber(this.person) : 'Sorry, I have no phone!';
     if (has('name')) return `My name is ${this.person.name}. Born and raised in Limassol!`;

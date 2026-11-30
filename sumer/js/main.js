@@ -175,7 +175,9 @@ async function boot() {
     Object.assign(phone, { taxi, city, inside: () => !!home.inside });
     fuel = new Fuel({ scene, city, jobs, player, driving, life, wallet, sound, gaugeEl: $('fuel'), ui: { flash, toast: showToast } });
     driving.noFuel = (c) => fuel.noFuel(c);
-    stranger = new Stranger({ scene, city, router, life, player, driving, police, wallet, sound, ui: { flash, toast: showToast }, canStart: () => state === 'play' && !home.inside && !chat.open && !phone.open && taxi.state !== 'ride' && !jobs.job && !heist.state });
+    business.router = router;
+    chat.onAsk = (p) => stranger.answer(p);
+    stranger = new Stranger({ scene, city, router, life, player, driving, police, wallet, sound, jobs, biz: business, ui: { flash, toast: showToast }, canStart: () => state === 'play' && !home.inside && !chat.open && !phone.open && taxi.state !== 'ride' && !jobs.job && !heist.state });
     driving.extra = (x, z, fn) => { police.colliders(x, z, fn); market.colliders(x, z, fn); taxi.colliders(x, z, fn); };
     police.onEscape = (peak) => {
       const cash = heist.escaped();

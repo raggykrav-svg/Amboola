@@ -96,11 +96,32 @@ export class Business {
     if (!free.length) return 'Your businesses are all full (10 people each)! But thank you. 😊';
     const b = free[0];
     b.staff.push(name); this.save();
-    if (p) p.staffOf = b.id;
+    if (p) { p.staffOf = b.id; this.later && this.later(3, () => this.walkTo(p, b)); }
     this.later && this.later(0.8, () => this.ui.flash(`💼 ${name} works at ${b.n} now: ${1 + b.staff.length} people, €${rate(b)} an hour`));
     this.msg('biz', 'My Business', `${b.i} ${name} joined ${b.n}. ${1 + b.staff.length} people now: €${rate(b)} an hour.`);
     if (this.onStaff) this.onStaff(1 + b.staff.length);
     return pick([`Really? Yes! I'd love to work at ${b.n}! When do I start? 😄`, `A job at ${b.n}? Of course! Thank you, boss! 🙌`, `Yes! I'll be there tomorrow morning at ${b.n}. 💪`]);
+  }
+  // someone who just got the job walks there along the streets and pavements
+  walkTo(p, b) {
+    if (!p || p.x === undefined || p.down !== undefined) return;
+    const r = this.router && this.router.route(p.x, p.z, b.dx, b.dz, 3); if (!r) return;
+    const pts = [p.x, p.z]; for (const q of r) pts.push(q[0], q[1]); pts.push(b.dx, b.dz);
+    let len = 0; for (let i = 2; i < pts.length; i += 2) len += Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1]);
+    p.r = { pts, len }; p.s = 0; p.dir = 1; p.v = 1.6; p.friend = false; p.talk = false; p.goingTo = b.id;
+    p.hello = `I'm going to ${b.n} to start work! See you there, boss! 👋`;
+  }
+  // the cheapest business still for sale (for people who'd like a job, when you have none)
+  forSale() { return this.list.filter((q) => !q.owned).sort((a, c) => a.price - c.price)[0] || null; }
+  // somebody asks you for a job (the woman whose car you fixed): yes if you have a business with room
+  hireAsked(p, name) {
+    const mine = this.owned().filter((b) => b.staff.length < MAX_STAFF - 1).sort((a, c) => a.staff.length - c.staff.length);
+    if (!mine.length) return null;
+    const b = mine[0]; b.staff.push(name); this.save();
+    p.staffOf = b.id; this.walkTo(p, b);
+    this.msg('biz', 'My Business', `${b.i} ${name} joined ${b.n}. ${1 + b.staff.length} people now: €${rate(b)} an hour.`);
+    if (this.onStaff) this.onStaff(1 + b.staff.length);
+    return b;
   }
   update(dt) {
     const tt = performance.now() / 1000;
