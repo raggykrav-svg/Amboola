@@ -13,6 +13,16 @@ export const HOME_TYPES = {
   villa: { W: 14, D: 11, H: 3.1, bw: 5, floor: 'terracotta', wall: 0xf6efe2, accent: 0xb5643c, sofa: 0xe6dccb, bed: 0xe7d8bd, cab: 0x7d8f7a, top: 0xeeeae2, view: 'pool', win: 1.7, upper: false },
   penthouse: { W: 16, D: 12, H: 3.3, bw: 5.4, floor: 'marble', wall: 0xf6f6f3, accent: 0x2c3a47, sofa: 0x3a3d42, bed: 0xe9e9e9, cab: 0x2a2c2f, top: 0xf2f2f2, view: 'high', win: 2.2, upper: false },
 };
+// the inside of your businesses
+const SHOP = (shop, o) => ({ W: 12, D: 9, H: 3.3, bw: 4, floor: 'terracotta', wall: 0xf4efe4, accent: 0x2f8fbf, sofa: 0x6f8a6c, bed: 0xffffff, cab: 0x8a5a36, top: 0xeeeae2, view: 'street', win: 1, upper: false, shop, ...o });
+Object.assign(HOME_TYPES, {
+  biz_kiosk: SHOP('kiosk', { W: 9, D: 7, floor: 'wood', accent: 0xe0533d, top: 0xf2f2f2 }),
+  biz_cafe: SHOP('cafe', { accent: 0x2f6f8f, floor: 'oak', cab: 0x4a3324 }),
+  biz_bakery: SHOP('bakery', { accent: 0xd9a046, cab: 0xc9a574 }),
+  biz_beachbar: SHOP('beachbar', { accent: 0x2aa6a0, floor: 'oak', view: 'sea', wall: 0xf7f3ea, cab: 0x8a5a36 }),
+  biz_hotel: SHOP('hotel', { W: 14, D: 10, H: 3.6, floor: 'marble', accent: 0x8e6b3a, wall: 0xf5f2ea, cab: 0x3a2a1e, top: 0xe8e2d4, view: 'sea' }),
+  biz_carwash: SHOP('carwash', { W: 14, D: 11, H: 4.2, floor: 'marble', accent: 0x2f7fd0, wall: 0xe9eef2, cab: 0x2f7fd0 }),
+});
 // free places where delivered furniture goes: against a wall, facing into the room (front = -sin ry, -cos ry)
 export const ROOM_NAMES = { living: 'the living room', window: 'by the big window', kitchen: 'the kitchen', bedroom: 'the bedroom' };
 export function homeSpots(type) {
@@ -277,6 +287,7 @@ export class Home {
     const tvMat = new THREE.MeshBasicMaterial({ map: tvTex, toneMapped: false });
     const rugMat = S({ map: tex(rugCanvas(type === 'penthouse' ? '#c9b48f' : '#b5443c', type === 'penthouse' ? '#40464e' : '#efe3c8')), roughness: 1 });
     const K = new Kit(mats);
+    if (t.shop) return this.shopInside(type, t, scene, mats, K, floorMat, viewMat, viewTex, tvTex, tvMat);
     const { W, D, H, bw } = t, x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2, T = 0.16;
     const xb = x0 + bw, zb = z1 - 3.2, doorX = xb + 1.15;
     const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -447,6 +458,129 @@ export class Home {
     return H2;
   }
 
+  // a business: counter, shelves, tables or sofas (or a car to wash); your workers are added when you come in
+  shopInside(type, t, scene, mats, K, floorMat, viewMat, viewTex, tvTex, tvMat) {
+    const { W, D, H } = t, x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2, T = 0.16, k = t.shop;
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    K.plane(floorMat, W, D, V(0, 0, 0), 0, -Math.PI / 2); K.plane(mats.ceil, W, D, V(0, H, 0), 0, Math.PI / 2);
+    K.box('wall', 0, 0, z0 - T / 2, W + 2 * T, H, T, true); K.box('wall', 0, 0, z1 + T / 2, W + 2 * T, H, T, true);
+    K.box('wall', x0 - T / 2, 0, 0, T, H, D, true); K.box('wall', x1 + T / 2, 0, 0, T, H, D, true);
+    K.box('accent', 0, 0, z0 + 0.01, W, 0.1, 0.02); K.box('accent', 0, 0, z1 - 0.01, W, 0.1, 0.02);
+    // big shop windows each side of the door, and on the sides
+    const win = (side, c, w, y0, y1) => {
+      const h = y1 - y0, y = (y0 + y1) / 2;
+      if (side === 'S') K.plane(viewMat, w, h, V(c, y, z1 - 0.012), Math.PI, 0, [0.1 + (c + W / 2) / W * 0.35, 0.1 + (c + w + W / 2) / W * 0.35, 0.15, 0.75]);
+      else if (side === 'E') K.plane(viewMat, w, h, V(x1 - 0.012, y, c), -Math.PI / 2, 0, [0.55, 0.85, 0.15, 0.75]);
+      else K.plane(viewMat, w, h, V(x0 + 0.012, y, c), Math.PI / 2, 0, [0.6, 0.9, 0.15, 0.75]);
+      const put = (along, yb, hh, ww) => { if (side === 'S') K.box('white', along, yb, z1 - 0.05, ww, hh, 0.1); else if (side === 'E') K.box('white', x1 - 0.05, yb, along, 0.1, hh, ww); else K.box('white', x0 + 0.05, yb, along, 0.1, hh, ww); };
+      put(c, y1, 0.07, w + 0.14); put(c, y0 - 0.07, 0.07, w + 0.14); put(c - w / 2 - 0.035, y0, h, 0.07); put(c + w / 2 + 0.035, y0, h, 0.07);
+    };
+    if (k !== 'carwash') { win('S', -W / 4 - 0.3, W / 2 - 2, 0.6, 2.6); win('S', W / 4 + 0.3, W / 2 - 2, 0.6, 2.6); }
+    win('E', 0.5, D / 2, 0.9, 2.5); win('W', 0.5, D / 2, 0.9, 2.5);
+    // the door (south, in the middle)
+    K.box('glass', 0, 0, z1 - 0.03, 1.4, 2.3, 0.04); K.box('steel', 0, 2.3, z1 - 0.03, 1.5, 0.08, 0.08); K.box('steel', 0, 0, z1 - 0.03, 0.04, 2.3, 0.05);
+    // the name over the shelves
+    const nc = document.createElement('canvas'); nc.width = 512; nc.height = 96; const g = nc.getContext('2d');
+    g.fillStyle = '#' + t.accent.toString(16).padStart(6, '0'); g.fillRect(0, 0, 512, 96); g.fillStyle = '#fff'; g.font = 'bold 50px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(this.bizName || 'WELCOME', 256, 50);
+    const nameMat = new THREE.MeshBasicMaterial({ map: tex(nc), toneMapped: false });
+    const workSpots = [];
+    if (k === 'carwash') {
+      // a car on the washing bay, hoses, a small office counter in the corner
+      K.box('gap', 0, 0.002, 0, 4.2, 0.004, 7, false); K.box('neon2', -2.3, 0.004, 0, 0.08, 0.004, 7); K.box('neon2', 2.3, 0.004, 0, 0.08, 0.004, 7);
+      for (const sx of [-3.2, 3.2]) { K.box('steel', sx, 0, -2.5, 0.3, 2.4, 0.3, true); K.box('steel', sx, 2.3, 0, 0.3, 0.2, 5.2); K.cyl('accent', sx, 1.0, -2.5, 0.25, 0.25, 0.9); }
+      K.block(-2.2, -1.1, 2.2, 1.1);
+      K.box('cab', x1 - 1.6, 0, z0 + 1.0, 2.4, 1.05, 0.7, true); K.box('top', x1 - 1.6, 1.05, z0 + 1.0, 2.5, 0.05, 0.8);
+      K.box('black', x1 - 1.2, 1.1, z0 + 1.0, 0.4, 0.3, 0.3);
+      K.plane(nameMat, 4, 0.75, V(0, H - 0.8, z0 + 0.02), 0);
+      workSpots.push([x1 - 1.6, z0 + 0.45, Math.PI], [-2.9, 0.8, -Math.PI / 2], [2.9, -0.8, Math.PI / 2], [-1.2, 2.6, Math.PI], [1.4, -2.6, 0], [2.9, 1.6, Math.PI / 2], [-2.9, -1.6, -Math.PI / 2], [0.3, 3.1, Math.PI], [-0.5, -3.1, 0]);
+      this.carGeo = this.carGeo || null;
+    } else {
+      // the counter across the room, shelves behind it
+      const cz = z0 + 2.0, cl = Math.min(W - 3, 7);
+      K.box('cab', 0, 0, cz, cl, 1.0, 0.7, true); K.box('top', 0, 1.0, cz, cl + 0.1, 0.05, 0.8);
+      K.box('accent', 0, 0.3, cz + 0.36, cl, 0.12, 0.02);
+      K.box('black', -cl / 2 + 0.6, 1.05, cz, 0.45, 0.32, 0.35); K.box('neon2', -cl / 2 + 0.6, 1.25, cz + 0.18, 0.3, 0.12, 0.01); // the till
+      K.box('wood', 0, 0, z0 + 0.25, W - 0.6, 2.3, 0.4); // the back shelves
+      const goods = ['b1', 'b2', 'b3', 'b4', 'red', 'gold', 'neon2'];
+      for (let r = 0; r < 4; r++) { const y = 0.5 + r * 0.45; K.box('light', 0, y, z0 + 0.52, W - 0.8, 0.03, 0.12); for (let i = 0; i < 26; i++) K.box(goods[(i * 3 + r * 5) % goods.length], -W / 2 + 0.6 + i * ((W - 1.2) / 26), y + 0.03, z0 + 0.5, 0.18, 0.22 + ((i + r) % 3) * 0.06, 0.12); }
+      K.plane(nameMat, 4, 0.75, V(0, 2.75, z0 + 0.47), 0);
+      if (k === 'cafe' || k === 'beachbar' || k === 'bakery') {
+        K.box('steel', cl / 2 - 0.8, 1.05, cz - 0.05, 0.6, 0.5, 0.45); K.box('black', cl / 2 - 0.8, 1.3, cz + 0.18, 0.4, 0.1, 0.02); // coffee machine
+        K.box('glass', 0.8, 1.05, cz, 1.6, 0.45, 0.6); for (let i = 0; i < 8; i++) K.box(k === 'bakery' ? 'gold' : 'b3', 0.2 + (i % 4) * 0.4, 1.08, cz - 0.12 + Math.floor(i / 4) * 0.24, 0.26, 0.08, 0.16);
+        for (const [tx, tz] of [[-3, 1], [0, 1.4], [3, 1], [-3, 3], [3, 3]]) {
+          if (Math.abs(tx) > W / 2 - 1) continue;
+          K.cyl('white', tx, 0.72, tz, 0.45, 0.45, 0.04); K.cyl('black', tx, 0, tz, 0.05, 0.05, 0.72); K.block(tx - 0.45, tz - 0.45, tx + 0.45, tz + 0.45);
+          for (const a of [0, Math.PI]) { const cx = tx + Math.cos(a) * 0.75; K.box('accent', cx, 0.44, tz, 0.42, 0.05, 0.42); K.box('accent', cx + Math.cos(a) * 0.19, 0.49, tz, 0.04, 0.45, 0.42); for (const [p, q] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) K.box('black', cx + p, 0, tz + q, 0.03, 0.44, 0.03); }
+          workSpots.push([tx + 0.6, tz - 0.75, Math.PI * 0.75]);
+        }
+      } else if (k === 'kiosk') {
+        for (const sx of [-2.2, 2.2]) { K.box('wood', sx, 0, 1.4, 0.5, 1.6, 2.4, true); for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) K.box(goods[(i + r * 2) % goods.length], sx + (i % 2 ? 0.27 : -0.27), 0.3 + r * 0.5, 0.4 + (i / 9) * 2.0, 0.06, 0.3, 0.2); }
+        K.box('steel', x1 - 0.5, 0, z0 + 1.2, 0.8, 1.9, 0.7, true); K.box('glass', x1 - 0.86, 0.1, z0 + 1.2, 0.02, 1.7, 0.6); // drinks fridge
+        workSpots.push([0, 1.4, Math.PI], [-1.3, 2.7, Math.PI]);
+      } else { // hotel lobby: sofas, plants, a rug, lift doors
+        for (const sx of [-3.5, 3.5]) { K.box('sofa', sx, 0.1, 2.0, 2.2, 0.35, 0.85, true); K.box('sofa', sx, 0.45, 2.38, 2.2, 0.5, 0.15); K.cyl('pot', sx + 1.6, 0, 0.6, 0.25, 0.3, 0.5); K.ball('plant', sx + 1.6, 0.95, 0.6, 0.42, 1.2); K.block(sx + 1.3, 0.3, sx + 1.9, 0.9); }
+        K.cyl('light', 0, 0, 2.2, 0.55, 0.55, 0.42); K.block(-0.55, 1.65, 0.55, 2.75);
+        for (const sx of [-W / 2 + 1.0, W / 2 - 1.0]) { K.box('steel', sx, 0, z0 + 0.05, 1.2, 2.3, 0.06); K.box('gap', sx, 0, z0 + 0.09, 0.02, 2.3, 0.02); }
+        workSpots.push([-1.2, 3.3, Math.PI], [1.6, 0.5, Math.PI]);
+      }
+      workSpots.unshift([-1.8, z0 + 1.15, 0], [1.4, z0 + 1.15, 0], [-0.2, z0 + 1.15, 0]); // behind the counter
+    }
+    // lamps
+    const lampPos = [[-W / 4, -D / 4, 6], [W / 4, -D / 4, 6], [-W / 4, D / 4, 6], [W / 4, D / 4, 6]];
+    for (const [x, z] of lampPos) { K.cyl('black', x, H - 0.5, z, 0.006, 0.006, 0.5); K.cyl('shade', x, H - 0.68, z, 0.3, 0.14, 0.2); K.cyl('glow', x, H - 0.685, z, 0.24, 0.24, 0.005); }
+    const group = new THREE.Group(); K.build(group); scene.add(group);
+    const hemi = new THREE.HemisphereLight(0xfff6ea, 0xd9cbb4, 1.2); scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xfff0dc, 1.0); sun.position.set(x1 + 4, H + 2, z1 + 3); sun.target.position.set(0, 0, 0); scene.add(sun, sun.target);
+    const lamps = lampPos.map(([x, z, i]) => { const l = new THREE.PointLight(0xffd9a8, i, 0, 2); l.position.set(x, H - 0.9, z); l.userData.base = i; scene.add(l); return l; });
+    const spots = [{ x: 0, z: z1 - 0.7, k: 'out', label: '🚪 Go outside' }, { x: k === 'carwash' ? x1 - 1.6 : -Math.min(W - 3, 7) / 2 + 0.6, z: k === 'carwash' ? z0 + 1.9 : z0 + 2.9, k: 'till', label: '📋 How is business?' }];
+    const H2 = { type, t, scene, solid: K.solid, spots, extras: null, extraSolid: [], extraSpots: [], start: { x: 0, z: z1 - 0.9 }, viewTex, viewMat, tvTex, tvMat, tv: null, hemi, sun, lamps, mats, time: null, workSpots, shop: k };
+    this.cache.set(type, H2);
+    return H2;
+  }
+  // your workers at their places, customers too
+  placeWorkers(b) {
+    const h = this.inside;
+    if (h.extras) { h.scene.remove(h.extras); h.extras.traverse((o) => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); }); }
+    h.extras = new THREE.Group(); h.extraSolid = []; h.extraSpots = []; this.workers = [];
+    const box = (g, mat, w, hh, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), mat); m.position.set(x, y, z); g.add(m); return m; };
+    const M = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
+    const uniform = M(h.t.accent), skins = [0xc99272, 0xe0b18f, 0x8d5a3b, 0xf0c8a8], hair = M(0x2e2219), pants = M(0x2a2f3a);
+    const person = (x, z, ry, shirt, i) => {
+      const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry;
+      const skin = M(skins[i % skins.length]);
+      box(g, pants, 0.15, 0.86, 0.15, -0.09, 0.43, 0); box(g, pants, 0.15, 0.86, 0.15, 0.09, 0.43, 0);
+      const body = box(g, shirt, 0.42, 0.6, 0.24, 0, 1.17, 0);
+      const armL = new THREE.Group(); armL.position.set(-0.27, 1.45, 0); box(armL, shirt, 0.11, 0.6, 0.11, 0, -0.3, 0); g.add(armL);
+      const armR = new THREE.Group(); armR.position.set(0.27, 1.45, 0); box(armR, shirt, 0.11, 0.6, 0.11, 0, -0.3, 0); g.add(armR);
+      box(g, skin, 0.22, 0.24, 0.22, 0, 1.6, 0); box(g, hair, 0.24, 0.08, 0.24, 0, 1.75, 0);
+      h.extras.add(g);
+      return { g, armL, armR, body, ph: i * 1.7 };
+    };
+    const staff = ['You'].concat(b.staff || []).slice(1);
+    staff.forEach((name, i) => {
+      const sp = h.workSpots[i % h.workSpots.length]; if (!sp || i >= h.workSpots.length) return;
+      const w = person(sp[0], sp[1], sp[2], uniform, i); w.name = name; this.workers.push(w);
+      h.extraSolid.push([sp[0] - 0.3, sp[1] - 0.3, sp[0] + 0.3, sp[1] + 0.3]);
+      h.extraSpots.push({ x: sp[0] - Math.sin(sp[2]) * 0.9, z: sp[1] - Math.cos(sp[2]) * 0.9, k: 'worker', name, label: `💬 Talk to ${name}` });
+    });
+    // customers: more when more people work here
+    const nC = Math.min(5, 1 + Math.floor(staff.length / 2));
+    const cust = h.shop === 'carwash' ? [] : [[-0.6, -h.t.D / 2 + 3.1, Math.PI], [0.6, -h.t.D / 2 + 3.4, Math.PI], [-2.4, 2.4, 0.5], [2.6, 2.2, -0.4], [0.2, 3.2, 3.0]];
+    for (let i = 0; i < Math.min(nC, cust.length); i++) { const c = cust[i]; this.workers.push(person(c[0], c[1], c[2], M([0xe07a3f, 0x3aa36b, 0xf2c94c, 0xb45cc4, 0xf4f1ea][i]), i + 3)); h.extraSolid.push([c[0] - 0.3, c[1] - 0.3, c[0] + 0.3, c[1] + 0.3]); }
+    // the car being washed
+    if (h.shop === 'carwash' && this.carMesh) { const m = this.carMesh(); m.position.set(0, 0, 0); m.rotation.y = Math.PI / 2; h.extras.add(m); }
+    h.scene.add(h.extras);
+  }
+  enterBiz(b, time) {
+    this.bizName = b.n.toUpperCase();
+    const h = this.get('biz_' + b.id);
+    this.inside = h; this.house = b;
+    this.pos.set(h.start.x, h.start.z); this.yaw = 0; this.pitch = -0.08;
+    this.setTime(time);
+    this.placeWorkers(b);
+    this.sound.door();
+  }
+
   // ---------------------------------------------------------------- in and out
   enter(house, time) {
     const h = this.get(house.t);
@@ -454,6 +588,7 @@ export class Home {
     this.pos.set(h.start.x, h.start.z); this.yaw = 0; this.pitch = -0.05;
     this.setTime(time);
     this.channel = -1; this.setTV(-1);
+    this.workers = null;
     this.placeFurniture();
     this.sound.door();
   }
@@ -524,6 +659,7 @@ export class Home {
       this.phase += moved / (inp.run ? 1.15 : 0.75) * Math.PI;
       if (Math.floor(this.phase / Math.PI) !== b0) this.sound.step(h.t.floor === 'marble' || h.t.floor === 'terracotta' ? 9 : 5, inp.run);
     }
+    if (this.workers) { const tt = performance.now() / 1000; for (const w of this.workers) { w.armR.rotation.x = -0.6 + Math.sin(tt * 3 + w.ph) * 0.5; w.armL.rotation.x = Math.sin(tt * 2 + w.ph) * 0.15; w.body.position.y = 1.17 + Math.sin(tt * 4 + w.ph) * 0.01; } }
     const bob = moved > 0.001 ? Math.sin(this.phase * 2) * 0.025 : 0;
     this.camera.position.set(this.pos.x, 1.62 + bob, this.pos.y);
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
@@ -562,6 +698,8 @@ export class Home {
     const s = this.near(); if (!s) return null;
     if (s.k === 'out') return 'out';
     if (s.k === 'item') { this.useItem(s.item); return 'item'; }
+    if (s.k === 'worker') { this.ui.flash(`💬 ${s.name}: ${['Busy day, boss! 💪', 'The customers love this place! 😄', 'We are working hard for you, boss!', 'Can I have a coffee break? Just kidding! 😅', 'Everything is under control here!'][Math.floor(Math.random() * 5)]}`); return 'worker'; }
+    if (s.k === 'till') { if (this.bizInfo) this.ui.flash(this.bizInfo(this.house)); this.sound.cash(); return 'till'; }
     if (s.k === 'sleep') { if (this.onSleep) this.onSleep(); }
     else if (s.k === 'tv') { this.channel = (this.channel + 1) % CHANNELS.length; this.setTV(this.channel); this.sound.click(); this.ui.flash(this.channel === 0 ? `📺 ${this.line}` : `📺 ${CHANNELS[this.channel]}`); }
     else if (s.k === 'clothes') { this.shirt = (this.shirt + 1) % SHIRTS.length; this.store.set('shirt', this.shirt); this.applyShirt(); this.sound.door(); this.ui.flash(`👕 New shirt: ${SHIRTS[this.shirt][1]}. You'll see it outside (C: view from behind)`); }

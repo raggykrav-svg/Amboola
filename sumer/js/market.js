@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { ITEMS } from './furniture.js';
 import { homeSpots, ROOM_NAMES } from './home.js';
 import { CAR_TYPES, buildCar, makeCarMaterial, carCircles } from './cars.js';
+import { MODELS } from './dealer.js';
 
 export const SHOPS = [
   { id: 'home', n: 'Sumer Home', i: '🛋️', x: 2428, z: -3451, col: 0xe8892c, d: 'Furniture, plants and nice things for your home' },
@@ -255,6 +256,7 @@ export class Market {
     const row = (key, icon, name, sub, price) => rows.push(`<div class="ord"><span class="oi">${icon}</span><div class="ot"><b>${esc(name)}</b><small>${esc(sub)}</small></div><button class="pmini sell" data-mk="sell" data-arg="${key}">${confirm === key ? `Sure? ${money(price)}` : `Sell ${money(price)}`}</button></div>`);
     for (const f of this.furniture) { const it = ITEMS[f.item], h = this.houses.list.find((q) => q.id === f.house); row('f:' + f.id, it.i, it.n, `in ${h ? h.n : '?'}`, Math.round(it.price * 0.5)); }
     for (const b of this.biz.owned()) row('b:' + b.id, b.i, b.n, `business · ${1 + b.staff.length} people`, Math.round(b.price * 0.7 / 10) * 10);
+    for (const c of this.driving.mine) { const m = MODELS.find((q) => q.t === c.t); row('c:' + c.own, m.i, m.n, 'your car (parked)', Math.round(m.price * 0.6 / 10) * 10); }
     for (const h of this.myHouses()) row('h:' + h.id, '🏠', h.n, 'house (its furniture is sold too)', this.housePrice(h));
     return rows.length ? `<p class="phint">You get half the price back for things, 70 % for businesses and houses. Tap twice to sell.</p>${rows.join('')}` : '<div class="pempty">Nothing to sell yet.</div>';
   }
@@ -285,6 +287,12 @@ export class Market {
     } else if (t === 'b') {
       const b = this.biz.list.find((q) => q.id === id), got = this.biz.sell(id);
       if (got) this.msg('market', 'Buy & Sell', `💰 Sold your business ${b.n} for ${money(got)}.`);
+    } else if (t === 'c') {
+      const i = this.driving.mine.findIndex((c) => c.own === id); if (i < 0) return {};
+      const c = this.driving.mine[i], m = MODELS.find((q) => q.t === c.t), got = Math.round(m.price * 0.6 / 10) * 10;
+      this.scene.remove(c.mesh); c.mesh.material.dispose(); this.driving.mine.splice(i, 1); this.driving.saveMine();
+      this.wallet.add(got, `sold ${m.n.toLowerCase()}`);
+      this.msg('market', 'Buy & Sell', `💰 Sold your ${m.n.toLowerCase()} for ${money(got)}.`);
     } else if (t === 'h') {
       const h = this.houses.list.find((q) => q.id === id); if (!h) return {};
       if (this.home.inside && this.home.house.id === id) return { flash: '🏠 Go outside first, then sell the house' };

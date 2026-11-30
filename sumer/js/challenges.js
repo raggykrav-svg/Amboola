@@ -20,6 +20,7 @@ export const CHALLENGES = [
   { id: 'boss', i: '💼', n: 'The boss', d: 'Buy a business (💼 on the map).', pay: 300 },
   { id: 'team', i: '👥', n: 'Big team', d: 'Have 10 people in one business.', pay: 1000 },
   { id: 'delivery', i: '🚚', n: 'Special delivery', d: 'Buy something in a shop and get it delivered to your house.', pay: 100 },
+  { id: 'newcar', i: '🔑', n: 'Brand new', d: 'Buy a new car at a car dealer (🚘 on the map).', pay: 200 },
   { id: 'rich', i: '🤑', n: 'Rich in Limassol', d: 'Have €10,000.', pay: 1000 },
 ];
 

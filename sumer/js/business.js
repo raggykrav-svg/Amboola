@@ -139,19 +139,9 @@ export class Business {
         if (this.hours % 5 === 0) { this.msg('biz', 'My Business', `💰 Your businesses earned €${this.sum.toLocaleString('en')} in the last 5 hours.`); this.sum = 0; }
       }
     }
-    // the people who work there stand outside when you are close
-    const P = this.player.pos;
-    for (const b of mine) {
-      const d = Math.hypot(b.dx - P.x, b.dz - P.z);
-      b.people = b.people.filter((p) => this.life.people.includes(p));
-      if (d < 80 && b.people.length < Math.min(4, b.staff.length)) {
-        const i = b.people.length, rx = Math.cos(b.ry), rz = -Math.sin(b.ry); // to the side of the door
-        let side = (i % 2 ? 1 : -1) * (1.2 + Math.floor(i / 2) * 0.9);
-        if (this.city.surfaceAt(b.dx + rx * side, b.dz + rz * side) === 12) side = -side;
-        const p = this.life.addFriend(b.dx + rx * side, b.dz + rz * side, b.staff[i], null);
-        if (p) { p.staffOf = b.id; p.hello = `Hi boss! 😄 Work is going great at ${b.n}.`; b.people.push(p); }
-      }
-    }
+    // the people who work there are inside: go in to see them (E at the door)
+    // people walking to their new job go in when they get there
+    for (let i = this.life.people.length - 1; i >= 0; i--) { const p = this.life.people[i]; if (p.goingTo && p.r && p.s >= p.r.len - 0.5) this.life.people.splice(i, 1); }
   }
   markers() { return this.list.map((b) => ({ x: b.dx, z: b.dz, i: b.owned ? '🏪' : '💼' })); }
   appHTML() {

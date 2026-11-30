@@ -16,12 +16,20 @@ export class Driving {
     this.geo = new Map();
     this.car = null;          // the car you drive: {t, c, x, z, ry, vx, vz, steer, y, mesh, ...}
     this.left = [];           // cars you got out of
+    this.mine = [];           // cars you bought
     this.view = 'chase';      // chase | seat
     this.orbit = 0; this.orbitT = 0; this.shake = 0;
     this.camPos = new THREE.Vector3(); this.camYaw = 0;
   }
 
   geometry(t) { let g = this.geo.get(t); if (!g) { g = buildCar(CAR_TYPES[t], false); this.geo.set(t, g); } return g; }
+  // cars you bought: kept in the browser, where you parked them
+  loadMine(list) {
+    this.mine = [];
+    for (const o of list || []) { const m = this.makeMesh(o.t, o.c); m.position.set(o.x, 0, o.z); m.rotation.set(0, o.ry, 0, 'YXZ'); this.mine.push({ ...o, mesh: m }); }
+  }
+  addMine(o) { o.mesh = this.makeMesh(o.t, o.c); o.mesh.position.set(o.x, 0, o.z); o.mesh.rotation.set(0, o.ry, 0, 'YXZ'); this.mine.push(o); this.saveMine(); return o; }
+  saveMine() { if (this.onMine) this.onMine(this.mine.map(({ mesh, ...r }) => r).concat(this.car && this.car.own ? [{ own: this.car.own, t: this.car.t, c: this.car.c, x: this.car.x, z: this.car.z, ry: this.car.ry, fuel: this.car.fuel }] : [])); }
   makeMesh(t, colour) {
     const m = new THREE.Mesh(this.geometry(t), makeCarMaterial(this.U, true));
     m.material.color.set(colour);
@@ -41,6 +49,7 @@ export class Driving {
     };
     for (const o of this.left) consider(o, 'left');
     for (const o of this.standing || []) consider(o, 'standing');
+    for (const o of this.mine) consider(o, 'mine');
     for (const grp of this.city.details.values()) for (const o of (grp.userData.parked || [])) if (Math.abs(o.x - px) < 8 && Math.abs(o.z - pz) < 8) consider(o, 'parked');
     return best;
   }
@@ -56,13 +65,15 @@ export class Driving {
       this.removeColliders(o);
       this.city.detailVersion++;
       o = { t: o.t, c: o.c, x: o.x, z: o.z, ry: o.ry, fuel: 0.3 + Math.random() * 0.6 }; // somebody's car: some fuel in it
+    } else if (found.src === 'mine') {
+      this.mine.splice(this.mine.indexOf(o), 1);
     } else if (found.src === 'standing') {
       this.standing.splice(this.standing.indexOf(o), 1);
     } else if (found.src === 'left') {
       this.left.splice(this.left.indexOf(o), 1);
     }
     const mesh = o.mesh || this.makeMesh(o.t, o.c);
-    this.car = { t: o.t, c: o.c, x: o.x, z: o.z, ry: o.ry, vx: 0, vz: 0, vF: 0, steer: 0, y: 0, pitch: 0, roll: 0, mesh, slip: 0, job: o.job || null, fuel: o.fuel ?? 0.6 };
+    this.car = { t: o.t, c: o.c, x: o.x, z: o.z, ry: o.ry, vx: 0, vz: 0, vF: 0, steer: 0, y: 0, pitch: 0, roll: 0, mesh, slip: 0, job: o.job || null, fuel: o.fuel ?? 0.6, own: o.own || null };
     this.camYaw = o.ry; this.camD = 0; this.orbit = 0; this.camPos.set(o.x - Math.cos(o.ry) * 7, 3, o.z + Math.sin(o.ry) * 7);
     player.body.visible = false;
     this.sound.door(); this.sound.engineOn();
@@ -86,8 +97,9 @@ export class Driving {
     }
     if (!spot) spot = [c.x + rx * (T.W / 2 + 0.7), c.z + rz * (T.W / 2 + 0.7)];
     c.vx = c.vz = 0;
-    this.left.push({ t: c.t, c: c.c, x: c.x, z: c.z, ry: c.ry, mesh: c.mesh, fuel: c.fuel });
-    if (this.left.length > KEEP_LEFT) { const old = this.left.shift(); this.scene.remove(old.mesh); old.mesh.material.dispose(); }
+    if (c.own) { this.mine.push({ own: c.own, t: c.t, c: c.c, x: c.x, z: c.z, ry: c.ry, mesh: c.mesh, fuel: c.fuel }); this.saveMine(); } // your own car stays where you park it, for good
+    else this.left.push({ t: c.t, c: c.c, x: c.x, z: c.z, ry: c.ry, mesh: c.mesh, fuel: c.fuel });
+    if (!c.own && this.left.length > KEEP_LEFT) { const old = this.left.shift(); this.scene.remove(old.mesh); old.mesh.material.dispose(); }
     this.car = null;
     player.teleport(spot[0], spot[1], c.ry - Math.PI / 2);
     player.body.visible = player.mode === 'third';
@@ -108,7 +120,7 @@ export class Driving {
 
   // circles of the cars you left (for walking and driving collisions)
   leftColliders(x, z, fn) {
-    for (const o of this.left.concat(this.standing || [])) {
+    for (const o of this.left.concat(this.standing || [], this.mine)) {
       if (Math.abs(o.x - x) > 6 || Math.abs(o.z - z) > 6) continue;
       const cc = carCircles(o.t), fx = Math.cos(o.ry), fz = -Math.sin(o.ry);
       fn(o.x + fx * cc.off, o.z + fz * cc.off, cc.r); fn(o.x - fx * cc.off, o.z - fz * cc.off, cc.r);
@@ -230,7 +242,8 @@ export class Driving {
   // the police keep the car (busted)
   impound(player) {
     const c = this.car; if (!c) return;
-    this.scene.remove(c.mesh); c.mesh.material.dispose();
+    if (c.own) { c.vx = c.vz = c.vF = 0; this.mine.push({ own: c.own, t: c.t, c: c.c, x: c.x, z: c.z, ry: c.ry, mesh: c.mesh, fuel: c.fuel }); this.saveMine(); } // the police let you keep your own car
+    else { this.scene.remove(c.mesh); c.mesh.material.dispose(); }
     this.car = null;
     this.sound.engineOff();
     player.body.visible = player.mode === 'third';
