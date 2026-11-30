@@ -30,6 +30,8 @@ import { Lights } from './lights.js';
 import { Fuel } from './fuel.js';
 import { Stranger } from './stranger.js';
 import { Dealer } from './dealer.js';
+import { Mountain } from './mountain.js';
+import { Bus } from './bus.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -73,7 +75,7 @@ const camera = new THREE.PerspectiveCamera(settings.fov, innerWidth / innerHeigh
 scene.add(camera);
 scene.userData.camera = camera;
 
-let data, city, env, mats, forest, player, painter, minimap, bigmap, props, life, carField, router, driving, jobs, police, heist, chat, challenges, phone, houses, home, business, market, taxi, lights, fuel, stranger, dealer;
+let data, city, env, mats, forest, player, painter, minimap, bigmap, props, life, carField, router, driving, jobs, police, heist, chat, challenges, phone, houses, home, business, market, taxi, lights, fuel, stranger, dealer, mountain, bus;
 let homeHideT = 0, sleepT = 0, sleepTo = 'morning', slept = false, buyH = null, lastHeist = null;
 let theftPending = false; // a witnessed car theft: lose the police for the challenge
 let witness = null;       // a car theft somebody may report in a moment
@@ -182,7 +184,14 @@ async function boot() {
     dealer = new Dealer({ scene, city, jobs, houses, driving, player, wallet, sound, store, ui: { flash, toast: showToast } });
     dealer.onClose = () => resume();
     dealer.onBuy = () => challenges.complete('newcar');
-    driving.extra = (x, z, fn) => { police.colliders(x, z, fn); market.colliders(x, z, fn); taxi.colliders(x, z, fn); dealer.colliders(x, z, fn); };
+    mountain = new Mountain({ scene, player, sound, store, ui: { flash, toast: showToast } });
+    mountain.onDownhill = () => challenges.complete('downhill');
+    { // the mountain is land: you walk on it, cars can't drive onto it
+      const sAt = city.surfaceAt.bind(city); city.surfaceAt = (x, z) => (mountain.has(x, z) ? 11 : sAt(x, z));
+      const g0 = player.ground.bind(player); player.ground = (x, z) => { const h = mountain.height(x, z); return h !== null ? h : g0(x, z); };
+    }
+    bus = new Bus({ scene, city, router, jobs, player, wallet, sound, ui: { flash, toast: showToast } });
+    driving.extra = (x, z, fn) => { police.colliders(x, z, fn); market.colliders(x, z, fn); taxi.colliders(x, z, fn); dealer.colliders(x, z, fn); bus.colliders(x, z, fn); };
     chat.onAsk = (p) => stranger.answer(p);
     stranger = new Stranger({ scene, city, router, life, player, driving, police, wallet, sound, jobs, biz: business, ui: { flash, toast: showToast }, canStart: () => state === 'play' && !home.inside && !chat.open && !phone.open && taxi.state !== 'ride' && !jobs.job && !heist.state });
     stranger.phone = phone;
@@ -335,6 +344,8 @@ function goTo(s) {
   if (police && police.wanted) { closeMap(); flash('🚨 You can’t use the map to escape the police!'); return; }
   if (home && home.inside) leaveHome();
   if (taxi && taxi.state === 'ride') taxi.getOut();
+  if (bus && bus.riding) bus.getOff();
+  if (mountain && mountain.riding) mountain.getOff();
   bigmap.hide();
   if (jobs && jobs.job) jobs.stop('Job stopped: you used the map');
   if (driving && driving.car) driving.exit(player, true);
@@ -414,7 +425,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyG' && driving.car) sound.horn(true);
   if (e.code === 'KeyJ' && jobs.job) jobs.stop('Job stopped');
   if (e.code === 'KeyF' && home.inside) { flash('Go outside first'); return; }
-  if ((e.code === 'KeyF' || e.code === 'KeyC') && taxi.state === 'ride') return;
+  if ((e.code === 'KeyF' || e.code === 'KeyC') && (taxi.state === 'ride' || bus.riding || mountain.riding)) return;
   if (e.code === 'KeyF' && driving.car) { flash('Get out of the car first (E)'); return; }
   if (e.code === 'KeyF' && police.wanted) { flash('🚨 Not now: the police are after you'); return; }
   if (e.code === 'KeyF') { player.setMode(player.mode === 'drone' ? 'first' : 'drone'); flash(player.mode === 'drone' ? 'Drone view: fly with WASD, E up, Q down' : 'Walking'); }
@@ -531,6 +542,7 @@ function updateHud(dt) {
     streetT = 0.5;
     const surf = player.surface;
     let st = player.mode === 'drone' ? 'Flying over Limassol' : player.swim ? 'Swimming in the sea' : surf === 10 ? 'On the pier' : surf === 11 ? 'On the rocks' : nearestStreet(px, pz);
+    if (mountain && mountain.has(px, pz)) st = '⛰️ Agia Napa mountain';
     if (!st) st = surf === 4 ? 'On the beach' : surf === 10 ? 'On the pier' : surf === 3 ? 'In the park' : surf === 11 ? 'On the rocks' : 'Limassol';
     $('street').textContent = st;
     $('district').textContent = nearestPlace(px, pz);
@@ -573,6 +585,9 @@ function interact() {
   if (state !== 'play' || !driving) return;
   if (home.inside) { if (home.act() === 'out') leaveHome(); return; }
   if (taxi.state === 'ride') { taxi.getOut(); return; }
+  if (bus.riding) { bus.pressE(); return; }
+  if (mountain.riding) { mountain.getOff(); return; }
+  if (!driving.car) { const bb = bus.near(); if (bb) { bus.board(bb); return; } const mb = mountain.near(); if (mb) { mountain.getOn(mb); return; } }
   if (!driving.car && taxi.near()) { taxi.board(); return; }
   if (driving.car && fuel.near() && fuel.fill()) return;
   if (stranger.near()) { if (!keys.has('KeyE')) stranger.tap(); return; } // hold E (or tap) to fix her car
@@ -717,6 +732,11 @@ function jobHud() {
   let pr = null;
   if (home.inside) pr = home.prompt();
   else if (taxi.state === 'ride') pr = `🚕 To ${taxi.dest.n} · get out here`;
+  else if (bus.riding) pr = bus.riding.off ? '🚌 Getting off at the next stop' : '🚌 Line 1 · get off at the next stop';
+  else if (mountain.riding) pr = `🚵 ${Math.round(mountain.riding.v * 3.6)} km/h · get off`;
+  else if (!driving.car && bus.near()) pr = '🚌 Get on the bus · €1.50';
+  else if (!driving.car && mountain.near()) pr = '🚵 Ride the mountain bike';
+  else if (!driving.car && bus.stopNear()) { const t = Math.round(bus.eta(bus.stopNear())); pr = `🚏 Bus stop, line 1 · next bus in ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
   else if (!driving.car && taxi.near()) pr = '🚕 Get in the taxi';
   else if (stranger.prompt()) pr = stranger.prompt();
   else if (driving.car && fuel.near() && driving.car.fuel < 0.98 && !fuel.filling) pr = `⛽ Fill up (${Math.round(driving.car.fuel * 100)}% now)`;
@@ -746,7 +766,7 @@ function jobHud() {
 }
 function mapExtras() {
   if (!jobs) return null;
-  return { route: jobs.route, goal: jobs.target, markers: jobs.job ? phone.markers() : [...jobs.givers, ...heist.markers(), ...phone.markers(), ...houses.markers(), ...market.markers(), ...business.markers(), ...taxi.markers(), ...fuel.markers(), ...stranger.markers(), ...dealer.markers()], police: police ? police.cars.map((p) => ({ x: p.c.x, z: p.c.z, chase: p.mode === 'chase' })) : [] };
+  return { route: jobs.route, goal: jobs.target, markers: jobs.job ? phone.markers() : [...jobs.givers, ...heist.markers(), ...phone.markers(), ...houses.markers(), ...market.markers(), ...business.markers(), ...taxi.markers(), ...fuel.markers(), ...stranger.markers(), ...dealer.markers(), ...bus.markers(), ...mountain.markers()], police: police ? police.cars.map((p) => ({ x: p.c.x, z: p.c.z, chase: p.mode === 'chase' })) : [] };
 }
 // big messages wait their turn, so a reward never hides another one
 const toastQ = [];
@@ -823,6 +843,8 @@ function tick(dt) {
     }
     const before = player.walked, bx = player.pos.x, bz = player.pos.z;
     if (taxi.state === 'ride') taxi.update(dt, inp, camera);
+    else if (bus.riding) bus.update(dt, inp, camera);
+    else if (mountain.riding) mountain.ride(dt, inp, camera);
     else if (driving.car) { driving.update(dt, inp, player, camera); stats.driven += Math.hypot(player.pos.x - bx, player.pos.z - bz); }
     else { player.update(dt, inp); stats.walked += player.walked - before; }
     life.update(dt, player.pos.x, player.pos.z, player.mode !== 'drone', !!driving.car);
@@ -832,6 +854,8 @@ function tick(dt) {
     if (taxi.state !== 'ride') taxi.update(dt, inp, camera);
     lights.update(dt);
     fuel.update(dt);
+    if (!bus.riding) bus.update(dt, inp, camera);
+    mountain.update(dt);
     stranger.update(dt, inp.up && !driving.car);
     phone.update(dt);
     market.update(dt);
@@ -870,7 +894,7 @@ if (settings.fps) $('fps').classList.remove('hide');
 window.sumer = {
   get city() { return city; }, get player() { return player; }, get life() { return life; }, get cars() { return carField; }, get driving() { return driving; }, get jobs() { return jobs; }, get police() { return police; }, get router() { return router; }, wallet, interact: () => interact(), get env() { return env; }, get forest() { return forest; },
   scene, camera, renderer, setTime, startPlay, openMap, closeMap, pause, resume, found, stats, talk, closeChat, openChallenges,
-  get heist() { return heist; }, get chat() { return chat; }, get challenges() { return challenges; }, get phone() { return phone; }, get houses() { return houses; }, get home() { return home; }, get market() { return market; }, get business() { return business; }, get taxi() { return taxi; }, get lights() { return lights; }, get fuel() { return fuel; }, get stranger() { return stranger; }, get dealer() { return dealer; }, openShop: (s) => openShop(s), goHome: (h) => goHome(h), leaveHome: () => leaveHome(),
+  get heist() { return heist; }, get chat() { return chat; }, get challenges() { return challenges; }, get phone() { return phone; }, get houses() { return houses; }, get home() { return home; }, get market() { return market; }, get business() { return business; }, get taxi() { return taxi; }, get lights() { return lights; }, get fuel() { return fuel; }, get stranger() { return stranger; }, get dealer() { return dealer; }, get mountain() { return mountain; }, get bus() { return bus; }, openShop: (s) => openShop(s), goHome: (h) => goHome(h), leaveHome: () => leaveHome(),
   state: () => state, tick: (dt) => { tick(dt); draw(); }, step: (dt) => tick(dt), render: () => draw(), get post() { return post; },
   hud: () => { streetT = 0; hudT = 0; updateHud(0.01); },
   warm: () => warmUp(), bigmap: () => bigmap, landmarks: () => landmarks,

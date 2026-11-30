@@ -21,6 +21,7 @@ export const CHALLENGES = [
   { id: 'team', i: '👥', n: 'Big team', d: 'Have 10 people in one business.', pay: 1000 },
   { id: 'delivery', i: '🚚', n: 'Special delivery', d: 'Buy something in a shop and get it delivered to your house.', pay: 100 },
   { id: 'newcar', i: '🔑', n: 'Brand new', d: 'Buy a new car at a car dealer (🚘 on the map).', pay: 200 },
+  { id: 'downhill', i: '🚵', n: 'Downhill', d: 'Ride a mountain bike from the top of Agia Napa mountain to the beach.', pay: 200 },
   { id: 'rich', i: '🤑', n: 'Rich in Limassol', d: 'Have €10,000.', pay: 1000 },
 ];
 
