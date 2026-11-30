@@ -173,6 +173,10 @@ Press **Esc** (pause), then **💥 CRASH: OFF** at the bottom of the menu to tur
 - **🔥 Fire:**
   - A really hard crash, about 70 km/h into something solid, sets the car on fire. Flames come out of the engine, black smoke pours off it, you hear it crackle, and it loses power.
   - Press **R** for the tow truck to put it out. Leave it burning and after 12 seconds the fuel tank **explodes 💥**: a fireball throws the car into the air, blows panels off and leaves it burnt black and totaled.
+- **🚗🔥 Traffic crashes too:**
+  - Ram a city car hard and it gets thrown and tumbles. At about 65 km/h or more it also catches fire.
+  - Every half a minute or so, a traffic car somewhere ahead of you swerves into another one. Both are wrecked and one usually catches fire.
+  - A burning wreck explodes a few seconds later. Keep your distance!
 - **TOTALED:** crash it badly enough (hitting a building at about 90 km/h is enough) and the car is totaled. It only has a fifth of its power and smokes even when it stands still. Press **R** and the tow truck takes it away and brings it back fixed, for free. You can also repair it in the garage.
 
 Turn crash mode **OFF** and the cars look brand new again, and nothing dents.
