@@ -41,6 +41,7 @@ export class Chat {
     this.nameEl.textContent = `💬 ${person.name}`;
     this.log.innerHTML = '';
     this.el.classList.remove('hide');
+    const biz = !!(this.isBizTalk && this.isBizTalk(person)); for (const k of ['where', 'what', 'other']) { const e = this.el.querySelector(`[data-k="${k}"]`); if (e) e.classList.toggle('hide', !biz); }
     const jb = this.el.querySelector('[data-k="job"]'); if (jb) jb.classList.toggle('hide', !(this.canInvite && this.canInvite()));
     this.say(person.hello ? person.hello : person.friend ? pick(FRIEND_HI) : this.police.wanted ? `Eh! The police are looking for you! ${'★'.repeat(this.police.wanted)}... I didn't see anything, OK?` : pick(HELLO));
   }
@@ -58,6 +59,7 @@ export class Chat {
   ask(kind, text) {
     if (!this.open) return;
     this.line('me', text);
+    if (this.onBizTalk) { const a = this.onBizTalk(this.person, kind, text); if (a) { setTimeout(() => this.say(a), 350); return; } }
     if (this.person.wantsJob && this.onAsk && kind !== 'bye') { const a = this.onAsk(this.person); setTimeout(() => this.say(a), 350); return; } // she wants a job: whatever you say
     let r;
     if (kind === 'hi') r = pick(HELLO);

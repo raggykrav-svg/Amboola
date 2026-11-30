@@ -68,6 +68,7 @@ export class Stranger {
       return;
     }
     const P = this.player.pos, p = this.p;
+    if (this.state === 'lead2' || this.state === 'waitBiz') { this.updateBiz(dt); return; }
     if (!p || !this.life.people.includes(p)) { this.end(null); return; }
     const dPl = Math.hypot(P.x - this.pos.x, P.z - this.pos.z);
     if (dPl > 70 || this.police.wanted) { this.end('Oh... never mind. I\'ll call my cousin. 😕'); return; }
@@ -113,14 +114,94 @@ export class Stranger {
     const b = this.biz.hireAsked(p, p.name);
     if (b) { this.done(false); this.ui.flash(`💼 ${p.name} works at ${b.n} now and is walking there`); return `You have a business? ${b.n}! I'll start today. I'm going there now! 👋`; }
     const s = this.biz.forSale();
-    if (s && !this.jobs.job) this.jobs.setTarget({ x: s.dx, z: s.dz }, `${s.n} (for sale)`);
+    if (s) return this.leadToBusiness(p, s);
     this.done(true);
     return s ? `You don't have a business? You should get one! ${s.i} ${s.n} is for sale, €${s.price.toLocaleString('en')}. I put it on your GPS. Then call me! 😉` : 'No business? Ah, never mind. Thank you anyway! 😊';
+  }
+  // no business yet: "Follow me!" She walks you to a business for sale. Don't follow, and she sends you
+  // the place on your phone and waits there. Buy it, and she works there with you.
+  leadToBusiness(p, s) {
+    this.target = s; this.state = 'lead2'; this.lostT = 0; this.waitT = 0;
+    const r = this.router.route(this.pos.x, this.pos.z, s.dx, s.dz, 3) || [[s.dx, s.dz]];
+    this.path = r.concat([[s.dx, s.dz]]); this.i = 0;
+    p.hello = `Follow me! The ${s.n} is for sale. Let's make the business together! 🚶`;
+    // she gives you her number
+    if (this.phone) { const c = { id: 'w' + Date.now().toString(36), name: p.name, num: this.phone.freeNumber(), where: 'her car', help: 0, angry: 0 }; this.phone.contacts.unshift(c); this.phone.save(); this.contact = c; }
+    return `You don't have a business? I know one for sale: ${s.i} ${s.n}! Follow me, let's make the business together! 🚶 (If you can't come now, I'll send you where to come.)`;
+  }
+  // questions while she takes you to the business (T): where, what, how much, another one…
+  talk(p, kind, text) {
+    if (p !== this.p || (this.state !== 'lead2' && this.state !== 'waitBiz')) return null;
+    const b = this.target, t = (text || '').toLowerCase(), has = (...w) => w.some((x) => t.includes(x));
+    const P = this.player.pos, d = Math.hypot(b.dx - P.x, b.dz - P.z), far = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`;
+    const one = Math.round(200 * b.busy), ten = Math.round(500 * b.busy);
+    if (kind === 'other' || has('other', 'another', 'different', 'else')) {
+      const list = this.biz.list.filter((q) => !q.owned && q !== b).sort((a, c) => a.price - c.price);
+      const nb = list[(list.indexOf(this.lastOther) + 1) % Math.max(1, list.length)] || null;
+      if (!nb) return `${b.n} is the only one for sale now. 😊`;
+      this.lastOther = nb; this.target = nb;
+      const r = this.router.route(this.pos.x, this.pos.z, nb.dx, nb.dz, 3) || [];
+      this.path = r.concat([[nb.dx, nb.dz]]); this.i = 0;
+      if (this.state === 'waitBiz') { this.state = 'lead2'; this.lostT = 0; }
+      if (this.jobs.target && /^Meet /.test(this.jobs.target.label || '')) this.jobs.setTarget({ x: nb.dx, z: nb.dz }, `Meet ${this.name} at ${nb.n}`);
+      return `Another one? OK: ${nb.i} ${nb.n}! ${nb.d} It's €${nb.price.toLocaleString('en')}. Follow me! 🚶`;
+    }
+    if (kind === 'where' || has('where', 'far', 'which street', 'place')) return `${b.i} ${b.n} is ${far} from here${this.state === 'lead2' ? ', I\'m walking there now. Follow me! 🚶' : '. I put it on your GPS. 📍'}`;
+    if (kind === 'what' || has('what', 'which', 'kind', 'business', 'sell')) return `${b.i} ${b.n}! ${b.d} We'll make it the best in Limassol! 💪`;
+    if (has('how much', 'price', 'cost', 'money', 'expensive')) return `It costs €${b.price.toLocaleString('en')}. It earns €${one} an hour with only you, and up to €${ten} with 10 people. I'll be the first! 😊`;
+    if (has('earn', 'hour', 'make money', 'pay')) return `€${one} an hour with only you, €${ten} with 10 people. And more every level!`;
+    if (has('when', 'now', 'today')) return 'Right now! Buy it and I start today. 😄';
+    if (has('name', 'who')) return `I'm ${this.name}. You fixed my car, remember? 🚗`;
+    if (has('why')) return 'I need a job, and you\'re a good person. You fixed my car! 😊';
+    if (kind === 'bye') return null;
+    return pick([`Let's go and see ${b.n}! Ask me where, what, or how much. 😊`, `${b.n} will be great, trust me! Want another one? Just ask.`]);
+  }
+  sendPlace() {
+    const s = this.target;
+    this.pos = { x: s.dx + Math.cos(s.ry) * 2, z: s.dz - Math.sin(s.ry) * 2 };
+    if (this.p) { const i = this.life.people.indexOf(this.p); if (i >= 0) this.life.people.splice(i, 1); this.p = null; }
+    if (!this.jobs.job) this.jobs.setTarget({ x: s.dx, z: s.dz }, `Meet ${this.name} at ${s.n}`);
+    const text = `📍 Come here: ${s.i} ${s.n}. I'm waiting at the door. Buy it (€${s.price.toLocaleString('en')}) and let's make the business! 💼`;
+    if (this.phone && this.contact) this.phone.post(this.contact.id, this.name, text); else this.say(text);
+    this.state = 'waitBiz';
+  }
+  joined() {
+    const s = this.target;
+    s.staff.push(this.name); this.biz.save();
+    if (this.biz.onStaff) this.biz.onStaff(1 + s.staff.length);
+    this.say(`Yes! You bought it! Let's make the business! 💪 I'm going in to start work.`);
+    this.ui.toast(s.i, 'NEW WORKER', `${this.name} works at ${s.n}`, `She's inside now. Press E at the door to see her at work.`);
+    if (this.jobs.target && /^Meet /.test(this.jobs.target.label || '')) this.jobs.setTarget(null);
+    const p = this.p; if (p) setTimeout(() => { const i = this.life.people.indexOf(p); if (i >= 0) this.life.people.splice(i, 1); }, 2500);
+    this.state = null; this.p = null; this.nextT = 180 + Math.random() * 180;
   }
   done(remove) {
     const p = this.p;
     if (remove && p) setTimeout(() => { const i = this.life.people.indexOf(p); if (i >= 0) this.life.people.splice(i, 1); }, 15000);
     this.state = null; this.p = null; this.nextT = 180 + Math.random() * 180;
   }
-  markers() { return this.state ? [{ x: this.state === 'wait' ? this.front.x : this.pos.x, z: this.state === 'wait' ? this.front.z : this.pos.z, i: '🙋' }] : []; }
+  updateBiz(dt) {
+    const P = this.player.pos, s = this.target, dPl = Math.hypot(P.x - this.pos.x, P.z - this.pos.z);
+    if (s.owned) { this.joined(); return; }
+    if (this.state === 'lead2') {
+      const p = this.p;
+      if (!p || !this.life.people.includes(p) || this.driving.car) { this.sendPlace(); return; }
+      if (dPl > 30) { if ((this.lostT += dt) > 8) { this.sendPlace(); return; } } else this.lostT = 0;
+      const t = this.path[this.i];
+      if (t && dPl < 14) {
+        const dx = t[0] - this.pos.x, dz = t[1] - this.pos.z, d = Math.hypot(dx, dz), step = 2.0 * dt;
+        if (d <= step) { this.pos.x = t[0]; this.pos.z = t[1]; this.i++; } else { this.pos.x += dx / d * step; this.pos.z += dz / d * step; }
+        this.place(this.pos.x, this.pos.z, dx, dz); p.v = 2.0;
+      } else { this.place(this.pos.x, this.pos.z, P.x - this.pos.x, P.z - this.pos.z); p.v = 0; }
+      if (this.i >= this.path.length) { this.state = 'waitBiz'; p.hello = `Here it is! Buy it (E at the door) and I'll work for you! 💼`; this.say(`Here it is: ${s.n}! Buy it (E at the door) and let's make the business! 💼`); }
+    } else {
+      // waiting at the door; she is there when you come close
+      if ((this.waitT += dt) > 900) { if (this.p) { const i = this.life.people.indexOf(this.p); if (i >= 0) this.life.people.splice(i, 1); } this.state = null; this.p = null; return; }
+      if ((!this.p || !this.life.people.includes(this.p)) && dPl < 80) {
+        const p = this.life.addFriend(this.pos.x, this.pos.z, this.name, null);
+        if (p) { p.name = this.name; p.hello = `You came! Buy it (E at the door) and let's make the business! 💼`; this.p = p; }
+      }
+    }
+  }
+  markers() { if (this.state === 'lead2' || this.state === 'waitBiz') return [{ x: this.pos.x, z: this.pos.z, i: '🙋' }]; return this.state ? [{ x: this.state === 'wait' ? this.front.x : this.pos.x, z: this.state === 'wait' ? this.front.z : this.pos.z, i: '🙋' }] : []; }
 }

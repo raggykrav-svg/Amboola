@@ -185,6 +185,9 @@ async function boot() {
     driving.extra = (x, z, fn) => { police.colliders(x, z, fn); market.colliders(x, z, fn); taxi.colliders(x, z, fn); dealer.colliders(x, z, fn); };
     chat.onAsk = (p) => stranger.answer(p);
     stranger = new Stranger({ scene, city, router, life, player, driving, police, wallet, sound, jobs, biz: business, ui: { flash, toast: showToast }, canStart: () => state === 'play' && !home.inside && !chat.open && !phone.open && taxi.state !== 'ride' && !jobs.job && !heist.state });
+    stranger.phone = phone;
+    chat.onBizTalk = (p, kind, text) => stranger.talk(p, kind, text);
+    chat.isBizTalk = (p) => p === stranger.p && (stranger.state === 'lead2' || stranger.state === 'waitBiz');
     driving.extra = (x, z, fn) => { police.colliders(x, z, fn); market.colliders(x, z, fn); taxi.colliders(x, z, fn); };
     police.onEscape = (peak) => {
       const cash = heist.escaped();
