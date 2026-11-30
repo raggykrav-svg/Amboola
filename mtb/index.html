@@ -295,7 +295,7 @@
   <div class="titleL">
     <div class="logo big"><span>Amboola</span><b>MTB</b></div>
     <div class="tag">Big Mountain Finals</div>
-    <p class="lede">Thirteen finals: a red desert ridge, a steep pine forest, the Alps, a smoking volcano, a frozen peak, a green gorge, a pink mesa at dusk, the knife-edge ridges of Thunder Ridge, golden autumn woods, giant sand dunes, two city downhills down stairs and streets, and Speedy, an 80° wall where you hit 300 km/h. Huge jumps, cliff drops and tricks. Land it clean, or the helicopter takes you to the hospital.</p>
+    <p class="lede">Fifteen finals: a red desert ridge, a steep pine forest, the Alps, a smoking volcano, a frozen peak, a green gorge, a pink mesa at dusk, the knife-edge ridges of Thunder Ridge, golden autumn woods, giant sand dunes, four city downhills down stairs and streets, and Speedy, an 80° wall where you hit 300 km/h. Huge jumps, cliff drops and tricks. Land it clean, or the helicopter takes you to the hospital.</p>
     <div class="menu">
       <button class="btn primary big" data-act="finals">Finals</button>
       <button class="btn big" data-act="free">Free ride</button>
@@ -837,7 +837,7 @@ const VENUES = [
       { t: 'kick', s: 335, lip: 2, ang: 33, vmax: 13.5, spend: 3, name: 'Cornice step-down' },
       { t: 'drop', s: 560, ang: 6, vmax: 12, spend: 5, name: 'Cornice drop' },
       { t: 'kick', s: 700, lip: 2.4, ang: 33, vmax: 13.1, road: true, name: 'Piste gap', crowd: 2 },
-      { t: 'kick', s: 950, lip: 2.4, ang: 33, vmax: 14, wood: true, spend: 3, name: 'Snow Sender', crowd: 1 },
+      { t: 'kick', s: 950, lip: 2.4, ang: 35, vmax: 13.4, wood: true, spend: 3, name: 'Snow Sender', crowd: 1 },
       { t: 'kick', s: 1250, lip: 2.8, ang: 30, vmax: 9.5, spend: 1.5, name: 'Big Air finale', crowd: 2 },
       { t: 'finish', s: 1e9, end: 70 },
     ],
@@ -982,14 +982,14 @@ const VENUES = [
     pts: [[0, -26], [0, 0], [-6, 50], [8, 110], [26, 170], [30, 235], [12, 300], [-14, 360], [-26, 425], [-16, 490], [8, 550], [24, 615], [20, 680], [2, 745], [-8, 810], [0, 870], [6, 930], [6, 990], [6, 1060]],
     feats: [
       { t: 'start', s: 0, len: 10, h: 3, roll: 16 },
-      { t: 'kick', s: 85, lip: 1.8, ang: 30, vmax: 15, name: 'Leaf kicker' },
+      { t: 'kick', s: 85, lip: 1.8, ang: 33, vmax: 15, name: 'Leaf kicker' },
       { t: 'rock', s: 170, len: 35, amp: 0.14 },
       { t: 'kick', s: 260, lip: 2.4, ang: 32, vmax: 14, canyon: { depth: 36 }, name: 'Golden gap', crowd: 1 },
       { t: 'drop', s: 380, ang: 4, vmax: 12, spend: 9, name: 'Maple drop' },
       { t: 'roots', s: 470, len: 30 },
-      { t: 'kick', s: 560, lip: 2.2, ang: 30, vmax: 15, road: true, name: 'Road gap', crowd: 2 },
-      { t: 'kick', s: 690, lip: 2.4, ang: 30, vmax: 14, wood: true, spend: 6, name: 'Big Oak step-down', crowd: 1 },
-      { t: 'kick', s: 860, lip: 2.6, ang: 35, vmax: 14, land: 1.8, spend: 3, name: 'Autumn flip', crowd: 2 },
+      { t: 'kick', s: 560, lip: 2.2, ang: 33, vmax: 14.1, road: true, name: 'Road gap', crowd: 2 },
+      { t: 'kick', s: 690, lip: 2.4, ang: 33, vmax: 14, wood: true, spend: 6, name: 'Big Oak step-down', crowd: 1 },
+      { t: 'kick', s: 860, lip: 2.6, ang: 38, vmax: 13.4, land: 1.8, spend: 3, name: 'Autumn flip', crowd: 2 },
       { t: 'finish', s: 1e9, end: 64 },
     ],
     veg: 'forest', tape: true,
@@ -1016,13 +1016,13 @@ const VENUES = [
     pts: [[0, -26], [0, 0], [4, 45], [-8, 100], [-28, 155], [-34, 215], [-18, 275], [8, 330], [28, 390], [30, 455], [12, 515], [-12, 575], [-22, 640], [-10, 705], [12, 765], [22, 825], [20, 885], [16, 950], [16, 1010], [16, 1075]],
     feats: [
       { t: 'start', s: 0, len: 12, h: 3.6, roll: 18 },
-      { t: 'drop', s: 75, ang: 4, vmax: 11, spend: 7, name: 'Dune drop' },
-      { t: 'kick', s: 165, lip: 2, ang: 32, vmax: 13.9, name: 'Sand kicker' },
+      { t: 'drop', s: 75, ang: 4, vmax: 11, spend: 9, name: 'Dune drop' },
+      { t: 'kick', s: 165, lip: 2, ang: 32, vmax: 12.5, name: 'Sand kicker' },
       { t: 'kick', s: 270, lip: 2.4, ang: 33, vmax: 12.3, canyon: { depth: 40 }, name: 'Giant dune gap', crowd: 1 },
-      { t: 'drop', s: 380, ang: 4, vmax: 12, spend: 11, name: 'Sand cliff' },
+      { t: 'drop', s: 380, ang: 4, vmax: 12, spend: 13, name: 'Sand cliff' },
       { t: 'kick', s: 490, lip: 2.4, ang: 32, vmax: 14, spend: 8, name: 'Dune step-down', crowd: 1 },
       { t: 'kick', s: 610, lip: 2.8, ang: 35, vmax: 14, wood: true, spend: 4, name: 'Sky Sender', crowd: 1 },
-      { t: 'kick', s: 860, lip: 2.6, ang: 36, vmax: 13.4, land: 1.8, spend: 3, name: 'Dune flip', crowd: 2 },
+      { t: 'kick', s: 860, lip: 2.6, ang: 38, vmax: 13.4, land: 1.8, spend: 3, name: 'Dune flip', crowd: 2 },
       { t: 'finish', s: 1e9, end: 64 },
     ],
     veg: 'desert', tape: false,
@@ -1054,7 +1054,7 @@ const VENUES = [
       { t: 'stairs', s: 215, len: 55, name: 'Long stairs' },
       { t: 'kick', s: 360, lip: 2.2, ang: 28, vmax: 15, road: true, name: 'Street gap', crowd: 2 },
       { t: 'stairs', s: 420, len: 45, name: 'Church stairs' },
-      { t: 'drop', s: 510, ang: 4, vmax: 11, spend: 4, name: 'Wall drop' },
+      { t: 'drop', s: 510, ang: 4, vmax: 11, spend: 6, name: 'Wall drop' },
       { t: 'kick', s: 610, lip: 2.4, ang: 30, vmax: 14, wood: true, spend: 3, name: 'Container gap', crowd: 1 },
       { t: 'stairs', s: 700, len: 45, name: 'Alley stairs' },
       { t: 'kick', s: 790, lip: 2.2, ang: 28, vmax: 15, road: true, name: 'Plaza gap', crowd: 2 },
@@ -1088,7 +1088,7 @@ const VENUES = [
       { t: 'stairs', s: 35, len: 45, name: 'Castle stairs' },
       { t: 'kick', s: 125, lip: 1.8, ang: 28, vmax: 14, wood: true, spend: 3, name: 'Balcony ramp', crowd: 1 },
       { t: 'stairs', s: 205, len: 50, name: 'Cathedral stairs' },
-      { t: 'drop', s: 300, ang: 4, vmax: 11, spend: 5, name: 'Castle-wall drop', crowd: 1 },
+      { t: 'drop', s: 300, ang: 4, vmax: 11, spend: 7, name: 'Castle-wall drop', crowd: 1 },
       { t: 'stairs', s: 380, len: 40, name: 'Cobbled stairs' },
       { t: 'kick', s: 470, lip: 2.2, ang: 28, vmax: 15, road: true, name: 'Market gap', crowd: 2 },
       { t: 'stairs', s: 560, len: 45, name: 'Bell-tower stairs' },
@@ -1096,6 +1096,74 @@ const VENUES = [
       { t: 'stairs', s: 745, len: 40, name: 'Harbour stairs' },
       { t: 'kick', s: 840, lip: 2.2, ang: 28, vmax: 15, road: true, name: 'Bridge gap', crowd: 2 },
       { t: 'kick', s: 940, lip: 2.4, ang: 32, vmax: 14, wood: true, spend: 3, name: 'Final ramp', crowd: 2 },
+      { t: 'finish', s: 1e9, end: 64 },
+    ],
+    veg: 'city', tape: true,
+  },
+  {
+    id: 'skyline', name: 'Skyline', kind: 'dh', short: 'Big city downhill', seed: 18839, parScale: 0.88,
+    blurb: 'Down through a city of glass and concrete towers in the blue evening light. Rooftop gaps, a car-park drop, steep stairs and the Skyline Sender over the boulevard.',
+    city: { colors: ['#9aa6b4', '#c9d2dc', '#6f7c8c', '#b8c4d0', '#8aa2c0', '#e0e4e8', '#5c6878', '#a6b8cc'], hMin: 14, hMax: 48, roof: 0x3a4048 },
+    look: { sunEl: 9, sunAz: 245, turb: 3.5, ray: 3.2, mie: 0.007, mieG: 0.86, cloud: 0.35, cloudTint: '#ffc6a8', exposure: 0.98, fog: '#9aa8c4', fogD: 0.0008, hemiSky: '#b8c8ff', hemiGround: '#4a4c58', hemiI: 0.72, sunI: 2.4, sunCol: '#ffb98a', envGround: '#3a3c48' },
+    pal: { g1: '#7c7e84', g2: '#94969c', r1: '#5e6066', r2: '#7e8086', r3: '#a8aab0', d1: '#4e5056', d2: '#66686e', strata: 0.2, snow: 0, flowers: 0 },
+    knots: [[-600, 330], [-170, 288], [-60, 272], [0, 264], [160, 220], [320, 176], [480, 132], [620, 92], [740, 57], [840, 28], [905, 11], [960, 2], [1020, 0], [2600, 0]],
+    terrain(x, z) {
+      const N = this.N; let h = this.macro(z);
+      const city = smooth(1060, 900, z);
+      h += city * N.fbm(x / 290 + 3.3, z / 290, 2) * 10;
+      const st = 6, tf = h / st, fl = Math.floor(tf);
+      h = lerp(h, (fl + smooth(0.75, 0.95, tf - fl)) * st, 0.5 * city);
+      h += smooth(250, 580, Math.abs(x)) * (100 + N(z / 300, 3.3) * 50);
+      h += smooth(-200, -500, z) * 140;
+      return h;
+    },
+    hw: 2.8, mg: 4,
+    pts: [[0, -26], [0, 0], [-12, 50], [-44, 95], [-72, 140], [-74, 190], [-46, 232], [-4, 262], [42, 292], [72, 336], [72, 390], [42, 434], [0, 466], [-42, 500], [-68, 546], [-62, 600], [-32, 642], [8, 672], [44, 706], [62, 752], [50, 806], [18, 848], [-8, 890], [-12, 940], [-8, 990], [-6, 1040], [-6, 1090]],
+    feats: [
+      { t: 'start', s: 0, len: 10, h: 3.4, roll: 16 },
+      { t: 'kick', s: 70, lip: 2, ang: 32, vmax: 14.3, wood: true, spend: 4, name: 'Rooftop gap', crowd: 1 },
+      { t: 'stairs', s: 150, len: 45, name: 'Station stairs' },
+      { t: 'drop', s: 240, ang: 4, vmax: 12, spend: 5, name: 'Car-park drop', crowd: 1 },
+      { t: 'kick', s: 340, lip: 2.4, ang: 32, vmax: 15, road: true, name: 'Highway gap', crowd: 2 },
+      { t: 'stairs', s: 430, len: 50, name: 'Office stairs' },
+      { t: 'kick', s: 540, lip: 2.6, ang: 34, vmax: 14, wood: true, spend: 5, name: 'Crane gap', crowd: 1 },
+      { t: 'stairs', s: 640, len: 40, name: 'Subway stairs' },
+      { t: 'kick', s: 740, lip: 2.4, ang: 32, vmax: 15, road: true, name: 'Skyline Sender', crowd: 2 },
+      { t: 'kick', s: 900, lip: 2.6, ang: 35, vmax: 14, wood: true, spend: 3, name: 'Final ramp', crowd: 2 },
+      { t: 'finish', s: 1e9, end: 64 },
+    ],
+    veg: 'city', tape: true,
+  },
+  {
+    id: 'coast', name: 'Sun Coast', kind: 'dh', short: 'Island city downhill', seed: 19951, parScale: 0.88,
+    blurb: 'White houses with blue roofs on a sunny island cliff above the sea. Whitewashed stairs, a chapel drop, a harbour gap and a huge final ramp to the beach.',
+    city: { colors: ['#f8f6f0', '#f2efe8', '#ffffff', '#ece6da', '#f6f1e6', '#e8f0f6', '#fdf8ee', '#f0ebe0'], hMin: 5, hMax: 12, roof: 0x2f6fb5 },
+    look: { sunEl: 52, sunAz: 180, turb: 2, ray: 1.1, mie: 0.004, mieG: 0.8, cloud: 0.12, cloudTint: '#ffffff', exposure: 0.76, fog: '#cfe2f2', fogD: 0.0006, hemiSky: '#bcd8ff', hemiGround: '#b8a88c', hemiI: 0.68, sunI: 3.5, sunCol: '#fff6e6', envGround: '#8c7c64' },
+    pal: { g1: '#c8b89a', g2: '#ddd0b4', r1: '#9a8c78', r2: '#b8aa94', r3: '#e4dccc', d1: '#a8a29a', d2: '#c4beb4', strata: 0.3, snow: 0, flowers: 0 },
+    knots: [[-600, 330], [-170, 288], [-60, 272], [0, 264], [160, 220], [320, 176], [480, 132], [620, 92], [740, 57], [840, 28], [905, 11], [960, 2], [1020, 0], [2600, 0]],
+    terrain(x, z) {
+      const N = this.N; let h = this.macro(z);
+      const city = smooth(1060, 900, z);
+      h += city * N.fbm(x / 290 + 8.8, z / 290, 2) * 10;
+      const st = 6, tf = h / st, fl = Math.floor(tf);
+      h = lerp(h, (fl + smooth(0.75, 0.95, tf - fl)) * st, 0.5 * city);
+      h += smooth(250, 580, Math.abs(x)) * (100 + N(z / 300, 8.8) * 50);
+      h += smooth(-200, -500, z) * 140;
+      return h;
+    },
+    hw: 2.8, mg: 4,
+    pts: [[0, -26], [0, 0], [14, 50], [46, 95], [72, 140], [72, 190], [44, 232], [2, 262], [-42, 292], [-70, 336], [-70, 390], [-40, 434], [2, 466], [42, 500], [66, 546], [60, 600], [30, 642], [-10, 672], [-44, 706], [-60, 752], [-48, 806], [-16, 848], [10, 890], [14, 940], [10, 990], [8, 1040], [8, 1090]],
+    feats: [
+      { t: 'start', s: 0, len: 10, h: 3, roll: 14 },
+      { t: 'stairs', s: 40, len: 45, name: 'Whitewashed stairs' },
+      { t: 'kick', s: 135, lip: 2, ang: 32, vmax: 15, wood: true, spend: 4, name: 'Terrace gap', crowd: 1 },
+      { t: 'drop', s: 230, ang: 4, vmax: 12, spend: 8, name: 'Chapel drop', crowd: 1 },
+      { t: 'stairs', s: 310, len: 50, name: 'Windmill stairs' },
+      { t: 'kick', s: 410, lip: 2.4, ang: 32, vmax: 15, road: true, name: 'Harbour gap', crowd: 2 },
+      { t: 'stairs', s: 500, len: 45, name: 'Fishermen stairs' },
+      { t: 'kick', s: 600, lip: 2.6, ang: 34, vmax: 14, wood: true, spend: 5, name: 'Boat-shed gap', crowd: 1 },
+      { t: 'kick', s: 740, lip: 2.4, ang: 32, vmax: 14, road: true, name: 'Seafront gap', crowd: 2 },
+      { t: 'kick', s: 900, lip: 2.8, ang: 36, vmax: 13, wood: true, spend: 4, name: 'Beach ramp', crowd: 2 },
       { t: 'finish', s: 1e9, end: 64 },
     ],
     veg: 'city', tape: true,
@@ -1923,7 +1991,7 @@ function buildCity() {
   for (let s = 6; s < T.finishS - 25; s += 6 + r() * 5) {
     for (const side of [-1, 1]) {
       if (r() < 0.12) continue;
-      const tp = trackPoint(s, {}), w = 5 + r() * 5, d = 6 + r() * 5, h = 6 + r() * 13, u = side * (VEN.hw + 4.5 + r() * 3 + d / 2);
+      const tp = trackPoint(s, {}), w = 5 + r() * 5, d = 6 + r() * 5, h = (VEN.city.hMin || 6) + r() * ((VEN.city.hMax || 19) - (VEN.city.hMin || 6)), u = side * (VEN.hw + 4.5 + r() * 3 + d / 2);
       const x = tp.x + tp.rx * u, z = tp.z + tp.rz * u;
       if (!clear(x, z, Math.max(w, d) * 0.6)) continue;
       let gmin = 1e9, gmax = -1e9;
@@ -1940,7 +2008,7 @@ function buildCity() {
   });
   im.castShadow = true; im.receiveShadow = true;
   // flat roofs with a dark rim
-  const roof = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: 0x5a4a42, roughness: 0.9 }), houses.length);
+  const roof = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: VEN.city.roof || 0x5a4a42, roughness: 0.9 }), houses.length);
   houses.forEach((hs, k) => { qt.setFromAxisAngle(V3(0, 1, 0), hs.rot); sc.set(hs.w + 0.4, 0.5, hs.d + 0.4); roof.setMatrixAt(k, m4.compose(V3(hs.x, hs.y1, hs.z), qt, sc)); });
   WORLD.group.add(im, roof);
   // stairs: a concrete block per step and low walls on both sides
