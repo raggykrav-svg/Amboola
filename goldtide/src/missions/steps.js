@@ -8,6 +8,8 @@ import { CombatBrain } from '../actors/combat_ai.js';
 
 const P = { x: 0, y: 0, z: 0 };
 const near = (M, spec, r) => { const c = M.g.player.char, p = M.pos(spec, P); return Math.hypot(p.x - c.pos.x, p.z - c.pos.z) < r; };
+// talking from a car is allowed: a car's center cannot get as close to someone as a person can
+const talkR = (M, s) => (s.r || 4) + (M.g.player.char.vehicle || M.npc(s.npc)?.vehicle ? 5 : 0);
 const lineList = (M, keys) => (keys || []).map(k => { const l = M.line(k); return { who: l.who, text: l.text }; });
 
 export const STEP = {
@@ -32,14 +34,14 @@ export const STEP = {
   exit_vehicle: { update(M) { if (!M.g.player.char.vehicle) return 'done'; } },
   talk: {
     enter(M, s, st) {
-      if (s.npc) { const n = M.npc(s.npc); if (n && !near(M, { npc: s.npc }, s.r || 4)) { st.approach = true; M.setTarget({ npc: s.npc }); return; } }
+      if (s.npc) { const n = M.npc(s.npc); if (n && !near(M, { npc: s.npc }, talkR(M, s))) { st.approach = true; M.setTarget({ npc: s.npc }); return; } }
       st.p = M.g.dialogue.play(lineList(M, s.say)).then(() => (st.done = true));
     },
     update(M, s, st) {
       if (st.approach) {
         if (!M.npc(s.npc)?.alive) return 'done';
         M.pos({ npc: s.npc }, M.active.target);
-        if (near(M, { npc: s.npc }, s.r || 4)) { st.approach = false; M.setTarget(null); M.g.dialogue.play(lineList(M, s.say)).then(() => (st.done = true)); }
+        if (near(M, { npc: s.npc }, talkR(M, s))) { st.approach = false; M.setTarget(null); M.g.dialogue.play(lineList(M, s.say)).then(() => (st.done = true)); }
         return;
       }
       if (s.npc) { const n = M.npc(s.npc), c = M.g.player.char; if (n && !c.vehicle) n.intent.faceYaw = Math.atan2(c.pos.x - n.pos.x, c.pos.z - n.pos.z); }
@@ -153,7 +155,7 @@ export const STEP = {
       const to = new THREE.Vector3(p.x - cam.position.x, p.y + 1 - cam.position.y, p.z - cam.position.z).normalize();
       const framed = d < (s.maxDist || 25) && dir.dot(to) > 0.94;
       g.hud.setMeter(framed ? 1 : clamp(1 - d / 60, 0, 0.8));
-      if (framed && (g.input.pressed('photo') || g.input.pressed('interact') || g.input.pressed('fire'))) { g.audio?.ui('shutter'); g.hud.setMeter(null); M.setTarget(null); if (s.evidence) g.flags.pin(s.evidence.id, M.line(s.evidence.title).text, M.line(s.evidence.text).text); return 'done'; }
+      if (framed && (g.input.pressed('photo') || g.input.pressed('interact') || g.input.pressed('fire'))) { for (const a of ['photo', 'interact', 'fire']) g.input.consume(a); g.audio?.ui('shutter'); g.hud.setMeter(null); M.setTarget(null); if (s.evidence) g.flags.pin(s.evidence.id, M.line(s.evidence.title).text, M.line(s.evidence.text).text); return 'done'; }
     },
   },
   record: {

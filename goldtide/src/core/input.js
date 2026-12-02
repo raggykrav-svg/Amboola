@@ -33,6 +33,7 @@ export class Input {
     this.gamepad = null; this.padUsed = false; this.lastDevice = 'kbm';
     this.locked = false; this.captureEnabled = false;
     this.holdStart = new Map();
+    this.consumed = new Set();
     this.textEntry = false;   // when a text field has focus, gameplay keys are ignored
     this.rebinding = null;    // {action, index, resolve}
     this._wheelPulse = new Set();
@@ -117,6 +118,8 @@ export class Input {
     this.virtual.look.x = 0; this.virtual.look.y = 0;
     this.mouse.dx = 0; this.mouse.dy = 0; this.mouse.wheel = 0;
     if (this.textEntry) now.clear();
+    // a consumed press stays consumed while the key is held, so it cannot fire again next tick
+    for (const a of this.consumed) { if (now.has(a)) this.prev.add(a); else this.consumed.delete(a); }
     this.now = now;
     const t = performance.now() / 1000;
     for (const a of now) if (!this.prev.has(a)) this.holdStart.set(a, t);
@@ -125,7 +128,7 @@ export class Input {
   pressed(a) { return this.now.has(a) && !this.prev.has(a); }
   released(a) { return !this.now.has(a) && this.prev.has(a); }
   heldFor(a) { return this.now.has(a) ? performance.now() / 1000 - (this.holdStart.get(a) || 0) : 0; }
-  consume(a) { this.now.delete(a); } // a UI layer that handled the press stops gameplay from seeing it
+  consume(a) { this.now.delete(a); this.consumed.add(a); } // a UI layer that handled the press stops gameplay from seeing it
 
   label(action) {
     if (this.lastDevice === 'pad') {
