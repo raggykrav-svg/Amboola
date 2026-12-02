@@ -67,6 +67,8 @@ export class Hud {
     if (this.g.audio) this.g.audio.ui('toast');
   }
   placeToast(small, big) {
+    // never on top of a title banner: wait until it clears
+    if (!this.el.banner.classList.contains('hidden')) { clearTimeout(this._pt); this._pt = setTimeout(() => this.placeToast(small, big), 900); return; }
     const d = document.createElement('div'); d.className = 'toast place-toast';
     d.innerHTML = `<div class="small">${esc(small)}</div><div class="big">${esc(big)}</div>`;
     this.el.toasts.appendChild(d); setTimeout(() => d.remove(), 4200);

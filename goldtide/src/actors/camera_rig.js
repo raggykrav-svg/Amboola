@@ -64,14 +64,14 @@ export class CameraRig {
     const dir = V2.set(sy * cp, -sp, cy * cp); // from pivot to camera
     const rightX = cy, rightZ = -sy;
     pivot.x += rightX * side; pivot.z += rightZ * side; pivot.y += lerp(0.12, 0.08, this.aimBlend);
-    const want = this.boom(pivot, dir, dist);
+    const want = this.boom(pivot, dir, dist, dt);
     this.pos.copy(pivot).addScaledVector(dir, want);
     this.look.copy(pivot).addScaledVector(dir, -10);
     this.fov = damp(this.fov, lerp(cfg.get('fovFoot'), cfg.get('fovFoot') / (t.zoom || 1.3), this.aimBlend), 10, dt);
     this.cameraYaw = this.yaw;
   }
   // Shorten the boom so the camera does not enter walls or the ground.
-  boom(pivot, dir, dist) {
+  boom(pivot, dir, dist, dt) {
     const W = this.g.world;
     let d = dist;
     const hit = W.colliders.raycast(pivot.x, pivot.y, pivot.z, dir.x, dir.y, dir.z, dist + 0.3, c => c.tag !== 'tree' && c.tag !== 'pole');
@@ -81,7 +81,7 @@ export class CameraRig {
       const g = W.groundAt(x, z, y + 2).y;
       if (y < g + 0.35) { d = Math.max(0.4, s - d / 6); break; }
     }
-    this.boomD = this.boomD === undefined ? d : (d < this.boomD ? d : damp(this.boomD, d, 4, 1 / 60));
+    this.boomD = this.boomD === undefined ? d : (d < this.boomD ? d : damp(this.boomD, d, 4, Math.min(dt ?? 1 / 60, 0.25)));
     return this.boomD;
   }
   updateVehicle(dt, t) {
@@ -123,7 +123,7 @@ export class CameraRig {
     const pitch = 0.16 + this.vPitchOff;
     const dir = V2.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
     const pivot = vp.clone(); pivot.y += up * 0.6;
-    const d = this.boom(pivot, dir, dist);
+    const d = this.boom(pivot, dir, dist, dt);
     this.pos.copy(pivot).addScaledVector(dir, d);
     this.pos.y += up * 0.35;
     this.look.copy(vp); this.look.y += h * 0.7;

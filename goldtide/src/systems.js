@@ -163,6 +163,9 @@ export async function installSystems(game, params) {
     if (cam.fov !== 48) { cam.fov = 48; cam.updateProjectionMatrix(); }
     game.world.terrainR?.warm?.(cam.position.x, cam.position.z);
   };
+  // a soft fill light that follows the player after dark, so the lead stays readable away from street lamps
+  const fill = new THREE.PointLight('#a9b8e8', 0, 26, 1.4);
+  game.scene.add(fill);
   // after-simulation presentation
   game.frameHooks.push({
     frame: dt => {
@@ -177,6 +180,7 @@ export async function installSystems(game, params) {
         game.cameraRig.update(dt, tgt);
       }
       game.photo.frame();
+      { const n = game.world.night || 0, p = game.player.char?.vehicle?.pos || game.player.char?.pos; fill.intensity = n * 14; fill.visible = n > 0.05 && !!p; if (p) fill.position.set(p.x, p.y + 4.5, p.z); }
       game.vehicles.frame(alpha);
       game.player.frame(alpha);
       game.characters.frame(alpha);

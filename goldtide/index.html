@@ -239,6 +239,23 @@ kbd { display: inline-block; min-width: 1.7em; padding: 2px 6px; border-radius: 
 #touch .tb.on { background: var(--gold); color: var(--ink); }
 #touch .look { position: absolute; right: 0; top: 0; width: 55%; height: 70%; pointer-events: auto; }
 
+/* touch screens: minimap top-left, stick bottom-left, buttons bottom-right, vehicle info under the cash */
+body.touch .hud-bl { top: max(12px, env(safe-area-inset-top)); bottom: auto; left: max(12px, env(safe-area-inset-left)); }
+body.touch #minimap { width: 110px; height: 110px; } body.touch .vitals { width: 122px; height: 122px; }
+body.touch .hud-tl { left: 140px; max-width: min(380px, 40vw); }
+body.touch .hud-br { bottom: auto; top: 118px; }
+body.touch .speed { font-size: 34px; }
+body.touch #touch .stick { left: max(24px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); width: 128px; height: 128px; }
+body.touch #touch .stick i { left: 37px; top: 37px; }
+#touch .tb { width: 58px; height: 58px; }
+#touch .tb.small { width: 44px; height: 44px; font-size: 11px; }
+body.touch .toasts { top: 132px; }
+body.touch .place-toast .big { font-size: 26px; }
+@media (max-width: 600px) {
+  body.touch .hud-tl { left: 12px; top: 224px; max-width: calc(100vw - 24px); }
+  body.touch .toasts { top: 300px; }
+  body.touch .hud-tr .chip { font-size: 12px; }
+}
 /* colorblind + contrast + text size */
 body.cb-deuter { --bad: #d55e00; --ok: #0072b2; --gold: #e69f00; }
 body.cb-protan { --bad: #e69f00; --ok: #56b4e9; }

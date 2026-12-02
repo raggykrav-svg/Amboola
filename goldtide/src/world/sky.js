@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { clamp, lerp, smoothstep } from '../core/math.js';
 
 const KEYS = [ // hour, zenith, horizon, sun color, sun intensity, ambient sky, ambient ground, fog
-  [0, '#060b18', '#132238', '#9fb4d9', 0.12, '#1a2a46', '#0c0f14', '#152338'],
-  [4.8, '#0a1224', '#1f2a44', '#a8b8d8', 0.1, '#1f2c4a', '#0d1016', '#1c2840'],
+  [0, '#060b18', '#132238', '#9fb4d9', 0.12, '#2b3d62', '#161a24', '#152338'],
+  [4.8, '#0a1224', '#1f2a44', '#a8b8d8', 0.1, '#2c3b5e', '#171a22', '#1c2840'],
   [5.8, '#2a3460', '#e0876a', '#ffb27a', 0.6, '#5a5f86', '#3a3030', '#c98c7c'],
   [6.8, '#4f86c6', '#f6c99a', '#ffd8a8', 1.6, '#8fb0d8', '#6a5a48', '#e8c8a8'],
   [9, '#3d7fd0', '#cfe3f2', '#fff4e2', 2.3, '#a9c9ee', '#8a7a62', '#d9e6ee'],
@@ -13,8 +13,8 @@ const KEYS = [ // hour, zenith, horizon, sun color, sun intensity, ambient sky, 
   [16.5, '#4380cc', '#d8e2e6', '#fff0d6', 2.4, '#aac6e6', '#8f7d62', '#e0e4e2'],
   [18.4, '#5a5fa8', '#f3a467', '#ffb066', 2.0, '#b89ab8', '#7a5a46', '#f0b088'],
   [19.3, '#3c3473', '#d9667a', '#ff7a4a', 0.8, '#8a6a9a', '#4a3a40', '#c26a7a'],
-  [20.2, '#151c3a', '#3b3360', '#8f90c8', 0.2, '#3a3e66', '#1a1a22', '#2c2a4a'],
-  [24, '#060b18', '#132238', '#9fb4d9', 0.12, '#1a2a46', '#0c0f14', '#152338'],
+  [20.2, '#151c3a', '#3b3360', '#8f90c8', 0.2, '#3e4470', '#1e1e28', '#2c2a4a'],
+  [24, '#060b18', '#132238', '#9fb4d9', 0.12, '#2b3d62', '#161a24', '#152338'],
 ].map(k => [k[0], new THREE.Color(k[1]), new THREE.Color(k[2]), new THREE.Color(k[3]), k[4], new THREE.Color(k[5]), new THREE.Color(k[6]), new THREE.Color(k[7])]);
 
 function sample(h, out) {
@@ -116,7 +116,7 @@ export class Sky {
     this.sun.position.copy(camPos).addScaledVector(L, 400);
     this.sun.target.position.copy(camPos);
     this.hemi.color.copy(p[5]).multiplyScalar(dark); this.hemi.groundColor.copy(p[6]);
-    this.hemi.intensity = lerp(0.85, 0.55, night) * (1 + cloud * 0.3);
+    this.hemi.intensity = lerp(0.85, 0.8, night) * (1 + cloud * 0.3);
     const fog = this.scene.fog;
     fog.color.copy(p[7]).lerp(new THREE.Color('#8a949c'), storm * 0.7).lerp(this.u.horizon.value, 0.35);
     const far = this.drawDistance * lerp(1, 0.32, weather.fogDensity) * lerp(1, 0.6, storm) * lerp(1, 0.8, weather.haze);

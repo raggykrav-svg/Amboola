@@ -7,6 +7,8 @@ export class TouchUI {
     this.enabled = pref === 'on' || (pref === 'auto' && matchMedia('(pointer: coarse)').matches);
     if (!this.enabled) return;
     this.el.classList.remove('hidden');
+    document.body.classList.add('touch');
+    addEventListener('resize', () => { const m = this.mode; this.mode = null; if (m) this.layout(m); });
     this.el.innerHTML = `<div class="look"></div><div class="stick"><i></i></div><div id="tbtns"></div>`;
     const stick = this.el.querySelector('.stick'), knob = stick.querySelector('i');
     let sid = null, cx = 0, cy = 0;
@@ -30,21 +32,25 @@ export class TouchUI {
   layout(mode) {
     if (!this.enabled || mode === this.mode) return;
     this.mode = mode;
+    // a grid anchored bottom-right: the most used button sits nearest the thumb; 3 columns on narrow screens
     const B = mode === 'drive'
-      ? [['gas', 'Gas', 30, 150], ['brake', 'Brake', 110, 150], ['jump', 'Drift', 30, 230], ['enterExit', 'Exit', 110, 230], ['camera', 'Cam', 190, 230], ['phone', 'Phone', 190, 150]]
-      : [['jump', 'Jump', 30, 150], ['fire', 'Fire', 110, 150], ['aim', 'Aim', 190, 150], ['interact', 'Use', 30, 230], ['enterExit', 'Car', 110, 230], ['sprint', 'Run', 190, 230], ['crouch', 'Duck', 270, 230], ['phone', 'Phone', 270, 150]];
+      ? [['gas', 'Gas'], ['brake', 'Brake'], ['jump', 'Drift'], ['enterExit', 'Exit'], ['camera', 'Cam'], ['phone', 'Phone']]
+      : [['jump', 'Jump'], ['fire', 'Fire'], ['aim', 'Aim'], ['interact', 'Use'], ['enterExit', 'Car'], ['sprint', 'Run'], ['crouch', 'Duck'], ['phone', 'Phone']];
+    const cols = innerWidth < 600 ? 3 : 4, S = 66;
     const box = this.el.querySelector('#tbtns'); box.innerHTML = '';
-    for (const [act, label, right, bottom] of B) {
+    B.forEach(([act, label], i) => {
+      const right = 14 + (i % cols) * S, bottom = 14 + Math.floor(i / cols) * S;
       const b = document.createElement('div'); b.className = 'tb'; b.textContent = label;
       b.style.right = right + 'px'; b.style.bottom = bottom + 'px';
       const on = e => { e.preventDefault(); this.g.input.virtual.buttons.add(act); b.classList.add('on'); };
       const off = () => { this.g.input.virtual.buttons.delete(act); b.classList.remove('on'); };
       b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
       box.appendChild(b);
-    }
-    const menu = document.createElement('div'); menu.className = 'tb'; menu.textContent = '☰'; menu.style.right = '16px'; menu.style.top = '120px';
+    });
+    // menu and map: small buttons under the minimap (top-left on touch screens)
+    const menu = document.createElement('div'); menu.className = 'tb small'; menu.textContent = '☰'; menu.style.left = '12px'; menu.style.top = '168px';
     menu.addEventListener('pointerdown', e => { e.preventDefault(); this.g.menus.pause(); }); box.appendChild(menu);
-    const map = document.createElement('div'); map.className = 'tb'; map.textContent = 'Map'; map.style.right = '86px'; map.style.top = '120px';
+    const map = document.createElement('div'); map.className = 'tb small'; map.textContent = 'Map'; map.style.left = '62px'; map.style.top = '168px';
     map.addEventListener('pointerdown', e => { e.preventDefault(); this.g.mapView.open(); }); box.appendChild(map);
   }
   update() { if (this.enabled) this.layout(this.g.player.char?.vehicle ? 'drive' : 'foot'); }
