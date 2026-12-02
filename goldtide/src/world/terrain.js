@@ -290,6 +290,10 @@ export class Terrain {
     g.setAttribute('color', new THREE.BufferAttribute(col.subarray(0, v * 3), 3));
     g.setIndex(idx);
     g.computeVertexNormals();
+    // the skirts are two-sided (each triangle twice, opposite winding), so their face normals cancel to zero; a zero
+    // normal becomes NaN in the shader, and the bloom pass spreads NaN pixels across the screen. Point them up.
+    const nrm = g.attributes.normal;
+    for (let k = verts; k < v; k++) if (nrm.getX(k) ** 2 + nrm.getY(k) ** 2 + nrm.getZ(k) ** 2 < 1e-6) nrm.setXYZ(k, 0, 1, 0);
     g.computeBoundingSphere();
     return g;
   }

@@ -1,0 +1,104 @@
+# GOLD TIDE — A Citrine Bay Story
+
+An original open-world crime action game that runs in the browser. It is built from the GOLD TIDE master design
+document ([`docs/GOLD_TIDE_master_prompt.md`](docs/GOLD_TIDE_master_prompt.md)): two leads, Camila "Cami" Ortega and
+Wade Harlan, work the coast of Solara, an invented Gulf state, and get pulled into the hunt for a hard drive called
+the Tide Ledger.
+
+All places, people, companies, brands, radio stations and music are invented. Nothing comes from an existing game.
+
+## Play
+
+- **Online:** [raggykrav-svg.github.io/Amboola/goldtide/](https://raggykrav-svg.github.io/Amboola/goldtide/) (live once this folder is on the GitHub Pages branch).
+- **On your computer:** the game uses ES modules, which browsers do not load from `file://`. Serve the repository root and open `/goldtide/`:
+
+  ```bash
+  npx http-server -p 8765 .
+  ```
+
+  Then open <http://localhost:8765/goldtide/>.
+- **URL options:** `?q=low|mid|high` graphics preset · `?start=new|free` skip the title screen · `?seed=N` world seed ·
+  `?fly` free camera · `?test=1` paused loop for automated tests.
+
+Keyboard and mouse, a standard gamepad, and touch screens all work. Pick **Low** graphics in Settings on older
+laptops and phones.
+
+## What is in this build (0.1.0)
+
+- **Solara:** a 10 × 12 km map (with sea) of 12 regions and 54 districts: the Citrine Bay downtown towers and the
+  elevated Loop, brick Westyard, the canal wards, Little Cartagena, the beach cities of Amber Shore, the Iron Dock
+  port, the Reach mangroves, the Heatridge pinelands, the Saffron Keys island chain and the Saffron Span. 108
+  landmarks, a tide that moves the water level, day and night, and 16 weather states including squalls that close the
+  Span and ground helicopters.
+- **Two leads** with their own homes, skills and money; switch between them after mission 3. The other one becomes
+  your partner: follow, wait, meet at the pin, get in the car, and revive when downed.
+- **95 vehicles** from the design catalog: 61 cars and trucks, 8 motorcycles, 2 bicycles, 14 boats, 6 helicopters and
+  4 planes. Traffic obeys signals; owned cars are delivered by the garage app.
+- **57 weapons**: melee, pistols, shotguns, rifles, bows, less-lethal tools, grenades and Molotovs (two set-piece
+  weapons only appear in missions).
+- **Wanted levels** with ten agencies (city police, sheriff, troopers, port, coast, rangers, campus, plant security,
+  Palladium Ward, airport). Witnesses report crimes after a moment; break line of sight and leave the search circle
+  to lose them, respray the car, or talk down a traffic stop.
+- **The story so far: all 18 Act 1 missions**, from *Guava and Debt* to *July Is a Month*, with branching choices,
+  stealth, tails, chases, escorts, races, photos and fights, checkpoints, fail reasons and a debrief. Acts 2 to 4 are
+  listed in the phone's Story app with their design summaries and marked as not built yet.
+- **Things to do:** Night Line street races (6 routes, nights only), Pine Flat legal races, 10 stunt jumps, taxi
+  shifts, courier jobs, fishing at 5 piers, 24 cats to find, 40 Tide Tokens, Solara Postcards from photo mode, and
+  random world events (a mugging, a breakdown, a lost dog, a gator in a pool, the Rooster Mayor, a street performer…).
+- **Places:** safehouses (sleep, save, stash cash), clinics, police lobbies (pay a fine), food, guns, clothes, car
+  dealers, respray garages, City Impound, Sunloft stores (shop or rob), the metro, the Amber Pier ferry, boat rentals
+  and helicopter charters.
+- **The phone:** messages, contacts, story, evidence board, challenges, map, weather and tide, wallet, garage,
+  property, Night Line, radio, camera.
+- **15 radio stations** whose music is generated live in the browser in each station's style, with DJ breaks, ads and
+  news interruptions during chases and storms.
+- **Accessibility:** subtitles on by default with speaker names and sizes, colorblind palettes, high contrast, reduced
+  flashing, aim assist levels, remappable keys, hold times, no timed dialogue choices, and difficulty for wanted
+  levels and combat.
+- **Saves:** autosave plus 10 slots in the browser.
+
+## Controls
+
+| | Keyboard and mouse | Gamepad |
+|---|---|---|
+| Move / drive | W A S D | left stick, triggers for gas and brake |
+| Look / aim / fire | mouse · right button · left button | right stick · LT · RT |
+| Sprint · jump · crouch | Shift · Space · C | L3 · A · B |
+| Interact · get in or out | E · F | D-pad right · Y |
+| Reload · throw · next weapon | R · G · wheel or 1–6 | X · RB · LB |
+| Handbrake · horn · siren · camera | Space · H · N · V | A · L3 · — · R3 |
+| Radio | , and . (/ off) | D-pad left / right |
+| Phone · map · pause | P · M · Esc | D-pad up · View · Menu |
+| Partner order · switch lead | X · Z | D-pad down · D-pad left |
+| Photo mode | K | — |
+
+Touch screens get a move stick, drag-to-look, and buttons that change between walking and driving.
+
+## How the code is organized
+
+No build step: `index.html` loads Three.js r169 from a CDN through an import map, then `src/main.js`.
+
+| Folder | What lives there |
+|---|---|
+| `src/core/` | events, fixed 60 Hz clock and time of day, seeded random streams, settings, input actions, saves, spatial grids, interactions, strings |
+| `src/world/` | terrain from coastline polygons, the road graph and its meshes, the city builder, landmarks, sky, water and tide, weather, particles, pathfinding |
+| `src/actors/` | the human model, characters, the player, camera, pedestrians, combat AI, the partner |
+| `src/vehicles/` | vehicle physics (cars, bikes, boats, helicopters, planes), models, traffic |
+| `src/combat/`, `src/wanted/` | weapons and damage; the wanted service and police |
+| `src/missions/` | the mission service and its step types, markers, story flags |
+| `src/activities/`, `src/economy/`, `src/game/` | side content, money, places and shops, game flow, discovery, stats, garage, photo mode |
+| `src/ui/`, `src/audio/` | HUD, menus, map and GPS, phone, dialogue, touch controls; synthesized sound and the radio |
+| `data/catalog/` | catalogs generated from the design document by `tools/import_design_doc.py` |
+| `data/missions/`, `data/world/`, `data/tunables/`, `data/localization/` | Act 1 missions as data, map layout, tuning numbers, English strings |
+
+Missions are data: each one is a list of steps (`goto`, `talk`, `choice`, `chase`, `tail`, `race`, `photo`, `fight`,
+`escort`, `stealth_begin`, …) that `src/missions/missions.js` runs. See `docs/DESIGN_DECISIONS.md` for why things are
+built the way they are, `docs/IMPLEMENTATION_LOG.md` for what each phase added and how it was checked, and
+`docs/KNOWN_ISSUES.md` for what is missing or rough.
+
+## Testing
+
+`node .claude/skills/run-goldtide/driver.mjs <outDir> '<steps>'` (from the repository root) loads the game in headless
+Chromium, runs JavaScript in the page and saves screenshots. Its folder also has the mission autopilot, which plays all
+18 Act 1 missions end to end, and checks for mission positions and free-roam activities. See
+`.claude/skills/run-goldtide/SKILL.md`.

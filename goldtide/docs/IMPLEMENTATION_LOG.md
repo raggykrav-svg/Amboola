@@ -1,0 +1,48 @@
+# Implementation log
+
+Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
+plus the commit.
+
+## 2026-12-02 · build 0.1.0 · phases 0–13, parts of 16 and 17
+
+**Where things stand.** Everything in the roadmap through Phase 13 (Act 1 complete, wanted v2 with agencies, water
+and air) is in, plus a first pass of side content (Phase 16) and audio (Phase 17). Not started: Phase 14 (heist
+planner, Acts 2–3), Phase 15 (remaining campaign), cinematics and the Phase 18 ship pass. **Next file to open:**
+`data/missions/` for Act 2, starting from the Act 2 entries in `data/catalog/story_index.js`.
+
+| Phase | What was built |
+|---|---|
+| 0 Bootstrap | Folder layout, README, `EventBus`, `TimeService`, seeded `RandomService`, `ConfigService` with the settings schema, input actions (keyboard, gamepad, touch), save slots with checksums, the catalog importer. |
+| 1 Player, camera, interact | Characters with walk, sprint, crouch, jump, vault, swim; a third-person camera with shoulder swap and collision; prompts with hold-to-use. |
+| 2 Vehicles (land) | Arcade car and bike physics with grip, handbrake slides, damage; enter, exit, steal; hood, bumper and cabin cameras. |
+| 3 Combat | Hitscan and pellet weapons, melee, throwables and explosions, enemies that relocate and use simple cover, less-lethal tools, aim assist. |
+| 4 Wanted and traffic | Witness reports, heat, search circles, evasion, police units on foot and in cars, traffic stops; traffic on lanes with signals. |
+| 5 World slice | Terrain from coastlines, the road graph, the Citrine Bay downtown, districts by kit, landmarks, sky, fog, weather. |
+| 6 Mission graph | Step-based missions with labels, branches, timers, stealth, checkpoints, fail reasons and debriefs; Act 1 opening missions. |
+| 7 Partner and phone | Partner orders and revive; switching leads; the phone and its apps. |
+| 8 Boats and tide | Boats and airboats, the tide, piers and boardwalks, the Reach waterways. |
+| 9 Activities | Night Line races, legal races, stunt jumps, collectibles, taxi and courier jobs, fishing, world events, photo mode. |
+| 10 Economy | Cash and stash, shops, dealers, respray, impound, robberies, property, clinic and fine bills. |
+| 11 World expansion | All 12 regions, terrain and city streaming by chunk, the Span, the Keys. |
+| 12 Act 1 complete | All 18 Act 1 missions as data with their choices and rewards. |
+| 13 Wanted v2 | Ten agencies by place, police boats on the water, a police helicopter, storms that ground helicopters. |
+| 16 (part) | Random world events and challenges. |
+| 17 (part) | Synthesized sound, ambience, sirens, and 15 generated radio stations with DJ lines and news flashes. |
+
+**How it was checked** (headless Chromium with software WebGL, `.claude/skills/run-goldtide/`):
+
+- The mission autopilot plays all 18 Act 1 missions from a new game to the end of *July Is a Month* with the first,
+  second and third dialogue choice everywhere: 18/18 each time, no failures, no stuck steps, no page errors.
+- A forced death in *The Handoff* fails the mission, "Retry from checkpoint" resumes at the right step, and the
+  mission completes.
+- Free roam: save to slot 1 and load restores cash and position exactly; a Night Line race pays the purse minus the
+  buy-in and the promoter's cut; a taxi fare, a courier delivery, fishing, a Tide Token, a cat, a random event and a
+  stunt jump each register.
+- All 95 catalog vehicles spawn and drive; all 35 free-roam guns fire; melee hits and grenades explode.
+- Every mission position is checked for being inside a building or in open water.
+- The real game loop with real clicks and keys: New Game, skipping lines, walking, Esc for pause, M for the map.
+- Simulation cost about 0.4 ms per tick; about 500 draw calls downtown on Low.
+- Mid-preset frames scanned for NaN and infinite pixels (none after the terrain skirt fix) and for zero-length normals
+  in every lit mesh (none).
+
+**Fixed along the way:** see the Fixed section of `KNOWN_ISSUES.md`.

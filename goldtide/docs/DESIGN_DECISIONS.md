@@ -1,0 +1,72 @@
+# Design decisions
+
+Short notes on the choices that shaped this build, and why. The design document is engine-agnostic (section 1.3);
+these are the places where the browser build had to choose.
+
+## 1. The browser and Three.js instead of Godot
+
+The document's default engine is Godot 4. This repository is a set of browser games published on GitHub Pages, so
+GOLD TIDE is built the same way: plain ES modules, Three.js r169 from a CDN, no install and no build step. The
+document's vocabulary maps like this:
+
+| Document | Here |
+|---|---|
+| scene | a module that builds meshes into the Three.js scene (`src/world/*.js`) |
+| resource / data asset | a JavaScript data module (`data/**/*.js`) |
+| signal | an `EventBus` event (`src/core/events.js`) |
+| autoload service | an object on the `game` instance (`game.time`, `game.wanted`, `game.missions` …) |
+
+`src/systems.js` installs every service in simulation order, so the order is written in one place.
+
+## 2. The design document stays the source of truth
+
+`tools/import_design_doc.py` parses the catalogs in the document (vehicles, weapons, regions, districts, landmarks,
+interiors, weather, fauna, factions, characters, activities, random events, radio stations, the 68-mission story
+index) into `data/catalog/*.js`, and derives the numbers the code needs (top speed, mass, grip, damage, rate of
+fire, magazine). Changing the document and re-running the tool updates the game; hand-written tuning lives
+separately in `data/tunables/`.
+
+## 3. Everything is made in code
+
+There are no downloaded models, textures or recordings. Terrain comes from coastline polygons and distance fields,
+buildings from kit rules per district, facades and signs from canvas drawings (with invented brands), vehicles from
+parts per body style, and people from instanced primitive puppets with a shared animation rig. The whole game is
+about 2 MB, loads in a few seconds and has no licensing questions. The cost is a stylized, blocky look.
+
+## 4. Fixed-step simulation
+
+Gameplay runs at a fixed 1/60 s step with render interpolation (`src/main.js`), and every random choice comes from
+a named, seeded stream (`src/core/rng.js`). The same inputs give the same results, which is what lets the headless
+autopilot replay missions. `?test=1` stops the page's own loop so tests can step it.
+
+## 5. Missions are data
+
+Each mission in `data/missions/act1.js` is a list of steps with labels, choices, branches, timers, fail conditions,
+checkpoints and rewards; `src/missions/missions.js` and `steps.js` run them. One engine serves every mission, the
+same steps build the street races, and a retry from a checkpoint replays exactly the setup steps that ran before it
+(spawns, orders, flags) rather than guessing.
+
+Hand-placed mission coordinates are pushed out of building footprints at run time (`world.snapOut`), so moving a
+building does not strand a mission target inside a wall.
+
+## 6. Sound is synthesized
+
+Engines, gunfire, sirens, weather, waves, insects and gulls are WebAudio graphs. Radio music is generated live from
+each station's style (tempo, scale, chords, drum pattern, instruments); the track titles are labeled placeholders a
+developer can replace with licensed or original recordings. DJ lines are shown as subtitles and can be spoken by the
+device's speech voice (a setting).
+
+## 7. Money is whole dollars
+
+Cash on hand plus a stash at safehouses (document 6.8): a death or arrest costs a bill taken from cash first, never a
+whole fortune. All amounts are integers.
+
+## 8. Readability over realism at night
+
+A soft fill light follows the current lead after dark, and night ambient light is lifted, so the character stays
+visible away from street lamps. Street-lamp pools are decals, not lights, to keep the light count low.
+
+## 9. Touch screens get their own layout
+
+On touch devices the minimap moves to the top left, a move stick sits bottom left and action buttons form a grid
+bottom right (three columns on narrow screens), with small Map and Menu buttons under the minimap.

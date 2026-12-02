@@ -43,7 +43,9 @@ void main(){
   col += sunColor * (pow(sd, 6.0) * 0.25 + pow(sd, 64.0) * 0.6) * (1.0 - storm * 0.8);
   col += sunColor * smoothstep(0.9993, 0.9997, sd) * 6.0 * (1.0 - cloud * 0.8) * step(0.0, sunDir.y + 0.02);
   // stars and moon
-  if (night > 0.01) {
+  // stars only above the horizon: below it d.y + 0.25 reaches zero and the division makes NaN pixels, which the
+  // bloom pass then smears across the whole screen
+  if (night > 0.01 && d.y > 0.0) {
     vec2 sp = d.xz / (d.y + 0.25) * 180.0;
     float st = step(0.9965, h21(floor(sp))) * (0.5 + 0.5 * sin(time * 2.0 + h21(floor(sp) + 3.0) * 30.0));
     col += vec3(st) * night * (1.0 - cloud) * y * 1.4;
