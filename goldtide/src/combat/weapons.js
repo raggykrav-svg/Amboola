@@ -24,13 +24,19 @@ export class Arsenal {
     if (!e) { e = { id, mag: w.magazine, ammo: 0, count: 0 }; this.owned.set(id, e); }
     if (w.mode === 'throw') e.count = Math.min((e.count || 0) + (ammo ?? w.carry), w.carry * 3);
     else if (w.magazine) e.ammo = Math.min(e.ammo + (ammo ?? w.magazine * 4), w.magazine * 12);
-    if (this.slot[w.slot] && this.slot[w.slot] !== id && w.slot !== 'thrown') this.owned.delete(this.slot[w.slot]);
+    // one weapon per slot; bare fists are never lost, and a replaced weapon in hand becomes the new one
+    const prev = this.slot[w.slot];
+    if (prev && prev !== id) {
+      if (prev !== 'wpn.unarmed') this.owned.delete(prev);
+      if (this.current === prev) this.current = id;
+    }
     this.slot[w.slot] = id;
     return true;
   }
   has(id) { return this.owned.has(id); }
-  get weapon() { return WPN.get(this.current); }
-  get entry() { return this.owned.get(this.current); }
+  get weapon() { return WPN.get(this.owned.has(this.current) ? this.current : 'wpn.unarmed'); }
+  get entry() { return this.owned.get(this.current) || this.owned.get('wpn.unarmed'); }
+  best() { return this.slot.primary || this.slot.sidearm || this.slot.melee || 'wpn.unarmed'; }
   list() { return SLOTS.map(s => this.slot[s]).filter(Boolean); }
   select(id) { if (this.owned.has(id)) { this.current = id; this.reloadT = 0; } }
   cycle(dir) {
@@ -43,6 +49,7 @@ export class Arsenal {
     if (this.reloadT > 0 || this.cool > 0) return false;
     if (w.mode === 'melee' || w.mode === 'tool') return true;
     if (w.mode === 'throw') return e.count > 0;
+    if (!w.magazine) return true; // sprays and canisters: no magazine to empty
     return e.mag > 0;
   }
   startReload() {
@@ -58,7 +65,7 @@ export class Arsenal {
     }
   }
   save() { return { cur: this.current, slot: this.slot, owned: [...this.owned.values()] }; }
-  load(s) { if (!s) return; this.owned = new Map(s.owned.map(e => [e.id, e])); this.slot = s.slot; this.current = this.owned.has(s.cur) ? s.cur : 'wpn.unarmed'; if (!this.owned.has('wpn.unarmed')) this.give('wpn.unarmed'); }
+  load(s) { if (!s) return; this.owned = new Map(s.owned.map(e => [e.id, e])); this.slot = s.slot; this.current = this.owned.has(s.cur) ? s.cur : 'wpn.unarmed'; if (!this.owned.has('wpn.unarmed')) this.owned.set('wpn.unarmed', { id: 'wpn.unarmed', mag: 0, ammo: 0, count: 0 }); }
 }
 
 // Registry of everything that can be shot: characters register here every tick.
@@ -83,9 +90,9 @@ export class Combat {
     if (!ars.canFire()) { if (w.magazine && e.mag <= 0 && opts.autoReload !== false) ars.startReload(); return null; }
     ars.cool = 60 / w.rpm;
     if (w.mode === 'melee') return this.melee(shooter, w);
-    if (w.mode === 'throw') { e.count--; this.throwItem(shooter, w, o, d); if (e.count <= 0) { ars.owned.delete(w.id); delete ars.slot.thrown; ars.select('wpn.unarmed'); } return null; }
+    if (w.mode === 'throw') { e.count--; this.throwItem(shooter, w, o, d); if (e.count <= 0) { ars.owned.delete(w.id); delete ars.slot.thrown; ars.select(ars.best()); } return null; }
     if (w.mode === 'tool') return null;
-    e.mag--;
+    if (w.magazine) e.mag--;
     const skill = shooter.skill?.(w) ?? 1;
     const moving = Math.min(1, Math.hypot(shooter.vel?.x || 0, shooter.vel?.z || 0) / 5);
     const spread = w.spreadDeg * DEG * (shooter.aiming ? 0.6 : 1.6) * (1 + moving * 0.8) / skill * (opts.spreadMul ?? 1) + (shooter.recoil || 0) * 0.02;

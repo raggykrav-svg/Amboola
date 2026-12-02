@@ -8,11 +8,15 @@
 // - SwiftShader software WebGL: frames are slow, so the page's own loop is paused (?test=1) and
 //   every screenshot is rendered on demand (goldtide.step + goldtide.render).
 // - Env: GT_Q=low|mid|high (default low), GT_VIEWPORT=1280x720, GT_MOBILE=1, GT_LOG=1 (echo console),
-//   GT_PARAMS="&skip=1" (extra query string).
+//   GT_PARAMS="&start=new" (extra query string; start=new|free skips the title screen),
+//   GT_LIVE=1 (no ?test=1: the page runs its own requestAnimationFrame loop, for real input tests).
 //
-// Step fields (processed in this order): eval, frames, shot
+// Step fields (processed in this order): click, key, wait, eval, frames, shot
+//   {"click": "css"}     click an element
+//   {"key": "KeyW", "hold": 800}   press a key (held for hold ms, default a tap)
+//   {"wait": 500}        wait real milliseconds (live mode)
 //   {"eval": "js"}       run JS in the page (awaits promises, prints the result); "@path/file.js" runs a file
-//   {"frames": 60}       simulate n frames of 1/60 s
+//   {"frames": 60}       simulate n frames of 1/60 s (test mode only)
 //   {"shot": "name"}     render and save <outDir>/name.png
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
@@ -60,7 +64,8 @@ await page.route('http://goldtide.test/**', r => {
   const p = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname));
   fs.existsSync(p) && fs.statSync(p).isFile() ? r.fulfill({ path: p, contentType: MIME[path.extname(p)] || 'application/octet-stream' }) : r.fulfill({ status: 404, body: 'not found' });
 });
-await page.goto(`http://goldtide.test/goldtide/index.html?test=1&q=${q}${process.env.GT_PARAMS || ''}`);
+const LIVE = !!process.env.GT_LIVE;
+await page.goto(`http://goldtide.test/goldtide/index.html?${LIVE ? '' : 'test=1&'}q=${q}${process.env.GT_PARAMS || ''}`);
 const until = Date.now() + 600000;
 for (;;) {
   if (errors.some(e => e.startsWith('PAGEERROR'))) { console.log(errors.join('\n')); await browser.close(); process.exit(1); }
@@ -83,6 +88,9 @@ async function snap(f) {
 }
 for (const s of steps) {
   const ts = Date.now();
+  if (s.click) { try { await page.click(s.click, { timeout: 20000 }); console.log('click', s.click); } catch (e) { console.log('click failed', s.click, e.message.split('\n')[0]); } }
+  if (s.key) { await page.keyboard.down(s.key); await new Promise(r => setTimeout(r, s.hold || 60)); await page.keyboard.up(s.key); console.log('key', s.key); }
+  if (s.wait) await new Promise(r => setTimeout(r, s.wait));
   if (s.eval) {
     const code = s.eval.startsWith('@') ? fs.readFileSync(path.resolve(s.eval.slice(1)), 'utf8') : s.eval;
     try {
@@ -90,9 +98,9 @@ for (const s of steps) {
       console.log('eval', JSON.stringify(r)?.slice(0, 4000));
     } catch (e) { console.log('eval error', e.message.split('\n')[0]); }
   }
-  if (s.frames) await page.evaluate(n => window.goldtide.step(1 / 60, n), s.frames);
+  if (s.frames && !LIVE) await page.evaluate(n => window.goldtide.step(1 / 60, n), s.frames);
   if (s.shot) {
-    await page.evaluate(() => window.goldtide.render());
+    if (!LIVE) await page.evaluate(() => window.goldtide.render());
     const f = path.join(out, s.shot + '.png');
     await snap(f);
     console.log('shot', f, `(${((Date.now() - ts) / 1000).toFixed(1)} s)`);
