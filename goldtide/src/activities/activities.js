@@ -72,7 +72,7 @@ export class Activities {
         out.push({ x: cat.x, z: cat.z, y: cat.y, r: 2, priority: 3, label: () => t('prompt.petCat'), action: () => this.collectCat(cat) });
       for (const p of this.piers) if (Math.abs(p.x - c.pos.x) < 8 && Math.abs(p.z - c.pos.z) < 8 && !this.fishing)
         out.push({ x: p.x, z: p.z, r: 6, priority: 2, label: () => t('prompt.fish'), action: () => this.startFishing() });
-      if (c.vehicle && c.vehicle.driver === c && !this.job && c.vehicle.spec.seats >= 2 && (c.vehicle.spec.id === 'veh.taxi.bay' || c.vehicle.kind === 'car') && c.vehicle.speed < 1 && c.vehicle.spec.id === 'veh.taxi.bay')
+      if (c.vehicle && c.vehicle.driver === c && !this.job && c.vehicle.spec.seats >= 2 && c.vehicle.kind === 'car' && !c.vehicle.spec.siren && c.vehicle.speed < 1)
         out.push({ x: c.pos.x, z: c.pos.z, r: 99, inVehicle: 'only', onFoot: false, priority: 1, key: 'interact', label: () => t('prompt.taxiShift'), action: () => this.startTaxi() });
       return out;
     });

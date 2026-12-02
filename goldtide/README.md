@@ -10,7 +10,7 @@ The story was first written for an invented city called Solara; its places now s
 
 ## Play
 
-- **Online:** [raggykrav-svg.github.io/Amboola/goldtide/](https://raggykrav-svg.github.io/Amboola/goldtide/) (live once this folder is on the GitHub Pages branch).
+- **Online:** [raggykrav-svg.github.io/Amboola/goldtide/](https://raggykrav-svg.github.io/Amboola/goldtide/).
 - **On your computer:** the game uses ES modules, which browsers do not load from `file://`. Serve the repository root and open `/goldtide/`:
 
   ```bash
@@ -24,7 +24,7 @@ The story was first written for an invented city called Solara; its places now s
 Keyboard and mouse, a standard gamepad, and touch screens all work. Pick **Low** graphics in Settings on older
 laptops and phones.
 
-## What is in this build (0.1.0)
+## What is in this build (0.3.0)
 
 - **Dubai, from your Blender file:** about 18 × 8.5 km of city between the Gulf and the desert — the Burj Khalifa
   and Downtown, the Dubai Mall and the lake, Business Bay and its canal, Sheikh Zayed Road with its towers and the
@@ -34,8 +34,11 @@ laptops and phones.
   and 16 weather states.
 - **Two leads** with their own homes, skills and money; switch between them after mission 3. The other one becomes
   your partner: follow, wait, meet at the pin, get in the car, and revive when downed.
-- **95 vehicles** from the design catalog: 61 cars and trucks, 8 motorcycles, 2 bicycles, 14 boats, 6 helicopters and
-  4 planes. Traffic obeys signals; owned cars are delivered by the garage app.
+- **Your three Blender vehicles:** every car on the road, at the dealers and in the missions is the hypercar
+  (`hypercar.blend`, each one in its own color), every police car is the police car (`police_car.blend`), and every
+  motorcycle and bicycle is the MotoGP bike, the Axira RX1 (`motogp.blend`). Boats (14), helicopters (6) and planes
+  (4) still come from the design catalog. Cars stay on the ground (no hops over curbs or obstacles), and people cannot
+  climb or jump onto cars and bikes. Traffic obeys signals; owned cars are delivered by the garage app.
 - **57 weapons**: melee, pistols, shotguns, rifles, bows, less-lethal tools, grenades and Molotovs (two set-piece
   weapons only appear in missions).
 - **Wanted levels** with ten agencies (city police, sheriff, troopers, port, coast, rangers, campus, plant security,
@@ -92,6 +95,7 @@ No build step: `index.html` loads Three.js r169 from a CDN through an import map
 | `src/ui/`, `src/audio/` | HUD, menus, map and GPS, phone, dialogue, touch controls; synthesized sound and the radio |
 | `data/catalog/` | catalogs generated from the design document by `tools/import_design_doc.py` |
 | `assets/dubai/`, `data/world/dubai_data.js` | the Dubai city, made from the Blender file by `tools/export_dubai_blend.py` and `tools/import_dubai.py` |
+| `assets/vehicles/`, `src/vehicles/user_vehicles.js` | the hypercar, police car and MotoGP bike, made from the Blender files by `tools/export_vehicles_blend.py` |
 | `data/missions/`, `data/world/`, `data/tunables/`, `data/localization/` | Act 1 missions as data, the Dubai layout (`layout.js`; `layout_solara.js` is the story's original map), tuning numbers, English strings |
 
 Missions are data: each one is a list of steps (`goto`, `talk`, `choice`, `chase`, `tail`, `race`, `photo`, `fight`,
@@ -118,6 +122,21 @@ the collision boxes (one per building), road centerlines rebuilt from the road s
 outlines. The second turns them into `assets/dubai/` and `data/world/dubai_data.js`, names the roads and lists the
 sights. Materials are matched by name in `src/world/dubai_city.js` (`LOOKS`), because the file's textures live in
 folders that are not part of the game.
+
+## Updating the vehicles from Blender
+
+```bash
+blender -b hypercar.blend --python goldtide/tools/export_vehicles_blend.py -- goldtide/assets/vehicles/hypercar.glb high 1024
+blender -b hypercar.blend --python goldtide/tools/export_vehicles_blend.py -- goldtide/assets/vehicles/hypercar_low.glb low
+```
+
+Run it for each file (`police_car.blend` → `police`, `motogp.blend` → `motogp`; the police car and the bike used 2048
+for the detailed textures). The script keeps the wheels as separate objects named `Wheel_FL`, `Wheel_FR`, `Wheel_RL`,
+`Wheel_RR` (or `Wheel_Front`, `Wheel_Rear`) so they can turn, joins the rest into one body, merges look-alike dark and
+metal materials, decimates to about 30,000 triangles (detailed) or 5,000 (far away) and turns the model to face the
+game's forward. In the game (`src/vehicles/user_vehicles.js`), the paint material named `CarPaint` (hypercar) or
+`fairing` (bike) takes each vehicle's color, light materials become the game's head, tail and siren lights, and
+`SEATS` says where people sit in each cabin.
 
 ## How Solara became Dubai
 

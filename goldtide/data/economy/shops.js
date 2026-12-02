@@ -28,9 +28,8 @@ export const OUTFITS = [
 ];
 export const FOAM_HAT = { id: 'foamhat', name: 'Citrus Bowl foam hat', price: 15, tags: ['foam_hat'] };
 export const DEALER_STOCK = {
-  cars: ['veh.duro.tick', 'veh.valencia.lima', 'veh.valencia.lima_conv', 'veh.northstar.nudge', 'veh.valencia.prairie', 'veh.duro.sandspit', 'veh.duro.sandspit_s', 'veh.palmetto.pony', 'veh.palmetto.pony_big',
-    'veh.amber.shoreline', 'veh.mirage.night', 'veh.valencia.corriera', 'veh.northstar.apex', 'veh.cinder.wedge', 'veh.mirage.lash', 'veh.ridge.mule', 'veh.northstar.warden', 'veh.outfitter.trail', 'veh.palmetto.oldtruck', 'veh.swamp.buggy'],
-  bikes: ['veh.bicycle.city', 'veh.bicycle.trail', 'veh.scooter.mira', 'veh.scooter.mira_mod', 'veh.duro.wasp', 'veh.duro.wasp_r', 'veh.ridge.thumper', 'veh.mirage.hum', 'veh.westyard.knife'],
+  cars: ['veh.hypercar'],
+  bikes: ['veh.motogp'],
   boats: ['veh.boat.skiff', 'veh.boat.whalerish', 'veh.boat.center', 'veh.boat.jet', 'veh.boat.airboat', 'veh.boat.racer', 'veh.boat.cabin', 'veh.boat.yacht'],
   air: ['veh.heli.maverickish', 'veh.plane.cessnaish', 'veh.plane.stunt'],
 };

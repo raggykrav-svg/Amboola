@@ -129,6 +129,16 @@ export class World {
     out.wet = out.water > y + 0.05;
     return out;
   }
+  // Ground for a vehicle's wheel: terrain and road, bridge or pier decks; building and wall tops are not drivable.
+  vehicleGroundAt(x, z, yRef = 1e9, step = 0.45, out = {}) {
+    const th = this.terrain.height(x, z);
+    let y = th, type = 'terrain';
+    const d = this.roads.deckAt(x, z, yRef, step);
+    if (d > y - 0.3) { y = Math.max(y, d); type = d > th + 1.5 ? 'deck' : 'road'; }
+    out.y = y; out.type = type; out.terrain = th;
+    out.water = this.water ? this.water.level : 0; out.wet = out.water > y + 0.05;
+    return out;
+  }
   waterLevel() { return this.water ? this.water.level : 0; }
   districtAt(x, z) { return this.zones.zoneAt(x, z)?.id || null; }
   regionAt(x, z) { return this.zones.regionAt(x, z); }

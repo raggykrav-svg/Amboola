@@ -4,11 +4,12 @@
 import * as THREE from 'three';
 import { VEHICLES } from '../../data/catalog/vehicles.js';
 import { buildVehicleMesh, PAINTS, lightMats } from './vehicle_models.js';
+import { USER_SPECS, userSpecId, buildUserVehicle } from './user_vehicles.js';
 import { clamp, lerp, damp, wrapAngle, DEG, approach } from '../core/math.js';
 import { pushCircle } from '../core/spatial.js';
 import { DynamicGrid } from '../core/spatial.js';
 
-export const VEH_BY_ID = new Map(VEHICLES.map(v => [v.id, v]));
+export const VEH_BY_ID = new Map([...VEHICLES, ...USER_SPECS].map(v => [v.id, v]));
 const G = 9.81;
 const tmp = {}, tmpG = {};
 let VID = 1;
@@ -16,11 +17,13 @@ let VID = 1;
 export class Vehicle {
   constructor(game, specId, o = {}) {
     this.g = game; this.id = VID++;
-    this.spec = VEH_BY_ID.get(specId) || VEH_BY_ID.get('veh.duro.tick');
+    // every car is the hypercar, every police car the police car, every bike the MotoGP (src/vehicles/user_vehicles.js)
+    this.baseSpec = VEH_BY_ID.get(specId) || VEH_BY_ID.get('veh.hypercar');
+    this.spec = VEH_BY_ID.get(userSpecId(this.baseSpec)) || this.baseSpec;
     this.kind = this.spec.kind;
     this.paint = o.paint || game.rand.stream('world').pick(PAINTS);
-    const built = buildVehicleMesh(this.spec, this.paint);
-    this.mesh = built.group; this.wheels = built.wheels; this.dims = built.dims; this.liv = built.liv;
+    const built = this.spec.userModel ? buildUserVehicle(this.spec, this.paint) : buildVehicleMesh(this.spec, this.paint);
+    this.mesh = built.group; this.wheels = built.wheels; this.dims = built.dims; this.liv = built.liv; this.paintFn = built.setPaint;
     this.rotor = this.mesh.getObjectByName('rotor'); this.tailrotor = this.mesh.getObjectByName('tailrotor');
     game.scene.add(this.mesh);
     this.pos = new THREE.Vector3(o.x || 0, o.y ?? 0, o.z || 0);
@@ -49,15 +52,23 @@ export class Vehicle {
     this.prevPos.copy(this.pos);
     this.sync(1);
   }
+  // a new body color (respray): the Blender models recolor their paint; the built-in ones tint their glossy parts
+  setPaint(color) {
+    this.paint = color;
+    if (this.paintFn) { this.paintFn(color); return; }
+    if (this.spec.userModel) return; // a model without paint to change (the police car's livery)
+    this.mesh.traverse(o => { if (o.isMesh && o.material?.color && o.material.metalness > 0.3 && o.material.roughness < 0.4 && !o.material.transparent && !o.material.userData?.shared) { o.material = o.material.clone(); o.material.color.set(color); } });
+  }
   get speed() { return Math.hypot(this.vel.x, this.vel.z); }
   get radius() { return Math.max(this.dims.len, this.dims.wid) / 2; }
   get mph() { return Math.abs(this.speedSigned) * 2.23694; }
   fwd() { return [Math.sin(this.yaw), Math.cos(this.yaw)]; }
   seatWorld(seat = 0, out = new THREE.Vector3()) {
-    const sideOff = this.kind === 'moto' || this.kind === 'bicycle' ? 0 : (seat % 2 === 0 ? -0.38 : 0.38) * (this.dims.wid / 1.8);
-    const back = seat >= 2 ? -0.9 : (this.kind === 'moto' ? -0.25 : -0.15);
+    const D = this.dims, sp = D.seatPos?.[seat]; // measured seats (the Blender models), else the old rule
+    const sideOff = sp ? sp[0] : this.kind === 'moto' || this.kind === 'bicycle' ? 0 : (seat % 2 === 0 ? -0.38 : 0.38) * (D.wid / 1.8);
+    const back = sp ? sp[1] : seat >= 2 ? -0.9 : (this.kind === 'moto' ? -0.25 : -0.15);
     const [fx, fz] = this.fwd(), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
-    out.set(this.pos.x + fx * back + rx * sideOff, this.pos.y + this.dims.seatY - 0.5, this.pos.z + fz * back + rz * sideOff);
+    out.set(this.pos.x + fx * back + rx * sideOff, this.pos.y + D.seatY - 0.5 + (sp?.[2] || 0), this.pos.z + fz * back + rz * sideOff);
     return out;
   }
   doorPoint(side = -1, out = new THREE.Vector3()) {
@@ -84,10 +95,12 @@ export class Vehicle {
     const bike = this.kind === 'moto' || this.kind === 'bicycle';
     // ground under the four wheels (or two for bikes)
     const hw = bike ? 0 : this.dims.wid * 0.42, hl = this.dims.wb / 2;
-    const yRef = this.pos.y + 1.2;
+    // wheels stand on terrain and on road, bridge and pier decks only, and climb at most a curb-sized step:
+    // building tops, walls and medians are obstacles, not ground (cars used to hop onto them)
+    const yRef = this.pos.y + 0.3;
     const gy = [];
     for (const [ox, oz] of bike ? [[0, hl], [0, -hl]] : [[-hw, hl], [hw, hl], [-hw, -hl], [hw, -hl]]) {
-      W.groundAt(this.pos.x + fx * oz + rx * ox, this.pos.z + fz * oz + rz * ox, yRef, 1.3, tmpG);
+      W.vehicleGroundAt(this.pos.x + fx * oz + rx * ox, this.pos.z + fz * oz + rz * ox, yRef, 0.45, tmpG);
       gy.push(tmpG.y);
     }
     const front = bike ? gy[0] : (gy[0] + gy[1]) / 2, rear = bike ? gy[1] : (gy[2] + gy[3]) / 2;
@@ -294,7 +307,6 @@ export class Vehicle {
     if (this.destroyed) return;
     this.wreck('explosion');
     this.g.events.emit('explosion', { x: this.pos.x, y: this.pos.y + 0.5, z: this.pos.z, radius: 7, damage: 120, source: this.lastAttacker, vehicle: this });
-    this.vy = 6;
   }
   wreck(reason) {
     if (this.destroyed) return;

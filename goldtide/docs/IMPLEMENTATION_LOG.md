@@ -3,6 +3,23 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-02 · build 0.3.0 · the developer's vehicles
+
+`hypercar.blend`, `police_car.blend` and `motogp.blend` replace every car, police car and bike.
+`tools/export_vehicles_blend.py` (Blender) writes a detailed and a far-away GLB of each into `assets/vehicles/`;
+`src/vehicles/user_vehicles.js` loads them, maps every catalog car, police car and bike onto them, merges their
+meshes for fewer draw calls, recolors the paint per vehicle and seats people inside the measured cabins. Cars no
+longer hop onto walls, blocks or steps (`world.vehicleGroundAt`), and people no longer end up standing on vehicles.
+See DESIGN_DECISIONS.md section 11.
+
+**Checked:** all 18 Act 1 missions with the first and second choice everywhere (18/18, no failures, nothing stuck);
+saves, a Night Line race, taxi, courier, fishing, collectibles, events and a stunt jump; a car driven at a 1.1 m
+block stops instead of climbing it while curbs still work; jumping at a parked hypercar and bike never lands on top;
+every seated head is 2–7 cm under its roof (two leads in the hypercar, four officers in the police car); a pillion
+rider on the bike; a respray turns a hypercar from green to blue; traffic and a wanted-3 chase on Sheikh Zayed Road
+with 227–257 draw calls on Low (622 before the meshes were merged). **Next file to open:** still `data/missions/`
+for Act 2.
+
 ## 2026-12-02 · build 0.2.0 · Dubai
 
 The developer's `dubai_city.blend` replaces Solara. `tools/export_dubai_blend.py` (Blender) and

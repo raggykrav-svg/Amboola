@@ -122,12 +122,20 @@ export class Places {
   dealer(p) {
     const g = this.g;
     const stock = DEALER_STOCK[p.stock] || [];
-    g.menus.shop(p.name, t('shop.dealer'), stock.map(id => VEH_BY_ID.get(id)).filter(v => v && v.price).map(v => ({ id: v.id, name: v.name, sub: `${v.class} · ${Math.round(v.topSpeed * 2.237)} mph`, price: v.price })), it => {
+    // the hypercar and the MotoGP bike come in a choice of colors
+    const COLORS = [['Signal Green', '#7cc142'], ['Rosso', '#c0392b'], ['Midnight', '#1b2a4a'], ['Pearl', '#ecf0f1'], ['Gold Tide', '#e8a33a'], ['Carbon', '#1b1a17'], ['Gulf Blue', '#2980b9']];
+    const items = [];
+    for (const v of stock.map(id => VEH_BY_ID.get(id)).filter(v => v && v.price)) {
+      const sub = `${v.class} · ${Math.round(v.topSpeed * 2.237)} mph`;
+      if (v.userModel === 'hypercar' || v.userModel === 'motogp') for (const [cn, hex] of COLORS) items.push({ id: v.id + '|' + hex, spec: v.id, paint: hex, name: `${v.name} (${cn})`, sub, price: v.price });
+      else items.push({ id: v.id, spec: v.id, name: v.name, sub, price: v.price });
+    }
+    g.menus.shop(p.name, t('shop.dealer'), items, it => {
       if (!g.economy.spend(it.price, it.name)) { g.hud.toast(t('toast.noMoney')); return false; }
-      const spec = VEH_BY_ID.get(it.id);
-      g.economy.owned.vehicles.push({ id: it.id, name: it.name });
+      const spec = VEH_BY_ID.get(it.spec);
+      g.economy.owned.vehicles.push({ id: it.spec, name: it.name, paint: it.paint });
       const spot = spec.kind === 'boat' ? this.waterNear(p.x, p.z) : g.world.findGround(p.x + 8, p.z + 8, 40);
-      if (spot) { const v = g.vehicles.spawn(it.id, spot.x, spot.z, 0, { owner: 'player' }); g.setWaypoint(v.pos.x, v.pos.z); }
+      if (spot) { const v = g.vehicles.spawn(it.spec, spot.x, spot.z, 0, { owner: 'player', paint: it.paint }); g.setWaypoint(v.pos.x, v.pos.z); }
       g.hud.toast(t('toast.bought', { name: it.name }));
       g.audio?.ui('buy');
     });
@@ -139,8 +147,7 @@ export class Places {
     if (!g.economy.spend(PR.respray, 'Respray')) { g.hud.toast(t('toast.noMoney')); return; }
     g.flow.fadeThen(() => {
       const paint = g.rand.stream('gameplay').pick(['#c0392b', '#2c3e50', '#ecf0f1', '#1b1a17', '#2980b9', '#16a085', '#f39c12', '#8e44ad']);
-      v.mesh.traverse(o => { if (o.isMesh && o.material?.color && o.material.metalness > 0.3 && o.material.roughness < 0.4) { o.material = o.material.clone(); o.material.color.set(paint); } });
-      v.paint = paint; v.health = v.maxHealth; v.fire = 0; v.tires = 1;
+      v.setPaint(paint); v.health = v.maxHealth; v.fire = 0; v.tires = 1;
       if (g.wanted.level > 0) g.wanted.clear('respray');
       g.hud.toast(t('toast.resprayed'));
     }, 900);

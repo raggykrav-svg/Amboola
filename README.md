@@ -51,7 +51,7 @@ A separate game in this repo (the racing game is unchanged): walk through a whit
 
 ## 🌴 New: GOLD TIDE, an open-world crime story in Dubai
 
-A separate game in this repo (the racing game is unchanged): an open-world crime action game set in **Dubai**, built from the GOLD TIDE design document. The city comes from your Blender model (`dubai_city.blend`): the Burj Khalifa, Sheikh Zayed Road, Business Bay, the Marina, Palm Jumeirah, the Burj Al Arab and the desert. Two leads, Camila "Cami" Ortega and Wade Harlan, get pulled into the hunt for a hard drive called the Tide Ledger. The people, companies and brands are invented.
+A separate game in this repo (the racing game is unchanged): an open-world crime action game set in **Dubai**, built from the GOLD TIDE design document. The city comes from your Blender model (`dubai_city.blend`): the Burj Khalifa, Sheikh Zayed Road, Business Bay, the Marina, Palm Jumeirah, the Burj Al Arab and the desert. Every car is your hypercar, every police car is your police car and every bike is your MotoGP bike (`hypercar.blend`, `police_car.blend`, `motogp.blend`). Two leads, Camila "Cami" Ortega and Wade Harlan, get pulled into the hunt for a hard drive called the Tide Ledger. The people, companies and brands are invented.
 
 **▶ Play: [raggykrav-svg.github.io/Amboola/goldtide/](https://raggykrav-svg.github.io/Amboola/goldtide/)** · the code is in [`goldtide/`](goldtide/) ([README](goldtide/README.md))
 

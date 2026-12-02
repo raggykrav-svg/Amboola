@@ -4,6 +4,7 @@ import { HumanRenderer } from './actors/human_model.js';
 import { Actors, Combat } from './combat/weapons.js';
 import { Particles } from './world/particles.js';
 import { VehicleManager } from './vehicles/vehicle.js';
+import { loadUserVehicles } from './vehicles/user_vehicles.js';
 import { CameraRig } from './actors/camera_rig.js';
 import { PlayerController } from './actors/player.js';
 import { Interactions } from './core/interact.js';
@@ -59,6 +60,7 @@ class CharacterSystem {
 }
 
 export async function installSystems(game, params) {
+  await loadUserVehicles(); // the hypercar, police car and MotoGP bike from Blender
   game.humans = new HumanRenderer(game.scene, game.quality.peds + 90);
   game.actors = new Actors();
   game.fx = new Particles(game.scene, game.quality.name === 'low' ? 700 : 1400);

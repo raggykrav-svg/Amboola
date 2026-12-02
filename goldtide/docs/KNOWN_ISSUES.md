@@ -1,6 +1,6 @@
 # Known issues
 
-What is missing or rough in build 0.1.0 (2026-12-02). Fixed items move to the bottom with the date and commit.
+What is missing or rough in build 0.3.0 (2026-12-02). Fixed items move to the bottom with the date and commit.
 
 ## Not built yet
 
@@ -23,14 +23,23 @@ What is missing or rough in build 0.1.0 (2026-12-02). Fixed items move to the bo
   own, laid along the centerlines rebuilt from the file's roads, so they can differ slightly from the file's road
   meshes. Interchanges on Sheikh Zayed Road are level crossings with traffic lights. Each low-rise block is many
   small collision boxes; some gaps between them are walkable alleys and some are not.
+- **One car, one police car, one bike:** every car is the hypercar (in many colors), so vans, trucks, buses and
+  taxis from the story are hypercars too, and a mission that hands you a pickup or a box truck hands you a hypercar.
+  Police SUVs, motorcycle officers and the SWAT truck are the police car. The hypercar shows two people; a third or
+  fourth rider (an escort while your partner rides along, a taxi fare) still gets in but rides out of sight. A second
+  rider on the bike sits on its tail. Boats, helicopters and planes are still the simple built-in models.
+- **Seated people are scaled down a little** in the hypercar (to about 80 %) and the police car (about 90 %) so their
+  heads stay under the roof; the game's people are tall for a 1.1 m high car. Hands do not hold the steering wheel.
 - **Mission dialogue still names Solara places** (Little Cartagena, Westyard, the Saffron Span…); the places
   themselves now sit on their Dubai stand-ins (see the README).
 
 ## Rough edges
 
-- People and vehicles are made of simple shapes; the look is stylized, not realistic.
+- People, boats, helicopters and planes are made of simple shapes; next to the Blender cars they look stylized.
 - Performance has only been measured in software rendering (the test machine has no GPU): about 0.6–1.2 ms of
-  simulation per tick and 220–340 draw calls in Dubai on the Low preset. Real frame rates on phones are unmeasured.
+  simulation per tick and 220–340 draw calls in Dubai on the Low preset (with traffic and a police chase). Each
+  detailed vehicle is about 30,000 triangles, so a busy street is about 500,000 triangles. Real frame rates on phones
+  are unmeasured.
 - Vehicle handling is arcade; planes and helicopters are simplified.
 - Some mission characters spawn close to a wall and are pushed out on their first step.
 - Radio music is generated placeholder music, by design (see DESIGN_DECISIONS.md, section 6).
@@ -50,3 +59,6 @@ What is missing or rough in build 0.1.0 (2026-12-02). Fixed items move to the bo
   below the horizon could also divide by zero.
 - 2026-12-02 (Dubai): the sky dome stayed at the map's center, so the sky went black more than 9 km away; it now
   follows the camera. Terrain was drawn in 745 small tiles; it is now drawn in 512 m blocks with fog culling.
+- 2026-12-02 (vehicles): cars hopped onto low walls, blocks and steps, and people could stand on a stopped car's
+  roof or land on one from a jump. Drivers' heads stuck out through the roof of the new hypercar and police car.
+  Far-away hypercars showed the model's own green instead of their color, and the respray garage tinted the glass.

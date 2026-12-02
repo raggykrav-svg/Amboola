@@ -89,3 +89,28 @@ Rather than rebuild the game around a new map by hand, the file drives everythin
 - **The story** keeps its ids and data. Each Solara region maps onto a Dubai area that plays the same part, and every
   position is then made reachable. This kept all 18 Act 1 missions, the activities and the saves working, at the cost
   of dialogue that still mentions Solara names.
+
+## 11. Three Blender vehicles for every car, police car and bike
+
+The developer supplied a hypercar, a police car and a MotoGP bike from Blender and asked for them to replace every
+car, police car and bike in the city. The catalog keeps its 95 entries (missions, saves, shops and agencies name
+them by id), and `userSpecId` in `src/vehicles/user_vehicles.js` turns each road vehicle into one of the three when it
+spawns: cars into the hypercar, cars in a police livery into the police car, motorcycles and bicycles into the bike.
+Boats, helicopters and planes are unchanged. The three get their own handling numbers.
+
+- **Looks:** each vehicle is a level of detail pair (about 30,000 triangles near the camera, 5,000 from 38 m). The
+  paint texture is recolored in the shader per vehicle, so traffic is not one color and the respray garage works.
+  Lights reuse the game's shared head, tail and siren materials, so night driving and sirens work as before.
+- **Draw calls:** glTF splits a part into one mesh per material, and every mesh is drawn again for shadows. At load
+  each body and wheel is merged into one mesh per kept material (paint, textures, glass, lights) plus one mesh for
+  all the plain materials, whose color, metalness and roughness move into vertex attributes. A hypercar went from
+  56 draws to 17 up close and from 24 to 7 far away; Dubai traffic is back to 220–260 draws on Low.
+- **Seats** are measured in each cabin (hip height, position, roof height). The game's people are stylized and tall
+  for a 1.1 m high hypercar, so a seated person reclines and, if the head would still reach the roof, is drawn a
+  little smaller (about 80 % in the hypercar, 90 % in the police car). The story was written for four-seat cars, so
+  the hypercar keeps four seats: two in view, and riders past that (an escort while the partner rides along, a taxi
+  fare) ride out of sight rather than being left on the curb. The bike's second rider sits on its tail.
+- **No hops:** cars used to follow any walkable surface up to 1.3 m above them, so they jumped onto low walls,
+  blocks and steps. Their wheels now follow only the terrain and the road surfaces (curbs, ramps, bridge decks);
+  everything else is an obstacle to drive around. People no longer step up onto a stopped vehicle's roof, and a jump
+  never lands them on top of a car or bike.

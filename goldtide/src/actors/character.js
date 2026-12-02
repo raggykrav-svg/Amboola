@@ -180,7 +180,7 @@ export class Character {
     // vehicles are solid
     for (const v of this.g.vehicles.nearby(this.pos.x, this.pos.z, 6, cand)) {
       if (v.kind === 'heli' && !v.grounded) continue;
-      if (this.pos.y > v.pos.y + v.dims.h || this.pos.y + this.height < v.pos.y) continue;
+      if (this.pos.y > v.pos.y + v.dims.h + 1.2 || this.pos.y + this.height < v.pos.y) continue; // (even mid-jump over a roof)
       const c = Math.cos(v.yaw), s = Math.sin(v.yaw);
       const box = { type: 0, x: v.pos.x, z: v.pos.z, hx: v.dims.wid / 2, hz: v.dims.len / 2, c, s };
       const p = pushCircle(box, this.pos.x, this.pos.z, this.radius);
@@ -188,8 +188,7 @@ export class Character {
         this.pos.x += p.x; this.pos.z += p.z;
         const rel = (v.vel.x - this.vel.x) * -p.nx + (v.vel.z - this.vel.z) * -p.nz;
         if (rel > 4.5 && v.driver !== this) this.hitByVehicle(v, rel, p);
-        // standing on a stopped vehicle roof is fine: step up if low enough
-        if (v.speed < 1 && v.pos.y + v.dims.h - this.pos.y < 0.7) this.pos.y = v.pos.y + v.dims.h;
+        // cars and bikes are never something to stand on: walking or jumping into one just bumps you off it
       }
     }
   }
@@ -257,14 +256,22 @@ export class Character {
     const z = interp ? lerp(this.prevPos.z, this.pos.z, alpha) : this.pos.z;
     const yaw = interp ? this.prevYaw + wrapAngle(this.yaw - this.prevYaw) * alpha : this.yaw;
     const v = this.vehicle;
-    if (v && (v.kind === 'car' || v.kind === 'heli' || v.kind === 'plane') && this.hiddenInVehicle) { this.g.humans.hide(h); return; }
+    if (v && ((v.kind === 'car' || v.kind === 'heli' || v.kind === 'plane') && this.hiddenInVehicle || this.seat >= (v.dims.seatsShown ?? 99))) { this.g.humans.hide(h); return; }
     const w = this.arsenal.weapon;
     const showWeapon = (this.aimBlend > 0.05 || this.holster === false || this.swingT > 0) && !v ? weaponModel(w) : null;
     let stance = this.stance;
     if (this.knockT > 0) stance = 'down';
+    // seated in a car with a measured cabin: recline, and shrink a little if needed so the head stays under the roof
+    let fit = 1, seatLean, yAdj = 0;
+    if (v && v.kind === 'car' && v.dims.seatTop) {
+      const hs = this.look.height || 1, hip = v.dims.seatY - 0.08;
+      seatLean = v.dims.seatLean ?? -0.12;
+      fit = Math.min(1, (v.dims.seatTop - hip) / (hs * (0.35 + 0.64 * Math.cos(seatLean)))); // hip to the top of the head
+      yAdj = 0.42 * (1 - hs * fit); // keep the hips on the seat
+    }
     const deadK = !this.alive ? Math.min(1, this.deadT * 2.2) : 0;
     this.g.humans.pose(h, {
-      x, y, z, yaw: v ? yaw : yaw, phase: this.phase, speed: v ? (v.kind === 'bicycle' ? Math.abs(v.speedSigned) : 0) : this.animSpeed,
+      x, y: y + yAdj, z, yaw: v ? yaw : yaw, phase: this.phase, fit, seatLean, speed: v ? (v.kind === 'bicycle' ? Math.abs(v.speedSigned) : 0) : this.animSpeed,
       stance: v ? (v.kind === 'moto' || v.kind === 'bicycle' ? 'ride' : this.seat === 0 ? 'drive' : 'passenger') : stance,
       seatY: v ? (v.kind === 'moto' || v.kind === 'bicycle' ? 0.55 : 0.42) : undefined,
       aim: this.aimBlend, aimPitch: this.aimPitch, weapon: showWeapon, dead: deadK, swing: this.swingT > 0 ? 1 - this.swingT / 0.35 : 0,

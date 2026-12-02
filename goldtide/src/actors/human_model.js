@@ -79,7 +79,7 @@ export class HumanRenderer {
   // pose: { x, y, z, yaw, phase, speed, stance, aim, aimPitch, lean, dead, handsUp, weapon: null|'short'|'long'|'melee', swing }
   pose(h, p) {
     const L = h.look, mats = this.mats;
-    const hs = L.height || 1, bs = L.build || 1;
+    const hs = (L.height || 1) * (p.fit || 1), bs = (L.build || 1) * (p.fit || 1); // fit: smaller when seated in a low car
     const run = Math.min(1, Math.max(0, (p.speed - 2) / 4));
     const moving = Math.min(1, p.speed / 1.5);
     const ph = p.phase || 0;
@@ -100,8 +100,10 @@ export class HumanRenderer {
       hipY = 0.58; lean += 0.35; legL += 0.9; legR += 0.9; kneeL += 1.5; kneeR += 1.5;
       armL = 0.5; armR = 0.5; elbL = elbR = 0.8;
     } else if (st === 'sit' || st === 'drive' || st === 'passenger') {
-      hipY = p.seatY ?? 0.5; lean = -0.12; legL = legR = 1.45; kneeL = kneeR = 1.45;
-      armL = armR = st === 'drive' ? 1.05 : 0.25; elbL = elbR = st === 'drive' ? 0.65 : 1.2; sprL = 0.12; sprR = -0.12;
+      // seatLean reclines the back (a low car); the head and arms turn back by the same amount to face the wheel
+      const extra = (p.seatLean ?? -0.12) + 0.12;
+      hipY = p.seatY ?? 0.5; lean = -0.12 + extra; headP = -extra * 0.5; legL = legR = 1.45; kneeL = kneeR = 1.45;
+      armL = armR = (st === 'drive' ? 1.05 : 0.25) - extra; elbL = elbR = st === 'drive' ? 0.65 : 1.2; sprL = 0.12; sprR = -0.12;
     } else if (st === 'ride') {
       hipY = p.seatY ?? 0.8; lean = 0.38; legL = legR = 1.0; kneeL = kneeR = 1.5; sprL = 0.18; sprR = -0.18;
       armL = armR = 1.15; elbL = elbR = 0.5;

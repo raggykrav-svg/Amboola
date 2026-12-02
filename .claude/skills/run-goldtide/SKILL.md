@@ -1,6 +1,6 @@
 ---
 name: run-goldtide
-description: Run, screenshot, play-test or check GOLD TIDE (goldtide/index.html), the separate Three.js open-world crime game set in Dubai (the city comes from the developer's Blender file) and built from the GOLD TIDE design document (not the Amboola racing game, MTB or Villa Oliva). Use when asked to run GOLD TIDE, take screenshots of its Dubai city or menus, play its missions automatically, or check that a change to it works.
+description: Run, screenshot, play-test or check GOLD TIDE (goldtide/index.html), the separate Three.js open-world crime game set in Dubai (the city and its hypercar, police car and MotoGP bike come from the developer's Blender files) and built from the GOLD TIDE design document (not the Amboola racing game, MTB or Villa Oliva). Use when asked to run GOLD TIDE, take screenshots of its Dubai city or menus, play its missions automatically, or check that a change to it works.
 ---
 
 GOLD TIDE lives in `goldtide/`: `index.html` plus ES modules in `src/` and data in `data/` (no build step; Three.js
@@ -51,6 +51,11 @@ Khalifa `(0, 0)`, Sheikh Zayed Road `(1200, -900)`, the Business Bay canal `(0, 
 the Palm trunk `(-8600, -1200)`, the Burj Al Arab `(-5850, -1962)`, the Autodrome `(-5600, 3650)`, the desert road
 `(0, 4100)`. A mission place `{ x, z }` in `data/missions/` is still in Solara coordinates; it is translated at load
 by `src/world/solara_to_dubai.js`.
+
+Every car, police car and bike is one of the developer's three Blender vehicles (`goldtide/assets/vehicles/`,
+`src/vehicles/user_vehicles.js`): spawn any catalog id and `vehicle.spec` is `veh.hypercar`, `veh.police` or
+`veh.motogp` (`vehicle.baseSpec` keeps the catalog entry). Seats are measured per model (`SEATS`); a hypercar shows two
+people and hides riders past that. To re-export a model, see goldtide/README.md ("Updating the vehicles from Blender").
 
 The Dubai city comes from `dubai_city.blend` through `goldtide/tools/export_dubai_blend.py` (needs Blender 4.2+;
 `curl -sSL https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz | tar xJ -C /tmp/blender`)
