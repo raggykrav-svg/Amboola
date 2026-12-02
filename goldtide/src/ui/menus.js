@@ -14,7 +14,7 @@ export class Menus {
   title(onChoice) {
     const g = this.g, latest = g.save.latest();
     const el = document.createElement('div'); el.id = 'title';
-    el.innerHTML = `<h1 class="wordmark">GOLD <em>TIDE</em></h1><p class="subtitle">A Citrine Bay Story</p>
+    el.innerHTML = `<h1 class="wordmark">GOLD <em>TIDE</em></h1><p class="subtitle">A Dubai Story</p>
       <div class="title-menu">
         ${latest ? `<button data-a="continue">${t('title.continue')}<span class="hint">${esc(latest.meta?.place || '')} · ${new Date(latest.time).toLocaleString()}</span></button>` : ''}
         <button data-a="new">${t('title.new')}</button>
@@ -116,7 +116,7 @@ export class Menus {
       R.innerHTML = `<h2>${t('pause.replay')}</h2><div class="card-grid">${done.length ? done.map(m => `<button class="card slot" data-m="${m.id}"><div class="t">${esc(m.title)}</div><div class="s">${esc(m.lead)}</div></button>`).join('') : '<p class="lede">Finish a story mission to replay it here.</p>'}</div>`;
       R.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { this.closePause(); g.missions.start(b.dataset.m, { replay: true }); });
     } else if (p === 'credits') {
-      R.innerHTML = `<h2>${t('credits.title')}</h2><p class="lede">GOLD TIDE — A Citrine Bay Story.</p><p>Design: the GOLD TIDE master build prompt (docs/GOLD_TIDE_master_prompt.md). Built in the browser with Three.js. All places, people, brands, radio stations and music are invented; the music is generated live by the game.</p><p>${t('title.disclaimer')}</p>`;
+      R.innerHTML = `<h2>${t('credits.title')}</h2><p class="lede">GOLD TIDE — A Dubai Story.</p><p>The city of Dubai comes from a Blender model by the developer. Design: the GOLD TIDE master build prompt (docs/GOLD_TIDE_master_prompt.md). Built in the browser with Three.js. The people, companies, brands, radio stations and music are invented; the music is generated live by the game.</p><p>${t('title.disclaimer')}</p>`;
     }
   }
   settingRow(s) {

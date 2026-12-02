@@ -110,7 +110,7 @@ export class Phone {
         const W = g.weather;
         return `<div class="ph-list"><div class="ph-item"><div class="s">${t('phone.now')}</div><div class="t">${esc(W.name())}</div><div class="s">${esc(W.tuning()?.effects || '')}</div></div>
           ${W.forecast.map(f => `<div class="ph-item"><div class="s">${fmtClock(f.atHours % 24)}</div><div class="t">${esc(f.name)}</div></div>`).join('')}
-          ${W.spanClosed ? `<div class="ph-item"><div class="t">Saffron Span closed</div><div class="s">Use the Amber Pier ferry or wait it out.</div></div>` : ''}</div>`;
+          ${W.spanClosed ? `<div class="ph-item"><div class="t">Water taxis suspended</div><div class="s">Storm on the Gulf. Wait it out.</div></div>` : ''}</div>`;
       }
       case 'tide': {
         const pts = []; const now = g.time.totalHours;

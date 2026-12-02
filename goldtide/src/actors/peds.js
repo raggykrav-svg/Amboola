@@ -83,7 +83,7 @@ export class PedSystem {
     for (let k = 0; k < 6; k++) {
       const an = rng.range(0, Math.PI * 2), d = rng.range(35, 140);
       const x = focus.x + Math.cos(an) * d, z = focus.z + Math.sin(an) * d;
-      const near = net.nearestEdge(x, z, 40, e => e.side > 0 && !e.elevated);
+      const near = net.nearestEdge(x, z, 150, e => e.side > 0 && !e.elevated);
       if (!near) continue;
       const e = near.edge, side = rng.next() < 0.5 ? 1 : -1;
       net.pointOnEdge(e, near.s, side * (e.halfW + e.side * 0.55), P);

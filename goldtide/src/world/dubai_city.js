@@ -76,7 +76,12 @@ export class DubaiCity {
       W.colliders.addBox(x, z, hx, hz, ang, GROUND_Y + b0, GROUND_Y + y1, tag === 'pier' ? 'pole' : tag, { walkableTop: y1 < 40 });
       if (tag === 'building' && hx > 3.5 && hz > 3.5 && y1 > 5) this.boxes.push({ x, z, hx, hz, ang, h: y1 });
     }
-    for (const list of Object.values(this.raw.palms)) for (const [x, , z] of list) W.colliders.addCyl(x, z, 0.4, GROUND_Y - 1, GROUND_Y + 7, 'tree');
+    // palms standing on a road surface in the game's (slightly different) road layout are left out
+    const R = W.roads;
+    for (const [name, list] of Object.entries(this.raw.palms)) {
+      this.raw.palms[name] = list.filter(([x, , z]) => { const n = R.nearestEdge(x, z, 30); return !n || n.d > n.edge.halfW + 0.8; });
+      for (const [x, , z] of this.raw.palms[name]) W.colliders.addCyl(x, z, 0.4, GROUND_Y - 1, GROUND_Y + 7, 'tree');
+    }
   }
   // Street doors: on the face of a building that looks at the nearest road (jobs, taxi fares, pedestrians, cats).
   makeDoors(max = 5000) {
@@ -90,6 +95,7 @@ export class DubaiCity {
       if (Math.abs(lx) / b.hx > Math.abs(lz) / b.hz) { const sg = Math.sign(lx) || 1; ox = sg * (b.hx + 1.2); oz = 0; nx = sg * c; nz = sg * s; }
       else { const sg = Math.sign(lz) || 1; ox = 0; oz = sg * (b.hz + 1.2); nx = -sg * s; nz = sg * c; }
       const x = b.x + ox * c - oz * s, z = b.z + ox * s + oz * c;
+      if (this.w.colliders.resolveCircle({ x, y: GROUND_Y, z }, 0.5, 1.7)) continue; // wedged against a neighbor
       this.doors.push({ x, z, y: GROUND_Y, nx, nz, zone: this.w.zones.zoneAt(x, z)?.id || 'rural' });
     }
   }

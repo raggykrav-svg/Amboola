@@ -82,10 +82,16 @@ export const ZONES = [
 // the coastal road's z at x (for the Burj Al Arab causeway)
 const roadZ = (id, x) => { const P = DUBAI_ROADS.find(r => r.id === id).ctrl; for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], [bx, bz] = P[i]; if ((ax - x) * (bx - x) <= 0 && ax !== bx) return az + (bz - az) * (x - ax) / (bx - ax); } return coastZ(x) + 150; };
 // Roads from the Blender city, plus links the file leaves out (the Palm crescent, the Burj Al Arab causeway, desert roads).
+// Zabeel Road stops either side of the Dubai Frame, which stands on its line in the file.
+const cutRoad = (r, z0, z1) => {
+  if (r.id !== 'ns_4500') return [r];
+  const a = r.ctrl.filter(p => p[1] < z0), b = r.ctrl.filter(p => p[1] > z1);
+  return [{ ...r, ctrl: a.length > 1 ? a : [[4500, -3600], [4500, z0]] }, { ...r, id: r.id + '_s', ctrl: b.length > 1 ? b : [[4500, z1], [4500, 2205]] }];
+};
 export const ROADS = [
-  ...DUBAI_ROADS.map(({ width, ...r }) => r),
+  ...DUBAI_ROADS.flatMap(({ width, ...r }) => cutRoad(r, -140, 140)),
   { id: 'palm_crescent', name: 'Palm Crescent Tunnel Road', kind: 'arterial', lanes: 1, clearance: 3, ctrl: [[-8600, -1972], [-8600, -2600]] },
-  { id: 'burj_causeway', name: 'Burj Al Arab Causeway', kind: 'street', lanes: 1, clearance: 3, ctrl: [[-5820, Math.round(roadZ('jumeirah_beach_road', -5820))], [-5845, -1890]] },
+  { id: 'burj_causeway', name: 'Burj Al Arab Causeway', kind: 'street', lanes: 1, clearance: 3, ctrl: [[-5820, Math.round(roadZ('jumeirah_beach_road', -5820))], [-5843, -1825]] },
   { id: 'qudra_road', name: 'Al Qudra Road', kind: 'rural', lanes: 1, ctrl: [[-2700, 2665], [-2700, 5150]] },
   { id: 'desert_road', name: 'Al Qudra Desert Road', kind: 'rural', lanes: 1, ctrl: [[-11700, 4100], [6400, 4100]] },
   { id: 'emirates_road_e', name: 'Trade Centre Road South', kind: 'rural', lanes: 1, ctrl: [[3600, 2205], [3600, 4100]] },

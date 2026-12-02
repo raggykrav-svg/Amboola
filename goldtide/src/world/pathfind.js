@@ -1,6 +1,6 @@
 // A* over the road graph: returns [{edge, dir}] from the edge nearest `from` to the edge nearest `to`.
 export function findRoute(net, fromX, fromZ, toX, toZ, filter = e => e.kind !== 'track' && e.kind !== 'runway') {
-  const a = net.nearestEdge(fromX, fromZ, 120, filter), b = net.nearestEdge(toX, toZ, 160, filter);
+  const a = net.nearestEdge(fromX, fromZ, 450, filter), b = net.nearestEdge(toX, toZ, 450, filter);
   if (!a || !b) return null;
   if (a.edge === b.edge) return [{ edge: a.edge, dir: b.s >= a.s ? 1 : -1 }];
   const goal = b.edge;

@@ -1,7 +1,6 @@
-// A stylized, readable cartography of Solara drawn once at boot (doc 6.11, 2.10 "a well-printed city magazine").
+// A stylized, readable cartography of Dubai drawn once at boot (doc 6.11, 2.10 "a well-printed city magazine").
 // Shared by the minimap and the full map. 1 px = SCALE meters.
 import { WORLD, ZONES } from '../../data/world/layout.js';
-import { KITS } from '../../data/world/kits.js';
 
 export const SCALE = 5;
 const PAL = {
@@ -18,11 +17,8 @@ export function buildMapImage(world) {
   const col = hex => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
   const sea = col(PAL.sea), shallow = col(PAL.seaShallow), river = col(PAL.river), land = col(PAL.land), beach = col(PAL.beach), marsh = col(PAL.marsh), park = col(PAL.park);
   const zoneTint = new Map();
-  for (const z of ZONES) {
-    const k = KITS[z.kit] || {};
-    const base = k.ground === 'lawn' || k.ground === 'lawn_fine' ? [44, 58, 40] : k.ground === 'sand_lot' ? [70, 64, 50] : k.ground === 'marsh' ? [46, 58, 42] : ['tower', 'goldpoint', 'neon_strip', 'lantern', 'midtown'].includes(z.kit) ? [52, 50, 54] : [48, 50, 46];
-    zoneTint.set(z, base);
-  }
+  for (const z of ZONES) zoneTint.set(z, { lawn: [44, 62, 40], plaza: [56, 54, 58], urban: [50, 50, 48], sand: [74, 66, 50] }[z.ground] || [48, 50, 46]);
+  const desert = [78, 69, 50];
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = WORLD.x0 + i * SCALE, z = WORLD.z0 + j * SCALE;
     const h = T.height(x, z), k = (j * W + i) * 4;
@@ -34,15 +30,22 @@ export function buildMapImage(world) {
     } else {
       const zone = Z.zoneAt(x, z), region = Z.regionAt(x, z);
       if (h < 1.2 && T.kind[Math.round((z - WORLD.z0) / WORLD.res) * T.W + Math.round((x - WORLD.x0) / WORLD.res)] === 2) rgb = beach;
-      else if (region === 'region.mangrove') rgb = marsh;
-      else if (zone) rgb = zoneTint.get(zone) || land;
-      else if (region === 'region.heatridge') rgb = h > 14 ? [50, 56, 44] : [44, 52, 40];
-      else rgb = land;
-      if (zone && (zone.kit === 'park_civic' || zone.kit === 'campus')) rgb = park;
+      else {
+        const ti = Math.round((x - WORLD.x0) / WORLD.res), tj = Math.round((z - WORLD.z0) / WORLD.res);
+        rgb = !T.urban[tj * T.W + ti] ? desert : zone ? zoneTint.get(zone) || land : land;
+      }
     }
     d[k] = rgb[0]; d[k + 1] = rgb[1]; d[k + 2] = rgb[2]; d[k + 3] = 255;
   }
   g.putImageData(img, 0, 0);
+  // building footprints from the Blender city
+  g.fillStyle = 'rgba(150, 146, 138, 0.55)';
+  for (const b of world.city.boxes || []) {
+    const c = Math.cos(b.ang), s = Math.sin(b.ang);
+    g.beginPath();
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v], n) => { const x = b.x + u * b.hx * c - v * b.hz * s, z = b.z + u * b.hx * s + v * b.hz * c; const px = (x - WORLD.x0) / SCALE, pz = (z - WORLD.z0) / SCALE; n ? g.lineTo(px, pz) : g.moveTo(px, pz); });
+    g.fill();
+  }
   // roads: dirt and rural first, highways on top
   const order = ['dirt', 'rural', 'street', 'arterial', 'highway'];
   const toPx = (x, z) => [(x - WORLD.x0) / SCALE, (z - WORLD.z0) / SCALE];

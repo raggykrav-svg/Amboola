@@ -88,7 +88,7 @@ export class TrafficSystem {
     for (let tries = 0; tries < 12; tries++) {
       const a = this.rng.range(0, Math.PI * 2), d = this.rng.range(minD, R);
       const x = focus.x + Math.cos(a) * d, z = focus.z + Math.sin(a) * d;
-      const near = net.nearestEdge(x, z, 40, e => e.kind !== 'track' && e.kind !== 'runway' && e.kind !== 'dirt');
+      const near = net.nearestEdge(x, z, 150, e => e.kind !== 'track' && e.kind !== 'runway' && e.kind !== 'dirt');
       if (!near) continue;
       const e = near.edge;
       const dir = this.rng.next() < 0.5 ? 1 : -1, lane = this.rng.int(0, e.lanes - 1);
@@ -129,7 +129,7 @@ export class TrafficSystem {
     const net = this.g.world.roads;
     const a = this.rng.range(0, Math.PI * 2), d = this.rng.range(40, 150);
     const x = focus.x + Math.cos(a) * d, z = focus.z + Math.sin(a) * d;
-    const near = net.nearestEdge(x, z, 30, e => (e.kind === 'street' || e.kind === 'arterial') && !e.elevated);
+    const near = net.nearestEdge(x, z, 120, e => (e.kind === 'street' || e.kind === 'arterial') && !e.elevated);
     if (!near) return;
     const e = near.edge, side = this.rng.next() < 0.5 ? 1 : -1;
     if (near.s < 15 || near.s > e.len - 15) return;

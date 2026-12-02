@@ -189,7 +189,7 @@ export class Activities {
   nextFare() {
     const g = this.g, c = g.player.char, net = g.world.roads, rng = this.rng;
     const a = rng.range(0, 6.28), d = rng.range(150, 380);
-    const near = net.nearestEdge(c.pos.x + Math.cos(a) * d, c.pos.z + Math.sin(a) * d, 80, e => e.side > 0);
+    const near = net.nearestEdge(c.pos.x + Math.cos(a) * d, c.pos.z + Math.sin(a) * d, 300, e => e.side > 0);
     if (!near) { this.job = null; return; }
     const p = net.pointOnEdge(near.edge, near.s, near.edge.halfW + 1.2);
     const fare = new Character(g, { kind: 'npc', faction: 'civ', look: randomLook(rng), x: p.x, z: p.z });
@@ -345,7 +345,7 @@ function makeEvent(kind, g, rng, A) {
   const c = g.player.char, net = g.world.roads;
   const info = RANDOM_EVENTS.find(e => e.id === 're.' + kind);
   const spot = (min = 60, max = 140, filter = e => e.side > 0) => {
-    for (let k = 0; k < 8; k++) { const a = rng.range(0, 6.28), d = rng.range(min, max); const n = net.nearestEdge(c.pos.x + Math.cos(a) * d, c.pos.z + Math.sin(a) * d, 50, filter); if (n) return net.pointOnEdge(n.edge, n.s, n.edge.halfW + (n.edge.side ? 1.3 : 2.5)); }
+    for (let k = 0; k < 8; k++) { const a = rng.range(0, 6.28), d = rng.range(min, max); const n = net.nearestEdge(c.pos.x + Math.cos(a) * d, c.pos.z + Math.sin(a) * d, 250, filter); if (n) return net.pointOnEdge(n.edge, n.s, n.edge.halfW + (n.edge.side ? 1.3 : 2.5)); }
     return null;
   };
   const npcs = [], vehs = [], items = [];

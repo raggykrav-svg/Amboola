@@ -16,7 +16,8 @@
   out.save = { slots: G.save.list().filter(s => !s.empty).map(s => s.slot), cashRestored: G.economy.cash === savedCash, posErr: Math.round(Math.hypot(c0().pos.x - savedPos[0], c0().pos.z - savedPos[1])) };
   // ---- Night Line street race (autopilot drives through the gates)
   G.time.hours = 23; G.time._lastHour = 23;
-  const R = { from: [-1950, 1090] };
+  const { RACES } = await import('./data/activities/activities_data.js');
+  const R = RACES[0];
   tp(R.from[0], R.from[1]); await run(0.3);
   const car = G.vehicles.spawn('veh.duro.sandspit', c0().pos.x + 3, c0().pos.z, 0, { owner: 'player' });
   G.player.enterVehicle(c0(), car, 0);
@@ -28,7 +29,7 @@
   // ---- taxi shift
   if (c0().vehicle) G.player.exitVehicle(c0(), true);
   G.time.hours = 14;
-  tp(800, 400); await run(0.3);
+  tp(900, 300); await run(0.3);
   const taxi = G.vehicles.spawn('veh.taxi.bay', c0().pos.x + 3, c0().pos.z, 0, { owner: 'player' });
   G.player.enterVehicle(c0(), taxi, 0); await run(0.2);
   A.startTaxi(); await run(0.2);
@@ -51,7 +52,7 @@
   if (dest) { tp(dest.x, dest.z); await run(0.5); }
   out.courier = { deliveries: A.deliveries, job: A.job?.kind || null };
   // ---- fishing
-  const pier = { x: 3200, z: 1210 };
+  const pier = A.piers[0];
   tp(pier.x, pier.z); await run(0.3);
   A.startFishing(); const F = A.fishing;
   if (F) { F.t = 0; await run(0.1); if (A.fishing) { A.fishing.phase = 'reel'; A.fishing.t = 3; A.fishing.taps = 7; await run(0.1); } }
@@ -61,7 +62,7 @@
   const cat = A.catList[0]; A.collectCat(cat);
   out.collect = { tokens: A.tokens.size, cats: A.cats.size };
   // ---- random event director
-  G.time.hours = 21; A.eventCool = 0; tp(1300, 300); await run(0.2);
+  G.time.hours = 21; A.eventCool = 0; tp(-2700, 1000); await run(0.2);
   out.event = A.event ? 'spawned' : 'none (conditions)';
   for (let k = 0; k < 12 && !A.event; k++) { A.eventCool = 0; await run(0.1); }
   out.event2 = A.event ? 'spawned' : 'none';
