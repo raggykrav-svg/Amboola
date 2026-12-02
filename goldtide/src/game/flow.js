@@ -3,6 +3,7 @@
 import { t } from '../core/i18n.js';
 import { fmtMoney, wrapAngle } from '../core/math.js';
 import { FINE } from '../../data/tunables/wanted.js';
+import { fromSolara } from '../world/solara_to_dubai.js';
 
 export class GameFlow {
   constructor(game) {
@@ -26,8 +27,10 @@ export class GameFlow {
     S.register('economy', { save: () => game.economy.save(), load: s => game.economy.load(s) });
     S.register('flags', { save: () => game.flags.save(), load: s => game.flags.load(s) });
     S.register('leads', {
-      save: () => Object.fromEntries(Object.entries(game.player.leads).map(([id, c]) => [id, { x: c.pos.x, y: c.pos.y, z: c.pos.z, yaw: c.yaw, health: c.health, armor: c.armor, arsenal: c.arsenal.save(), look: c.look }])),
-      load: s => { if (!s) return; for (const [id, d] of Object.entries(s)) { const c = game.player.leads[id]; if (!c) continue; if (c.vehicle) game.player.exitVehicle(c, true); c.pos.set(d.x, d.y, d.z); c.prevPos.copy(c.pos); c.yaw = d.yaw; c.health = d.health || 100; c.armor = d.armor || 0; c.alive = true; c.downed = false; c.arsenal.load(d.arsenal); if (d.look) { c.look = d.look; game.humans.applyLook(c.model); } } },
+      save: () => Object.fromEntries(Object.entries(game.player.leads).map(([id, c]) => [id, { map: 'dubai', x: c.pos.x, y: c.pos.y, z: c.pos.z, yaw: c.yaw, health: c.health, armor: c.armor, arsenal: c.arsenal.save(), look: c.look }])),
+      load: s => { if (!s) return; for (const [id, d] of Object.entries(s)) { const c = game.player.leads[id]; if (!c) continue; if (c.vehicle) game.player.exitVehicle(c, true);
+        if (d.map !== 'dubai') { const p = fromSolara(d.x, d.z), q = game.world.reachable(p.x, p.z); d.x = q.x; d.z = q.z; d.y = game.world.standAt(q.x, q.z).y; } // a save from the Solara map
+        c.pos.set(d.x, d.y, d.z); c.prevPos.copy(c.pos); c.yaw = d.yaw; c.health = d.health || 100; c.armor = d.armor || 0; c.alive = true; c.downed = false; c.arsenal.load(d.arsenal); if (d.look) { c.look = d.look; game.humans.applyLook(c.model); } } },
     });
     S.register('wanted', { save: () => game.wanted.save(), load: s => game.wanted.load(s) });
   }

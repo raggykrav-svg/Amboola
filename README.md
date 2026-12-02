@@ -49,18 +49,18 @@ A separate game in this repo (the racing game is unchanged): walk through a whit
 - **Controls:** W A S D walk, mouse looks (click to lock), Shift runs, Space jumps, E sits (sofas, benches, the swing), N changes the time of day, M opens the map (tap a place to go there), V flies the drone. On phones: left thumb walks, right thumb looks.
 - **Graphics:** Low, Medium, High and Ultra in ⚙ Settings. At dusk the lamps, pool lights, path lights, string lights and the fire come on.
 
-## 🌴 New: GOLD TIDE, an open-world crime story
+## 🌴 New: GOLD TIDE, an open-world crime story in Dubai
 
-A separate game in this repo (the racing game is unchanged): an original open-world crime action game built from the GOLD TIDE design document. Two leads, Camila "Cami" Ortega and Wade Harlan, work the coast of Solara, an invented Gulf state, chasing a hard drive called the Tide Ledger. All places, people, brands and music are invented.
+A separate game in this repo (the racing game is unchanged): an open-world crime action game set in **Dubai**, built from the GOLD TIDE design document. The city comes from your Blender model (`dubai_city.blend`): the Burj Khalifa, Sheikh Zayed Road, Business Bay, the Marina, Palm Jumeirah, the Burj Al Arab and the desert. Two leads, Camila "Cami" Ortega and Wade Harlan, get pulled into the hunt for a hard drive called the Tide Ledger. The people, companies and brands are invented.
 
 **▶ Play: [raggykrav-svg.github.io/Amboola/goldtide/](https://raggykrav-svg.github.io/Amboola/goldtide/)** · the code is in [`goldtide/`](goldtide/) ([README](goldtide/README.md))
 
-![The title screen over Citrine Bay, downtown by day, Ocean Avenue at sunset and at night](media/goldtide-hero.jpg)
+![The title screen over Downtown Dubai, Sheikh Zayed Road, the Marina skyline and Downtown at night](media/goldtide-hero.jpg)
 
-- **Solara:** a 10 × 12 km coast of 12 regions and 54 districts (downtown towers and the elevated Loop, brick Westyard, the canals, the beach cities, the port, the mangroves, the pinelands and the island Keys), with a tide, day and night and 16 weather states.
+- **Dubai:** about 18 × 8.5 km between the Gulf and the desert: Downtown and the Dubai Mall, Business Bay and its canal, Sheikh Zayed Road with its towers and the metro, DIFC, the Museum of the Future, the Dubai Frame, Al Quoz, Jumeirah and its beaches, the Burj Al Arab, the Marina and the Cayan Tower, Palm Jumeirah and Atlantis, and the Al Qudra desert with the Autodrome. Windows light up at night.
 - **The story:** all 18 missions of Act 1, with choices, stealth, tails, chases, races, photos and fights. Acts 2 to 4 are listed in the phone and marked as not built yet.
 - **The world:** 95 vehicles (cars, bikes, boats, helicopters, planes), 57 weapons, traffic, pedestrians, and wanted levels with ten police agencies.
-- **Things to do:** night street races, stunt jumps, taxi and courier jobs, fishing, cats and Tide Tokens to find, photo mode postcards, random events, shops, safehouses and 15 radio stations whose music is made live in the browser.
+- **Things to do:** night street races on Dubai roads, desert stunt jumps, taxi and courier jobs, fishing, cats and Tide Tokens to find, postcards of 31 Dubai sights in photo mode, random events, shops, safehouses, the metro and 15 radio stations whose music is made live in the browser.
 - **Controls:** W A S D move, mouse looks and aims, F gets in and out, E interacts, P phone, M map, Esc pause. Gamepads and touch screens work too.
 
 ## The title screen 🏁

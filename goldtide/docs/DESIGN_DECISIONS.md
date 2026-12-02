@@ -70,3 +70,22 @@ visible away from street lamps. Street-lamp pools are decals, not lights, to kee
 
 On touch devices the minimap moves to the top left, a move stick sits bottom left and action buttons form a grid
 bottom right (three columns on narrow screens), with small Map and Menu buttons under the minimap.
+
+## 10. Dubai from the developer's Blender file
+
+The developer supplied a Blender model of Dubai and asked for the game to take place there instead of Solara.
+Rather than rebuild the game around a new map by hand, the file drives everything:
+
+- **What is drawn** is the file: buildings, landmarks and the metro, joined per 1 km chunk and material, Draco
+  compressed (2.5 MB). Palms are instanced. Low-rise chunks are culled by distance; chunks with towers over 150 m stay
+  so the skyline is always there.
+- **What is solid** comes from the file too: one oriented box per building (low-rise blocks are split into their
+  loose parts), metro piers, the landmarks' parts (so cars pass under the Dubai Frame's bridge).
+- **Where you can drive** is the game's own road network, laid along centerlines rebuilt from the file's road
+  quads, so traffic, lanes, signals, GPS and races work unchanged. A few links the file leaves out are added (the
+  Palm crescent, the Burj Al Arab causeway, desert roads to the Autodrome and two airfields).
+- **The ground** is rasterized from the file's land and water outlines: the Gulf shore, the Palm, the canal, the
+  Marina and the Burj lake. Dubai is flat; the desert rolls into dunes.
+- **The story** keeps its ids and data. Each Solara region maps onto a Dubai area that plays the same part, and every
+  position is then made reachable. This kept all 18 Act 1 missions, the activities and the saves working, at the cost
+  of dialogue that still mentions Solara names.

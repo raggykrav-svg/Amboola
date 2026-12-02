@@ -3,6 +3,19 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-02 · build 0.2.0 · Dubai
+
+The developer's `dubai_city.blend` replaces Solara. `tools/export_dubai_blend.py` (Blender) and
+`tools/import_dubai.py` turn it into `assets/dubai/` and `data/world/dubai_data.js`; `data/world/layout.js` is now
+Dubai (Solara's layout is archived as `layout_solara.js`); `src/world/dubai_city.js` loads the city and
+`src/world/solara_to_dubai.js` moves the story onto it. See DESIGN_DECISIONS.md section 10.
+
+**Checked:** all 18 Act 1 missions on all three choice paths with the autopilot; every mission position reachable;
+saves, a Night Line race, taxi, courier, fishing, collectibles, events and a stunt jump; driving Sheikh Zayed Road,
+Jumeirah Beach Road, Al Wasl, Zabeel Road, the Palm trunk, the Downtown boulevard, Al Khail Road and the desert road
+at speed; views of Downtown, Sheikh Zayed Road, the Marina, the Palm and the Burj Al Arab by day and night; 220–340
+draw calls on Low. **Next file to open:** still `data/missions/` for Act 2.
+
 ## 2026-12-02 · build 0.1.0 · phases 0–13, parts of 16 and 17
 
 **Where things stand.** Everything in the roadmap through Phase 13 (Act 1 complete, wanted v2 with agencies, water

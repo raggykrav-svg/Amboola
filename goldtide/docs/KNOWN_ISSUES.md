@@ -18,11 +18,19 @@ What is missing or rough in build 0.1.0 (2026-12-02). Fixed items move to the bo
   sky jumps, karaoke and club minigames, the Bloom social app, scattered records, the Pine Flat Derby and calendar
   events.
 
+- **Dubai (from the Blender file):** the file's textures were not included (they live in folders next to the
+  .blend), so buildings use flat colors by material name plus a generated window grid. Road surfaces are the game's
+  own, laid along the centerlines rebuilt from the file's roads, so they can differ slightly from the file's road
+  meshes. Interchanges on Sheikh Zayed Road are level crossings with traffic lights. Each low-rise block is many
+  small collision boxes; some gaps between them are walkable alleys and some are not.
+- **Mission dialogue still names Solara places** (Little Cartagena, Westyard, the Saffron Span…); the places
+  themselves now sit on their Dubai stand-ins (see the README).
+
 ## Rough edges
 
 - People and vehicles are made of simple shapes; the look is stylized, not realistic.
-- Performance has only been measured in software rendering (the test machine has no GPU): about 0.4 ms of simulation
-  per tick and about 500 draw calls downtown on the Low preset. Real frame rates on phones are unmeasured.
+- Performance has only been measured in software rendering (the test machine has no GPU): about 0.6–1.2 ms of
+  simulation per tick and 220–340 draw calls in Dubai on the Low preset. Real frame rates on phones are unmeasured.
 - Vehicle handling is arcade; planes and helicopters are simplified.
 - Some mission characters spawn close to a wall and are pushed out on their first step.
 - Radio music is generated placeholder music, by design (see DESIGN_DECISIONS.md, section 6).
@@ -40,3 +48,5 @@ What is missing or rough in build 0.1.0 (2026-12-02). Fixed items move to the bo
 - 2026-12-02 (`27e9be0`): on the Mid and High presets most of the screen could go black near the horizon. Terrain skirts had
   zero-length normals (two-sided triangles cancel out), which became NaN pixels that the bloom pass spread. Stars
   below the horizon could also divide by zero.
+- 2026-12-02 (Dubai): the sky dome stayed at the map's center, so the sky went black more than 9 km away; it now
+  follows the camera. Terrain was drawn in 745 small tiles; it is now drawn in 512 m blocks with fog culling.

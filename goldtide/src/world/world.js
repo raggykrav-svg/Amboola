@@ -206,6 +206,7 @@ export class World {
     const { night } = this.sky.update(time.hours, vis, cam, simTime);
     this.water.update(simTime, this.sky, vis, time.totalHours);
     this.rain.update(simTime, cam, weather, night);
+    this.terrainR.farLimit = this.scene.fog ? this.scene.fog.far + 400 : 1e9; // ground past the fog is not drawn
     this.terrainR.update(cam.x, cam.z, 2);
     // chunk visibility by distance (buildings far, props nearer)
     const far = quality.drawDistance, propFar = quality.propDistance;

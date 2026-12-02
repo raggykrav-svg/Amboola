@@ -229,14 +229,14 @@ export class Terrain {
     if (h < -0.4) out.lerp(C.bed, smoothstep(-0.4, -4, h));
     return out;
   }
-  buildChunk(ci, cj, step) {
-    const n = CHUNK / R / step; // quads per side
+  buildChunk(ci, cj, step, size = CHUNK) {
+    const n = size / R / step; // quads per side
     const verts = (n + 1) * (n + 1);
     const pos = new Float32Array((verts + (n + 1) * 4) * 3);
     const col = new Float32Array((verts + (n + 1) * 4) * 3);
     const idx = [];
     const c = new THREE.Color();
-    const i0 = ci * (CHUNK / R), j0 = cj * (CHUNK / R);
+    const i0 = ci * (size / R), j0 = cj * (size / R);
     let v = 0;
     const put = (i, j, yOff = 0) => {
       const ii = Math.min(this.W - 1, i), jj = Math.min(this.H - 1, j), k = jj * this.W + ii;
@@ -273,9 +273,9 @@ export class Terrain {
     g.computeBoundingSphere();
     return g;
   }
-  chunkStats(ci, cj) {
+  chunkStats(ci, cj, size = CHUNK) {
     let mn = Infinity, mx = -Infinity;
-    const i0 = ci * (CHUNK / R), j0 = cj * (CHUNK / R), n = CHUNK / R;
+    const i0 = ci * (size / R), j0 = cj * (size / R), n = size / R;
     for (let j = j0; j <= Math.min(this.H - 1, j0 + n); j += 4) for (let i = i0; i <= Math.min(this.W - 1, i0 + n); i += 4) {
       const h = this.h[j * this.W + i]; if (h < mn) mn = h; if (h > mx) mx = h;
     }
@@ -283,50 +283,49 @@ export class Terrain {
   }
 }
 
-// Streams terrain chunks: far LOD everywhere that is not deep water, near LOD around the camera.
+// Streams the terrain: coarse 512 m blocks everywhere that is not deep water, swapped for four detailed 256 m chunks
+// as a whole block when the camera comes near; blocks lost in the fog are not drawn (a 20 km map in few draw calls).
+const BLOCK = CHUNK * 2;
 export class TerrainRenderer {
   constructor(terrain, scene, material) {
     this.t = terrain; this.scene = scene; this.mat = material;
-    this.CW = Math.ceil((WORLD.x1 - WORLD.x0) / CHUNK); this.CH = Math.ceil((WORLD.z1 - WORLD.z0) / CHUNK);
-    this.chunks = [];
-    this.nearRadius = 700;
-    this.queue = [];
-    for (let cj = 0; cj < this.CH; cj++) for (let ci = 0; ci < this.CW; ci++) {
-      const s = terrain.chunkStats(ci, cj);
-      if (s.mx < -5.5) { this.chunks.push(null); continue; }
-      const far = new THREE.Mesh(terrain.buildChunk(ci, cj, 4), material);
+    this.BW = Math.ceil((WORLD.x1 - WORLD.x0) / BLOCK); this.BH = Math.ceil((WORLD.z1 - WORLD.z0) / BLOCK);
+    this.blocks = [];
+    this.nearRadius = 700; this.farLimit = 1e9;
+    for (let bj = 0; bj < this.BH; bj++) for (let bi = 0; bi < this.BW; bi++) {
+      const s = terrain.chunkStats(bi, bj, BLOCK);
+      if (s.mx < -5.5) continue;
+      const far = new THREE.Mesh(terrain.buildChunk(bi, bj, 4, BLOCK), material);
       far.receiveShadow = true; far.matrixAutoUpdate = false; far.updateMatrix();
       scene.add(far);
-      this.chunks.push({ ci, cj, far, near: null, cx: WORLD.x0 + (ci + 0.5) * CHUNK, cz: WORLD.z0 + (cj + 0.5) * CHUNK });
+      const subs = [0, 1, 2, 3].map(k => ({ ci: bi * 2 + (k & 1), cj: bj * 2 + (k >> 1), near: null }));
+      this.blocks.push({ bi, bj, far, subs, cx: WORLD.x0 + (bi + 0.5) * BLOCK, cz: WORLD.z0 + (bj + 0.5) * BLOCK, detail: false });
     }
   }
-  // Rebuild every chunk (after roads were stamped into the heightmap).
   rebuildAll() {
-    for (const c of this.chunks) {
-      if (!c) continue;
-      c.far.geometry.dispose(); c.far.geometry = this.t.buildChunk(c.ci, c.cj, 4);
-      if (c.near) { c.near.geometry.dispose(); this.scene.remove(c.near); c.near = null; }
+    for (const b of this.blocks) {
+      b.far.geometry.dispose(); b.far.geometry = this.t.buildChunk(b.bi, b.bj, 4, BLOCK);
+      for (const s of b.subs) if (s.near) { s.near.geometry.dispose(); this.scene.remove(s.near); s.near = null; }
+      b.detail = false;
     }
   }
   update(camX, camZ, budget = 2) {
     let built = 0;
-    for (const c of this.chunks) {
-      if (!c) continue;
-      const d = Math.hypot(c.cx - camX, c.cz - camZ);
-      if (d < this.nearRadius) {
-        if (!c.near && built < budget) {
-          c.near = new THREE.Mesh(this.t.buildChunk(c.ci, c.cj, 1), this.mat);
-          c.near.receiveShadow = true; c.near.matrixAutoUpdate = false; c.near.updateMatrix();
-          this.scene.add(c.near); built++;
+    for (const b of this.blocks) {
+      const d = Math.hypot(Math.max(Math.abs(b.cx - camX) - BLOCK / 2, 0), Math.max(Math.abs(b.cz - camZ) - BLOCK / 2, 0)); // to the block's edge
+      if (d < this.nearRadius - BLOCK / 2 + 200) {
+        for (const s of b.subs) if (!s.near && built < budget) {
+          s.near = new THREE.Mesh(this.t.buildChunk(s.ci, s.cj, 1), this.mat);
+          s.near.receiveShadow = true; s.near.matrixAutoUpdate = false; s.near.updateMatrix(); s.near.visible = false;
+          this.scene.add(s.near); built++;
         }
-        if (c.near) { c.near.visible = true; c.far.visible = false; }
-      } else {
-        c.far.visible = true;
-        if (c.near) {
-          if (d > this.nearRadius + 400) { this.scene.remove(c.near); c.near.geometry.dispose(); c.near = null; }
-          else c.near.visible = false;
-        }
+        b.detail = b.subs.every(s => s.near);
+      } else if (d > this.nearRadius + 200 && b.subs.some(s => s.near)) {
+        for (const s of b.subs) if (s.near) { this.scene.remove(s.near); s.near.geometry.dispose(); s.near = null; }
+        b.detail = false;
       }
+      b.far.visible = !b.detail && d < this.farLimit;
+      for (const s of b.subs) if (s.near) s.near.visible = b.detail;
     }
     return built;
   }

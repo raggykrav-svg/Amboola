@@ -1,6 +1,6 @@
 ---
 name: run-goldtide
-description: Run, screenshot, play-test or check GOLD TIDE (goldtide/index.html), the separate Three.js open-world crime game built from the GOLD TIDE design document (not the Amboola racing game, MTB or Villa Oliva). Use when asked to run GOLD TIDE, take screenshots of Solara or its menus, play its missions automatically, or check that a change to it works.
+description: Run, screenshot, play-test or check GOLD TIDE (goldtide/index.html), the separate Three.js open-world crime game set in Dubai (the city comes from the developer's Blender file) and built from the GOLD TIDE design document (not the Amboola racing game, MTB or Villa Oliva). Use when asked to run GOLD TIDE, take screenshots of its Dubai city or menus, play its missions automatically, or check that a change to it works.
 ---
 
 GOLD TIDE lives in `goldtide/`: `index.html` plus ES modules in `src/` and data in `data/` (no build step; Three.js
@@ -46,8 +46,15 @@ Without `GT_LIVE`, the page loads with `?test=1`: its animation loop is paused a
 frame), `render()`, `tp(x, z)` (teleport the player or their vehicle; x east, z south, metres), `time(h)`,
 `weather(id)` (e.g. `weather.squall`). `game.step(1/60)` and `game.frame(dt)` are the raw loop pieces.
 
-Useful places: Camila's walk-up `(-235, 95)`, downtown `(1450, 300)`, Ocean Avenue `(2450, 0)`, Amber Pier
-`(3000, 1210)`, Westyard `(-1950, 1090)`, Pine Flat speedway `(-2200, -3150)`, the Keys `(3000, 4300)`.
+Useful places (Dubai; x east, z south, the Gulf is north): Camila's walk-up in Al Quoz `(-2709, 1067)`, the Burj
+Khalifa `(0, 0)`, Sheikh Zayed Road `(1200, -900)`, the Business Bay canal `(0, 1700)`, the Marina `(-10500, 60)`,
+the Palm trunk `(-8600, -1200)`, the Burj Al Arab `(-5850, -1962)`, the Autodrome `(-5600, 3650)`, the desert road
+`(0, 4100)`. A mission place `{ x, z }` in `data/missions/` is still in Solara coordinates; it is translated at load
+by `src/world/solara_to_dubai.js`.
+
+The Dubai city comes from `dubai_city.blend` through `goldtide/tools/export_dubai_blend.py` (needs Blender 4.2+;
+`curl -sSL https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz | tar xJ -C /tmp/blender`)
+and `goldtide/tools/import_dubai.py` (see goldtide/README.md).
 
 ## Test scripts (`tests/`)
 
@@ -78,6 +85,11 @@ not load from `file://`). Add `?q=low|mid|high`, `?start=free`, `?fly` (free cam
 - The autopilot must run in `game.uiSystems` (it does): gameplay systems pause while a menu or debrief is open.
 - `input.consume(action)` keeps a press consumed until the key is released; UI layers that handle a key must consume
   it, or the gameplay layer sees it in the same tick (that is how a mission photo once also opened Photo Mode).
-- Hand-placed mission positions go through `world.snapOut`, which pushes them out of building footprints; piers and
-  bridge decks over water count as ground (`world.standAt`).
+- Mission and place positions go through `world.reachable` (out of the water, onto a street when deep inside a
+  city block, out of buildings) and docks through `world.quay`; piers and bridge decks over water count as ground
+  (`world.standAt`).
+- Dubai's main roads are about 900 m apart: anything that looks for a road near a random point needs a radius of a
+  few hundred meters.
+- The sky dome and terrain blocks follow the camera; a view built by moving `game.camera` directly needs a
+  `goldtide.render()` (which runs a frame) before the picture is right.
 - Hostile followers should use the `pursue` behaviour; `follow` teleports a friendly follower who falls 80 m behind.

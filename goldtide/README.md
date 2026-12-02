@@ -1,11 +1,12 @@
-# GOLD TIDE — A Citrine Bay Story
+# GOLD TIDE — A Dubai Story
 
-An original open-world crime action game that runs in the browser. It is built from the GOLD TIDE master design
-document ([`docs/GOLD_TIDE_master_prompt.md`](docs/GOLD_TIDE_master_prompt.md)): two leads, Camila "Cami" Ortega and
-Wade Harlan, work the coast of Solara, an invented Gulf state, and get pulled into the hunt for a hard drive called
-the Tide Ledger.
+An open-world crime action game that runs in the browser, set in **Dubai**. The city comes from the developer's
+Blender model (`dubai_city.blend`); the game is built from the GOLD TIDE master design document
+([`docs/GOLD_TIDE_master_prompt.md`](docs/GOLD_TIDE_master_prompt.md)): two leads, Camila "Cami" Ortega and Wade
+Harlan, get pulled into the hunt for a hard drive called the Tide Ledger.
 
-All places, people, companies, brands, radio stations and music are invented. Nothing comes from an existing game.
+The story was first written for an invented city called Solara; its places now sit on matching parts of Dubai
+(see below). The people, companies, brands, radio stations and music are invented.
 
 ## Play
 
@@ -25,11 +26,12 @@ laptops and phones.
 
 ## What is in this build (0.1.0)
 
-- **Solara:** a 10 × 12 km map (with sea) of 12 regions and 54 districts: the Citrine Bay downtown towers and the
-  elevated Loop, brick Westyard, the canal wards, Little Cartagena, the beach cities of Amber Shore, the Iron Dock
-  port, the Reach mangroves, the Heatridge pinelands, the Saffron Keys island chain and the Saffron Span. 108
-  landmarks, a tide that moves the water level, day and night, and 16 weather states including squalls that close the
-  Span and ground helicopters.
+- **Dubai, from your Blender file:** about 18 × 8.5 km of city between the Gulf and the desert — the Burj Khalifa
+  and Downtown, the Dubai Mall and the lake, Business Bay and its canal, Sheikh Zayed Road with its towers and the
+  metro, DIFC and the Museum of the Future, Zabeel and the Dubai Frame, Al Quoz, Jumeirah and its beaches, the Burj
+  Al Arab and Jumeirah Beach Hotel, Media City, the Marina with the Cayan Tower, Palm Jumeirah and Atlantis — plus
+  the Al Qudra desert with the Autodrome. 24 districts, about 40 named roads, 1,700 palms, lit windows at night, a tide,
+  and 16 weather states.
 - **Two leads** with their own homes, skills and money; switch between them after mission 3. The other one becomes
   your partner: follow, wait, meet at the pin, get in the car, and revive when downed.
 - **95 vehicles** from the design catalog: 61 cars and trucks, 8 motorcycles, 2 bicycles, 14 boats, 6 helicopters and
@@ -42,12 +44,12 @@ laptops and phones.
 - **The story so far: all 18 Act 1 missions**, from *Guava and Debt* to *July Is a Month*, with branching choices,
   stealth, tails, chases, escorts, races, photos and fights, checkpoints, fail reasons and a debrief. Acts 2 to 4 are
   listed in the phone's Story app with their design summaries and marked as not built yet.
-- **Things to do:** Night Line street races (6 routes, nights only), Pine Flat legal races, 10 stunt jumps, taxi
-  shifts, courier jobs, fishing at 5 piers, 24 cats to find, 40 Tide Tokens, Solara Postcards from photo mode, and
+- **Things to do:** Night Line street races (6 Dubai routes, nights only), Autodrome legal races, 10 desert stunt jumps, taxi
+  shifts, courier jobs, fishing at 5 jetties and quays, 24 cats to find, 40 Tide Tokens, postcards of 31 Dubai sights from photo mode, and
   random world events (a mugging, a breakdown, a lost dog, a gator in a pool, the Rooster Mayor, a street performer…).
 - **Places:** safehouses (sleep, save, stash cash), clinics, police lobbies (pay a fine), food, guns, clothes, car
-  dealers, respray garages, City Impound, Sunloft stores (shop or rob), the metro, the Amber Pier ferry, boat rentals
-  and helicopter charters.
+  dealers, respray garages, City Impound, Sunloft stores (shop or rob), seven Red Line metro stops, a water taxi
+  from Jumeirah to Atlantis, boat rentals at the Marina and the canal, and helicopter charters (one at the Burj Al Arab).
 - **The phone:** messages, contacts, story, evidence board, challenges, map, weather and tide, wallet, garage,
   property, Night Line, radio, camera.
 - **15 radio stations** whose music is generated live in the browser in each station's style, with DJ breaks, ads and
@@ -81,7 +83,7 @@ No build step: `index.html` loads Three.js r169 from a CDN through an import map
 | Folder | What lives there |
 |---|---|
 | `src/core/` | events, fixed 60 Hz clock and time of day, seeded random streams, settings, input actions, saves, spatial grids, interactions, strings |
-| `src/world/` | terrain from coastline polygons, the road graph and its meshes, the city builder, landmarks, sky, water and tide, weather, particles, pathfinding |
+| `src/world/` | terrain from the coastline, the road graph and its meshes, the Dubai city loader (`dubai_city.js`), the Solara-to-Dubai map (`solara_to_dubai.js`), sky, water and tide, weather, particles, pathfinding |
 | `src/actors/` | the human model, characters, the player, camera, pedestrians, combat AI, the partner |
 | `src/vehicles/` | vehicle physics (cars, bikes, boats, helicopters, planes), models, traffic |
 | `src/combat/`, `src/wanted/` | weapons and damage; the wanted service and police |
@@ -89,7 +91,8 @@ No build step: `index.html` loads Three.js r169 from a CDN through an import map
 | `src/activities/`, `src/economy/`, `src/game/` | side content, money, places and shops, game flow, discovery, stats, garage, photo mode |
 | `src/ui/`, `src/audio/` | HUD, menus, map and GPS, phone, dialogue, touch controls; synthesized sound and the radio |
 | `data/catalog/` | catalogs generated from the design document by `tools/import_design_doc.py` |
-| `data/missions/`, `data/world/`, `data/tunables/`, `data/localization/` | Act 1 missions as data, map layout, tuning numbers, English strings |
+| `assets/dubai/`, `data/world/dubai_data.js` | the Dubai city, made from the Blender file by `tools/export_dubai_blend.py` and `tools/import_dubai.py` |
+| `data/missions/`, `data/world/`, `data/tunables/`, `data/localization/` | Act 1 missions as data, the Dubai layout (`layout.js`; `layout_solara.js` is the story's original map), tuning numbers, English strings |
 
 Missions are data: each one is a list of steps (`goto`, `talk`, `choice`, `chase`, `tail`, `race`, `photo`, `fight`,
 `escort`, `stealth_begin`, …) that `src/missions/missions.js` runs. See `docs/DESIGN_DECISIONS.md` for why things are
@@ -102,3 +105,37 @@ built the way they are, `docs/IMPLEMENTATION_LOG.md` for what each phase added a
 Chromium, runs JavaScript in the page and saves screenshots. Its folder also has the mission autopilot, which plays all
 18 Act 1 missions end to end, and checks for mission positions and free-roam activities. See
 `.claude/skills/run-goldtide/SKILL.md`.
+
+## Updating the city from Blender
+
+```bash
+blender -b dubai_city.blend --python goldtide/tools/export_dubai_blend.py -- /tmp/dubai
+python3 goldtide/tools/import_dubai.py /tmp/dubai
+```
+
+The first command (Blender 4.2 or newer) writes the city model in 1 km chunks with Draco compression, the palms,
+the collision boxes (one per building), road centerlines rebuilt from the road surface, and the land and water
+outlines. The second turns them into `assets/dubai/` and `data/world/dubai_data.js`, names the roads and lists the
+sights. Materials are matched by name in `src/world/dubai_city.js` (`LOOKS`), because the file's textures live in
+folders that are not part of the game.
+
+## How Solara became Dubai
+
+| Story area (Solara) | Dubai |
+|---|---|
+| Little Cartagena (Camila's home) | Al Quoz |
+| Citrine Bay core, canal wards | Downtown Dubai and Business Bay |
+| Lantern Row (night market) | DIFC and Trade Centre |
+| Amber Shore (beaches, Ocean Avenue) | Jumeirah beaches and Umm Suqeim |
+| North Palisades (estates) | Jumeirah |
+| Iron Dock (port, Westyard) | Port Rashid and Al Karama |
+| White Heron (suburbs, stadium) | Al Barsha and Sports City |
+| CSU campus | Media City and Internet City |
+| Mangrove Reach | Dubai Marina |
+| Gulfveil (industry) | Jebel Ali |
+| Saffron Keys | Palm Jumeirah |
+| Ridge County (Wade's home, Pine Flat Speedway) | Al Qudra desert and the Autodrome |
+
+Each story position keeps its relative place inside its area (`src/world/solara_to_dubai.js`), then moves to the
+nearest reachable spot: out of the water, out of buildings, and onto a street when it lands deep inside a block.
+Mission dialogue still uses some Solara names.
