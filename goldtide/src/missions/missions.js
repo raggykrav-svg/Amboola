@@ -10,9 +10,13 @@ import { CombatBrain } from '../actors/combat_ai.js';
 import { LANDMARK_POS } from '../../data/world/layout.js';
 import { registerStrings, t } from '../core/i18n.js';
 import { clamp, wrapAngle } from '../core/math.js';
+import { translateData } from '../world/solara_to_dubai.js';
+import { VEH_BY_ID } from '../vehicles/vehicle.js';
 
 export class MissionService {
   constructor(game, defs) {
+    // the story's places were written for Solara: translate them onto Dubai once
+    for (const d of defs) translateData(d);
     this.g = game; this.defs = new Map(defs.map(d => [d.id, d]));
     for (const d of defs) registerStrings(Object.fromEntries(Object.entries(d.lines || {}).map(([k, v]) => [`${d.id}.${k}`, Array.isArray(v) ? v[1] : v])));
     this.done = new Set(); this.active = null; this.tracked = null;
@@ -53,7 +57,7 @@ export class MissionService {
     x += spec.dx || 0; z += spec.dz || 0;
     // fixed places are authored by hand: nudge any that landed inside a building out to its wall (cached)
     if (spec.poi || spec.lm || (spec.x !== undefined && !spec.npc && !spec.veh)) {
-      if (!spec._snap) { const q = g.world.snapOut(x, z); spec._snap = [q.x, q.z]; }
+      if (!spec._snap) { const q = g.world.reachable(x, z, !!spec.water); spec._snap = [q.x, q.z]; }
       x = spec._snap[0]; z = spec._snap[1];
     }
     out.x = x; out.z = z; out.y = spec.y ?? y ?? g.world.standAt(x, z).y;
@@ -313,8 +317,11 @@ export class MissionService {
   }
   spawnVehicle(def) {
     const g = this.g, m = this.active;
-    const p = this.pos(def.at);
     const spec = typeof def.spec === 'function' ? def.spec(m.vars) : def.spec;
+    // boats start on the water
+    const boat = (def.water || VEH_BY_ID.get(spec)?.kind === 'boat') && def.at && !def.at.npc && !def.at.player;
+    if (boat && !def._waterAt) def._waterAt = { ...def.at, water: true, _snap: undefined };
+    const p = this.pos(boat ? def._waterAt : def.at);
     const v = g.vehicles.spawn(spec, p.x, p.z, def.yaw || 0, { paint: def.paint, mission: m.def.id, owner: def.owner || null, y: def.water ? undefined : p.y });
     v.keep = !!def.keep; v.locked = false; v.parked = !def.driver;
     m.vehicles.set(def.id, v);

@@ -98,6 +98,7 @@ export class Sky {
   }
   // weather: { cloud, storm, haze, fogDensity, darken } from the weather system
   update(hours, weather, camPos, timeSec) {
+    if (camPos) this.dome.position.set(camPos.x, 0, camPos.z); // the dome travels with the camera (Dubai is 20 km wide)
     const p = sample(hours, this.pal);
     const t = (hours - 6.4) / 13.2;
     const el = Math.sin(Math.PI * clamp(t, -0.15, 1.15));
@@ -122,7 +123,7 @@ export class Sky {
     const fog = this.scene.fog;
     fog.color.copy(p[7]).lerp(new THREE.Color('#8a949c'), storm * 0.7).lerp(this.u.horizon.value, 0.35);
     const far = this.drawDistance * lerp(1, 0.32, weather.fogDensity) * lerp(1, 0.6, storm) * lerp(1, 0.8, weather.haze);
-    fog.far = far; fog.near = Math.min(far * 0.08, 180);
+    fog.far = far; fog.near = Math.min(far * 0.12, 420);
     this.renderer.toneMappingExposure = lerp(0.88, 1.2, night) * weather.exposure;
     // refresh reflections every game half hour or when the weather moves
     if (Math.abs(hours - this.lastEnvHour) > 0.5 || Math.abs(cloud - this.lastEnvCloud) > 0.15) this.refreshEnv(hours, cloud);

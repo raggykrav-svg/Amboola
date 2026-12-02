@@ -1,5 +1,5 @@
 // Fast lookup of district (zone) and region at any point, from rectangles in data/world/layout.js.
-import { ZONES, REGION_RECTS, WORLD } from '../../data/world/layout.js';
+import { ZONES, REGION_RECTS, REGION_NAMES, WORLD } from '../../data/world/layout.js';
 import { DISTRICTS } from '../../data/catalog/districts.js';
 import { REGIONS } from '../../data/catalog/regions.js';
 
@@ -38,7 +38,9 @@ export class ZoneMap {
     const c = this._cell(x, z); const k = c < 0 ? -1 : this.regionIdx[c];
     return k >= 0 ? REGION_RECTS[k].id : null;
   }
-  districtName(id) { return this.districtInfo.get(id)?.name || ''; }
-  regionName(id) { return this.regionInfo.get(id)?.name?.replace(/^Region:\s*/, '') || ''; }
+  districtName(id) { return ZONES.find(z => z.id === id)?.name || this.districtInfo.get(id)?.name || ''; }
+  regionName(id) { return REGION_NAMES[id] || this.regionInfo.get(id)?.name?.replace(/^Region:\s*/, '') || ''; }
+  // number of distinct named districts (for the Challenges app)
+  get districtCount() { return new Set(ZONES.map(z => z.id)).size; }
   kitAt(x, z) { return this.zoneAt(x, z)?.kit || null; }
 }

@@ -157,9 +157,10 @@ export async function installSystems(game, params) {
   let titleT = 0;
   const titleCam = dt => {
     titleT += dt * 0.025;
-    const cx = 1300, cz = 350, R = 1050, cam = game.camera;
-    cam.position.set(cx + Math.cos(titleT) * R, 210, cz + Math.sin(titleT) * R);
-    cam.lookAt(cx, 40, cz);
+    // around the Burj Khalifa
+    const cx = 0, cz = 0, R = 1500, cam = game.camera;
+    cam.position.set(cx + Math.cos(titleT) * R, 260, cz + Math.sin(titleT) * R);
+    cam.lookAt(cx, 180, cz);
     if (cam.fov !== 48) { cam.fov = 48; cam.updateProjectionMatrix(); }
     game.world.terrainR?.warm?.(cam.position.x, cam.position.z);
   };

@@ -1,7 +1,7 @@
 // Activities and the world director (doc 5): collectibles (postcards, cats, tide tokens), stunt jumps, Night Line
 // street races, Pine Flat legal nights, taxi and courier jobs, fishing, random world events and the Challenges app.
 import * as THREE from 'three';
-import { RACES, RACE_FIELD, JUMPS, FISH, PIERS, CAT_COUNT, TOKEN_COUNT, EVENTS } from '../../data/activities/activities_data.js';
+import { RACES, RACE_FIELD, JUMPS, FISH, CAT_COUNT, TOKEN_COUNT, EVENTS } from '../../data/activities/activities_data.js';
 import { RANDOM_EVENTS } from '../../data/catalog/random_events.js';
 import { Rng } from '../core/rng.js';
 import { t } from '../core/i18n.js';
@@ -9,6 +9,7 @@ import { fmtMoney, clamp, resample, polyLength } from '../core/math.js';
 import { findRoute } from '../world/pathfind.js';
 import { randomLook } from '../actors/human_model.js';
 import { Character } from '../actors/character.js';
+import { SPEEDWAY_GATE as GATE, FISHING as PIERS } from '../../data/world/layout.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -19,6 +20,8 @@ export class Activities {
     this.job = null; this.event = null; this.eventCool = 60; this.fishing = null;
     game.save.register('activities', { save: () => ({ cats: [...this.cats], tokens: [...this.tokens], postcards: [...this.postcards], jumps: [...this.jumpsDone], races: [...this.racesWon], fish: this.fish, fares: this.fares, deliveries: this.deliveries, events: this.events }),
       load: s => { if (!s) return; this.cats = new Set(s.cats); this.tokens = new Set(s.tokens); this.postcards = new Set(s.postcards); this.jumpsDone = new Map(s.jumps); this.racesWon = new Set(s.races); Object.assign(this, { fish: s.fish || 0, fares: s.fares || 0, deliveries: s.deliveries || 0, events: s.events || 0 }); this.refreshVisuals(); } });
+    // fishing spots on quays are placed on the nearest dry edge of the water
+    this.piers = PIERS.map(p => p.quay ? game.world.quay(p.x, p.z) : p);
     this.placeCollectibles();
     this.buildRamps();
     this.registerInteractions();
@@ -67,15 +70,14 @@ export class Activities {
       const out = [];
       for (const cat of this.catList) if (!this.cats.has(cat.id) && Math.abs(cat.x - c.pos.x) < 4 && Math.abs(cat.z - c.pos.z) < 4)
         out.push({ x: cat.x, z: cat.z, y: cat.y, r: 2, priority: 3, label: () => t('prompt.petCat'), action: () => this.collectCat(cat) });
-      for (const p of PIERS) if (Math.abs(p.x - c.pos.x) < 8 && Math.abs(p.z - c.pos.z) < 8 && !this.fishing)
+      for (const p of this.piers) if (Math.abs(p.x - c.pos.x) < 8 && Math.abs(p.z - c.pos.z) < 8 && !this.fishing)
         out.push({ x: p.x, z: p.z, r: 6, priority: 2, label: () => t('prompt.fish'), action: () => this.startFishing() });
       if (c.vehicle && c.vehicle.driver === c && !this.job && c.vehicle.spec.seats >= 2 && (c.vehicle.spec.id === 'veh.taxi.bay' || c.vehicle.kind === 'car') && c.vehicle.speed < 1 && c.vehicle.spec.id === 'veh.taxi.bay')
         out.push({ x: c.pos.x, z: c.pos.z, r: 99, inVehicle: 'only', onFoot: false, priority: 1, key: 'interact', label: () => t('prompt.taxiShift'), action: () => this.startTaxi() });
       return out;
     });
     for (const p of g.world.pois.filter(q => q.type === 'store')) g.interact.add({ x: p.x, z: p.z + 2, r: 3, priority: 1, label: () => t('prompt.courier'), action: () => this.startCourier(p) });
-    const sp = { x: -2200, z: -3150 };
-    g.interact.add({ x: sp.x + 12, z: sp.z, r: 4, priority: 2, label: () => t('prompt.legalRace'), enabled: () => g.missions.done.has('mission.act1.13_pine_flat_reunion'), action: () => this.startLegalRace() });
+    g.interact.add({ x: GATE.x + 8, z: GATE.z, r: 4, priority: 2, label: () => t('prompt.legalRace'), enabled: () => g.missions.done.has('mission.act1.13_pine_flat_reunion'), action: () => this.startLegalRace() });
   }
   collectCat(cat) {
     this.cats.add(cat.id); this.catMeshes.get(cat.id).visible = false;
@@ -166,11 +168,11 @@ export class Activities {
   startLegalRace() {
     const g = this.g;
     if (!g.time.inWindow(18, 24)) { g.hud.toast(t('toast.legalClosed')); return; }
-    if (!g.economy.spend(150, 'Pine Flat entry')) { g.hud.toast(t('toast.noMoney')); return; }
-    const spot = g.world.findGround(-2240, -3150);
+    if (!g.economy.spend(150, 'Autodrome entry')) { g.hud.toast(t('toast.noMoney')); return; }
+    const spot = g.world.findGround(GATE.x - 20, GATE.z);
     const v = g.vehicles.spawn('veh.duro.sandspit', spot.x, spot.z, 0, { paint: '#1f618d' });
     g.player.enterVehicle(g.player.char, v, 0);
-    const def = { id: 'activity.legal_race', title: 'Pine Flat Legal Night', actLabel: 'Pine Flat Speedway', lead: null, start: { x: -2200, z: -3150 }, requires: ['__never__'], pay: 0, activity: true,
+    const def = { id: 'activity.legal_race', title: 'Autodrome Legal Night', actLabel: 'Dubai Autodrome', lead: null, start: { x: GATE.x, z: GATE.z, __dubai: true }, requires: ['__never__'], pay: 0, activity: true,
       lines: { race: ['', t('activity.raceObj')], f_race: ['', t('activity.raceLost')], f_down: ['', t('fail.down')], f_busted: ['', t('fail.busted')] },
       steps: [{ type: 'race', track: 'speedway', laps: 4, gates: 8, gateR: 22, finishPos: 6, obj: 'race', opponents: [0, 1, 2, 3].map(i => ({ spec: this.rng.pick(RACE_FIELD), skill: 0.82 + i * 0.03 })) }] };
     def.pay = vars => [0, 1800, 900, 450, 150, 100][vars.racePlace || 5] || 0;
@@ -319,8 +321,8 @@ export class Activities {
     const out = [];
     for (const r of RACES) out.push({ x: r.from[0], z: r.from[1], kind: 'activity', name: r.name, label: 'R', color: '#d6427e', closed: !this.raceOpen(r), desc: `${t('phone.nightline')} · ${r.hours[0]}:00-${r.hours[1]}:00 · ${fmtMoney(r.buyIn)}` });
     for (const j of this.ramps) out.push({ x: j.x, z: j.z, kind: 'activity', name: t('activity.jump'), label: 'J', color: this.jumpsDone.has(j.id) ? '#555' : '#9b8cff' });
-    for (const p of PIERS) out.push({ x: p.x, z: p.z, kind: 'activity', name: t('activity.fishing'), label: 'f', color: '#5ab4e6' });
-    out.push({ x: -2200, z: -3150, kind: 'activity', name: 'Pine Flat Legal Nights', label: 'L', color: '#e8a33a', closed: !this.g.time.inWindow(18, 24) });
+    for (const p of this.piers) out.push({ x: p.x, z: p.z, kind: 'activity', name: t('activity.fishing'), label: 'f', color: '#5ab4e6' });
+    out.push({ x: GATE.x, z: GATE.z, kind: 'activity', name: 'Autodrome Legal Nights', label: 'L', color: '#e8a33a', closed: !this.g.time.inWindow(18, 24) });
     return out;
   }
   nightLineHtml() {
@@ -331,7 +333,7 @@ export class Activities {
     const rows = [
       [t('ch.story'), `${g.missions.done.size} / 18`], [t('ch.postcards'), `${this.postcards.size} / ${g.world.markers.length}`], [t('ch.cats'), `${this.cats.size} / ${CAT_COUNT}`],
       [t('ch.tokens'), `${this.tokens.size} / ${TOKEN_COUNT}`], [t('ch.jumps'), `${this.jumpsDone.size} / ${this.ramps.length}`], [t('ch.races'), `${this.racesWon.size} / ${RACES.length}`],
-      [t('ch.districts'), `${g.discovery.districts.size} / 54`], [t('ch.landmarks'), `${g.discovery.landmarks.size} / ${g.world.markers.length}`], [t('ch.fares'), this.fares], [t('ch.deliveries'), this.deliveries], [t('ch.fish'), this.fish], [t('ch.events'), this.events],
+      [t('ch.districts'), `${g.discovery.districts.size} / ${g.world.zones.districtCount}`], [t('ch.landmarks'), `${g.discovery.landmarks.size} / ${g.world.markers.length}`], [t('ch.fares'), this.fares], [t('ch.deliveries'), this.deliveries], [t('ch.fish'), this.fish], [t('ch.events'), this.events],
     ];
     return `<div class="ph-list">${rows.map(([k, v]) => `<div class="ph-item"><div class="s">${esc(k)}</div><div class="t">${esc(v)}</div></div>`).join('')}</div>`;
   }

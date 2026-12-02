@@ -37,7 +37,7 @@ export class Stats {
       [t('stats.foot')]: km(s.foot), [t('stats.drive')]: km(s.drive), [t('stats.swim')]: km(s.swim), [t('stats.top')]: Math.round(s.top) + ' mph',
       [t('stats.earned')]: fmtMoney(s.earned), [t('stats.spent')]: fmtMoney(s.spent), [t('stats.shots')]: s.shots, [t('stats.takedowns')]: s.takedowns,
       [t('stats.heat')]: s.maxHeat, [t('stats.clinic')]: s.deaths, [t('stats.arrests')]: s.arrests, [t('stats.crashes')]: s.crashes,
-      [t('ch.districts')]: `${g.discovery.districts.size} / 54`, [t('ch.landmarks')]: `${g.discovery.landmarks.size} / ${g.world.markers.length}`,
+      [t('ch.districts')]: `${g.discovery.districts.size} / ${g.world.zones.districtCount}`, [t('ch.landmarks')]: `${g.discovery.landmarks.size} / ${g.world.markers.length}`,
     };
   }
 }

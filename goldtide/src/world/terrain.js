@@ -1,14 +1,13 @@
-// Terrain: a baked heightmap (8 m cells) made from the coastline, waterways, hills and region shapes,
+// Terrain: a baked heightmap (8 m cells) of Dubai: the Gulf shore and the Palm from the Blender city, the canal, the
+// Marina and the Burj lake carved out, flat city ground, beaches on the Gulf and dunes in the desert,
 // then flattened under roads. Rendered as 256 m chunks with a near and a far level of detail.
 import * as THREE from 'three';
-import { WORLD, MAINLAND, ISLANDS, WATERWAYS, HILLS, SANDBAR, FLATS } from '../../data/world/layout.js';
+import { WORLD, MAINLAND, ISLANDS, WATERWAYS, HILLS, SANDBAR, FLATS, URBAN, GROUND_Y } from '../../data/world/layout.js';
 import { GROUNDS, KITS } from '../../data/world/kits.js';
 import { clamp, lerp, smoothstep, fbm, valueNoise, segClosest } from '../core/math.js';
 
 const R = WORLD.res;
 export const CHUNK = 256;
-const STEEP_REGIONS = new Set(['region.citrine_core', 'region.iron_dock', 'region.little_cartagena', 'region.csu', 'region.lantern_row']);
-const BEACH_REGIONS = new Set(['region.amber_shore', 'region.saffron_keys']);
 
 export class Terrain {
   constructor(zones) {
@@ -57,6 +56,10 @@ export class Terrain {
     this._fillPoly(MAINLAND, 1);
     this.islandBase = new Map();
     for (const isl of ISLANDS) this._fillPoly(isl.poly, 1);
+    // the built-up city (ground color, flat land); everything else on land is desert or beach
+    const keep = this.land; this.land = this.urban = new Uint8Array(this.W * this.H);
+    this._fillPoly(URBAN, 1);
+    this.land = keep;
   }
   _capsules(pts, rad, fn) {
     for (let s = 1; s < pts.length; s++) {
@@ -74,6 +77,14 @@ export class Terrain {
     this.riverDist = new Float32Array(this.W * this.H).fill(1e9);
     this.riverWall = new Uint8Array(this.W * this.H);
     for (const w of WATERWAYS) {
+      if (w.polys) { // a carved basin: fill its polygons with water and measure the banks for seawalls
+        const keep = this.land, mask = new Uint8Array(this.W * this.H); this.land = mask;
+        for (const poly of w.polys) this._fillPoly(poly, 1);
+        this.land = keep;
+        for (let k = 0; k < mask.length; k++) if (mask[k]) { this.land[k] = 0; this.kind[k] = 1; }
+        for (const poly of w.polys) this._capsules([...poly, poly[0]], 0, (k, d) => { if (d < this.riverDist[k]) { this.riverDist[k] = d; this.riverWall[k] = 1; } });
+        continue;
+      }
       const rad = w.width / 2;
       this._capsules(w.pts, rad, (k, d) => {
         const e = d - rad;
@@ -110,30 +121,12 @@ export class Terrain {
     pass(this.dSea, k => this.land[k] === 0);
     pass(this.dLand, k => this.land[k] === 1);
   }
-  // Base land height for a point by region (before coast shaping).
-  _base(x, z, region) {
-    let h = 2.3;
-    switch (region) {
-      case 'region.mangrove': h = 0.55 + fbm(x / 160, z / 160, 3, 7) * 0.9 - 0.15; break;
-      case 'region.gulfveil': h = 1.9 + valueNoise(x / 300, z / 300, 3) * 0.6; break;
-      case 'region.heatridge': {
-        const n = fbm(x / 900, z / 900, 4, 11);
-        h = 3 + Math.pow(n, 1.6) * 34 + valueNoise(x / 120, z / 120, 5) * 1.2;
-        // fade the rolling hills down toward the Loop so the suburbs stay flat
-        h = lerp(2.4, h, smoothstep(-2560, -3300, z));
-        break;
-      }
-      case 'region.white_heron': h = 2.3 + valueNoise(x / 400, z / 400, 9) * 0.5; break;
-      case 'region.saffron_keys': h = 1.6 + valueNoise(x / 90, z / 90, 13) * 0.8; break;
-      case 'region.north_palisades': h = 2.6; break;
-      default: h = 2.3;
-    }
-    for (const hl of HILLS) {
-      const d = Math.hypot(x - hl.x, z - hl.z) / hl.r;
-      if (d < 1) {
-        const t = d < hl.plateau ? 1 : 1 - smoothstep(hl.plateau, 1, d);
-        h += hl.h * t;
-      }
+  // Base land height: Dubai is flat; the desert south of the city rolls into low dunes.
+  _base(x, z, k) {
+    let h = GROUND_Y;
+    if (!this.urban[k] && z > 2900) {
+      const t = smoothstep(2950, 3600, z);
+      h += t * (Math.pow(fbm(x / 420, z / 300, 4, 11), 1.5) * 9 + valueNoise(x / 60, z / 60, 5) * 0.6);
     }
     return h;
   }
@@ -141,28 +134,16 @@ export class Terrain {
     const W = this.W, H = this.H;
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const k = j * W + i, x = this.cx(i), z = this.cz(j);
-      const region = this.zones.regionAt(x, z);
-      const steep = STEEP_REGIONS.has(region), beach = BEACH_REGIONS.has(region);
-      const marsh = region === 'region.mangrove';
       if (this.land[k]) {
-        const base = this._base(x, z, region);
+        const base = this._base(x, z, k);
         const d = this.dSea[k];
         let h;
-        const nearRiver = this.riverDist[k] < 24;
-        if (nearRiver && this.riverWall[k]) { h = base; this.kind[k] = 3; }
-        else if (steep && !nearRiver) { h = d < 6 ? lerp(-1.5, base, d / 6) : base; this.kind[k] = 3; }
-        else if (beach) { const bw = 70; h = d < bw ? lerp(0.15, base, smoothstep(0, bw, d)) : base; this.kind[k] = 2; }
-        else if (marsh) { h = d < 30 ? lerp(-0.2, base, d / 30) : base; this.kind[k] = 4; }
-        else { const bw = 30; h = d < bw ? lerp(0.2, base, smoothstep(0, bw, d)) : base; this.kind[k] = d < bw ? 2 : 0; }
+        if (this.riverDist[k] < 24 && this.riverWall[k]) { h = base; this.kind[k] = 3; } // quays and seawalls
+        else { const bw = 22; h = d < bw ? lerp(0.15, base, smoothstep(0, bw, d)) : base; this.kind[k] = d < bw ? 2 : 0; }
         this.h[k] = h;
       } else {
         const d = this.dLand[k];
-        let depth;
-        if (this.kind[k] === 1) depth = this.riverWall[k] ? 3.2 : Math.min(2.4, 0.6 + d * 0.08);
-        else if (marsh) depth = Math.min(3, 0.5 + d * 0.02);
-        else if (beach) depth = Math.min(-WORLD.seaFloor, 0.4 + d * 0.022);
-        else if (steep) depth = Math.min(-WORLD.seaFloor, 4 + d * 0.03);
-        else depth = Math.min(-WORLD.seaFloor, 0.8 + d * 0.035);
+        const depth = this.kind[k] === 1 ? 3.2 : Math.min(-WORLD.seaFloor, 0.6 + d * 0.03);
         let h = -depth;
         if (this.sandbar[k] > h) h = this.sandbar[k];
         this.h[k] = h;
@@ -236,21 +217,16 @@ export class Terrain {
   // ---------------------------------------------------------------- rendering
   groundColor(x, z, h, k, out) {
     const zone = this.zones.zoneAt(x, z);
-    const region = this.zones.regionAt(x, z);
-    let hex;
-    if (zone) hex = GROUNDS[KITS[zone.kit]?.ground] || GROUNDS.lawn;
-    else if (region === 'region.heatridge') hex = valueNoise(x / 260, z / 260, 21) > 0.55 ? GROUNDS.pasture : '#6b7444';
-    else if (region === 'region.mangrove') hex = GROUNDS.marsh;
-    else if (region === 'region.gulfveil') hex = '#8f8c66';
-    else hex = GROUNDS.lawn;
-    out.set(hex);
-    const n = valueNoise(x / 23, z / 23, 3) * 0.16 + valueNoise(x / 7, z / 7, 4) * 0.06 - 0.1;
+    const C = this._cols || (this._cols = { urban: new THREE.Color('#a59d8f'), plaza: new THREE.Color('#b8ae9e'), lawn: new THREE.Color('#5f8a45'),
+      sand: new THREE.Color('#d9bf8c'), dune: new THREE.Color('#e0c08a'), beach: new THREE.Color('#ead7a8'), wet: new THREE.Color('#b9a57a'), bed: new THREE.Color('#6f6a52') });
+    const g = zone?.ground || 'sand';
+    if (this.urban[k]) out.copy(g === 'lawn' ? C.lawn : g === 'plaza' ? C.plaza : g === 'sand' ? C.beach : C.urban);
+    else out.copy(z > 2900 ? C.dune : C.sand);
+    const n = valueNoise(x / 23, z / 23, 3) * 0.12 + valueNoise(x / 7, z / 7, 4) * 0.05 - 0.08;
     out.offsetHSL(0, 0, n);
-    const beachy = this.kind[k] === 2 && (BEACH_REGIONS.has(region) || this.dSea[k] < 26);
-    if (h < 1.6 && beachy) out.lerp(this._sand || (this._sand = new THREE.Color('#e3d2a6')), smoothstep(1.6, 0.9, h));
-    if (h < 0.6) out.lerp(this._wet || (this._wet = new THREE.Color('#b9a57a')), smoothstep(0.6, -0.2, h) * 0.7);
-    if (h < -0.4) out.lerp(this._bed || (this._bed = new THREE.Color('#6f6a52')), smoothstep(-0.4, -4, h));
-    if (this.kind[k] === 4 && h < 1.2) out.lerp(this._mud || (this._mud = new THREE.Color('#4a4a30')), 0.35);
+    if (this.kind[k] === 2 && h < 2.2) out.lerp(C.beach, smoothstep(2.2, 1.2, h));
+    if (h < 0.6) out.lerp(C.wet, smoothstep(0.6, -0.2, h) * 0.7);
+    if (h < -0.4) out.lerp(C.bed, smoothstep(-0.4, -4, h));
     return out;
   }
   buildChunk(ci, cj, step) {

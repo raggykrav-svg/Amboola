@@ -1,12 +1,11 @@
-// World: builds Solara (terrain, roads, city, landmarks, water, sky, weather visuals) and answers spatial queries
+// World: builds Dubai (terrain, roads, the Blender city, water, sky, weather visuals) and answers spatial queries
 // for gameplay: ground height (terrain, roads, bridges, piers, roofs), water, district, region, road name.
 import * as THREE from 'three';
 import { ZoneMap } from './zones.js';
 import { Terrain, TerrainRenderer } from './terrain.js';
 import { RoadNetwork } from './roads.js';
 import { buildRoadMeshes, buildLightPools } from './road_meshes.js';
-import { CityBuilder } from './city.js';
-import { LandmarkBuilder } from './landmarks.js';
+import { DubaiCity, DubaiLandmarks } from './dubai_city.js';
 import { makePropLibrary, PropSet } from './props.js';
 import { Sky } from './sky.js';
 import { Water } from './water.js';
@@ -14,7 +13,7 @@ import { RainRenderer } from './weather.js';
 import { StaticColliders } from '../core/spatial.js';
 import { setAnisotropy } from './textures.js';
 import { BATCH_CHUNK } from './batcher.js';
-import { POIS } from '../../data/world/layout.js';
+import { POIS, WORLD } from '../../data/world/layout.js';
 
 export class World {
   constructor(game) {
@@ -39,17 +38,15 @@ export class World {
     this.propLib = makePropLibrary(this.matsShared = {});
     this.props = new PropSet(this.propLib);
     progress(0.35, 'load.city'); await tick();
-    this.city = new CityBuilder(this);
-    this.landmarks = new LandmarkBuilder(this, this.city);
-    t('reserve', () => this.landmarks.reserveAll());
-    t('zonesBuild', () => this.city.buildZones(q.name));
-    progress(0.55, 'load.landmarks'); await tick();
-    t('landmarks', () => this.landmarks.buildAll());
-    t('countryside', () => this.city.buildCountryside(q.name));
+    this.city = new DubaiCity(this);
+    await this.city.load();
+    t('colliders', () => this.city.addColliders());
+    this.landmarks = new DubaiLandmarks(this);
     progress(0.7, 'load.meshes'); await tick();
     const rm = t('roadMeshes', () => buildRoadMeshes(this.roads, this.terrain, this.scene, this.props, this.colliders));
     this.roadMats = rm.mats; this.signalHeads = rm.signalHeads;
     this.lampSpots.push(...rm.lampSpots);
+    t('doors', () => this.city.makeDoors());
     this.cityMeshes = t('cityMeshes', () => this.city.build(this.scene));
     this.propsByType = t('props', () => this.props.build(this.scene));
     this.propMeshes = this.props.meshes;
@@ -63,7 +60,7 @@ export class World {
     this.signals = this.makeSignalLamps();
     this.chunkObjs = [...this.cityMeshes, ...this.propMeshes, ...rm.meshes, ...this.pools.meshes];
     for (const m of this.chunkObjs) if (m.userData.chunk) { const [ci, cj] = m.userData.chunk.split(':').map(Number); m.userData.cx = (ci + 0.5) * BATCH_CHUNK; m.userData.cz = (cj + 0.5) * BATCH_CHUNK; }
-    this.pois = POIS;
+    this.pois = t('pois', () => this.placePois(POIS));
     this.doors = this.city.doors;
     this.markers = this.landmarks.markers;
     progress(1, 'load.done');
@@ -156,6 +153,39 @@ export class World {
     const p = { x, y: this.standAt(x, z).y, z };
     for (let k = 0; k < 4; k++) { if (!this.colliders.resolveCircle(p, 0.7, 1.7)) break; p.y = this.standAt(p.x, p.z).y; }
     return p;
+  }
+  // Nearest terrain cell that is land (wet = false) or water (wet = true), searching square rings outward.
+  nearestCell(x, z, wantWet, maxR = 900, test = null) {
+    const T = this.terrain, R = WORLD.res, i0 = Math.round((x - WORLD.x0) / R), j0 = Math.round((z - WORLD.z0) / R);
+    for (let n = 0; n <= maxR / R; n++) for (let di = -n; di <= n; di++) for (let dj = -n; dj <= n; dj++) {
+      if (Math.max(Math.abs(di), Math.abs(dj)) !== n) continue;
+      const i = i0 + di, j = j0 + dj; if (i < 0 || j < 0 || i >= T.W || j >= T.H) continue;
+      const k = j * T.W + i, land = T.land[k] === 1;
+      if (land === !wantWet && (!test || test(k, T.cx(i), T.cz(j)))) return { x: T.cx(i), z: T.cz(j), k };
+    }
+    return null;
+  }
+  // A place a person can reach on foot or by car: out of the water, near a street when deep inside a city block,
+  // and out of buildings. Water places (boats) go the other way: onto the nearest water.
+  reachable(x, z, water = false) {
+    if (water) { const w = this.standAt(x, z).wet ? null : this.nearestCell(x, z, true, 900, k => this.terrain.dLand[k] > 12); return w ? { x: w.x, z: w.z } : { x, z }; }
+    if (this.standAt(x, z).wet) { const d = this.nearestCell(x, z, false, 900, k => this.terrain.dSea[k] > 4); if (d) { x = d.x; z = d.z; } }
+    const T = this.terrain, i = Math.round((x - WORLD.x0) / WORLD.res), j = Math.round((z - WORLD.z0) / WORLD.res);
+    if (T.urban[j * T.W + i]) {
+      const n = this.roads.nearestEdge(x, z, 70);
+      if (!n) { const m = this.roads.nearestEdge(x, z, 400); if (m) { const p = this.roads.pointOnEdge(m.edge, m.s, m.edge.halfW + Math.max(1.5, m.edge.side * 0.6)); x = p.x; z = p.z; } }
+    }
+    const q = this.snapOut(x, z);
+    return { x: q.x, z: q.z };
+  }
+  // A dry spot on a quay or beach right next to water (docks, ferries).
+  quay(x, z) {
+    const c = this.nearestCell(x, z, false, 900, k => this.terrain.dSea[k] <= 10);
+    if (!c) return this.reachable(x, z);
+    const q = this.snapOut(c.x, c.z); return { x: q.x, z: q.z };
+  }
+  placePois(list) {
+    return list.map(p => { const q = p.near === 'quay' || p.type === 'dock' || p.type === 'ferry' ? this.quay(p.x, p.z) : this.reachable(p.x, p.z); return { ...p, x: Math.round(q.x * 10) / 10, z: Math.round(q.z * 10) / 10 }; });
   }
   // A safe spot on the ground near (x, z) for spawning or respawning: on land or a pier, not inside a building.
   findGround(x, z, radius = 40) {
