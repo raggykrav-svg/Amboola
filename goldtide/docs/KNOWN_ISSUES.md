@@ -37,6 +37,6 @@ What is missing or rough in build 0.1.0 (2026-12-02). Fixed items move to the bo
   so they could never be lost, and a mission photo that also opened Photo Mode.
 - 2026-12-02 (`0a11261`): throwing your last grenade after buying a melee weapon left an empty item in hand and
   crashed; pepper fog and the extinguisher could not fire; loading a save dropped the melee weapon.
-- 2026-12-02: on the Mid and High presets most of the screen could go black near the horizon. Terrain skirts had
+- 2026-12-02 (`27e9be0`): on the Mid and High presets most of the screen could go black near the horizon. Terrain skirts had
   zero-length normals (two-sided triangles cancel out), which became NaN pixels that the bloom pass spread. Stars
   below the horizon could also divide by zero.
