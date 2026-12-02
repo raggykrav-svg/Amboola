@@ -1,0 +1,191 @@
+// World: builds Solara (terrain, roads, city, landmarks, water, sky, weather visuals) and answers spatial queries
+// for gameplay: ground height (terrain, roads, bridges, piers, roofs), water, district, region, road name.
+import * as THREE from 'three';
+import { ZoneMap } from './zones.js';
+import { Terrain, TerrainRenderer } from './terrain.js';
+import { RoadNetwork } from './roads.js';
+import { buildRoadMeshes, buildLightPools } from './road_meshes.js';
+import { CityBuilder } from './city.js';
+import { LandmarkBuilder } from './landmarks.js';
+import { makePropLibrary, PropSet } from './props.js';
+import { Sky } from './sky.js';
+import { Water } from './water.js';
+import { RainRenderer } from './weather.js';
+import { StaticColliders } from '../core/spatial.js';
+import { setAnisotropy } from './textures.js';
+import { BATCH_CHUNK } from './batcher.js';
+import { POIS } from '../../data/world/layout.js';
+
+export class World {
+  constructor(game) {
+    this.game = game;
+    this.scene = game.scene;
+    this.animated = [];
+    this.lampSpots = [];
+    this.stadiumLights = [];
+    this.timings = {};
+  }
+  async build(progress = () => {}) {
+    const t = (k, f) => { const s = performance.now(); const r = f(); this.timings[k] = Math.round(performance.now() - s); return r; };
+    const tick = () => new Promise(r => setTimeout(r, 0));
+    const q = this.game.quality;
+    setAnisotropy(q.name === 'low' ? 2 : 8);
+    progress(0.05, 'load.terrain'); await tick();
+    this.zones = t('zones', () => new ZoneMap());
+    this.terrain = t('terrain', () => new Terrain(this.zones));
+    progress(0.2, 'load.roads'); await tick();
+    this.roads = t('roads', () => new RoadNetwork(this.terrain));
+    this.colliders = new StaticColliders();
+    this.propLib = makePropLibrary(this.matsShared = {});
+    this.props = new PropSet(this.propLib);
+    progress(0.35, 'load.city'); await tick();
+    this.city = new CityBuilder(this);
+    this.landmarks = new LandmarkBuilder(this, this.city);
+    t('reserve', () => this.landmarks.reserveAll());
+    t('zonesBuild', () => this.city.buildZones(q.name));
+    progress(0.55, 'load.landmarks'); await tick();
+    t('landmarks', () => this.landmarks.buildAll());
+    t('countryside', () => this.city.buildCountryside(q.name));
+    progress(0.7, 'load.meshes'); await tick();
+    const rm = t('roadMeshes', () => buildRoadMeshes(this.roads, this.terrain, this.scene, this.props, this.colliders));
+    this.roadMats = rm.mats; this.signalHeads = rm.signalHeads;
+    this.lampSpots.push(...rm.lampSpots);
+    this.cityMeshes = t('cityMeshes', () => this.city.build(this.scene));
+    this.propsByType = t('props', () => this.props.build(this.scene));
+    this.propMeshes = this.props.meshes;
+    this.pools = buildLightPools(this.lampSpots, this.scene);
+    progress(0.82, 'load.terrainMesh'); await tick();
+    this.terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+    this.terrainR = t('terrainMesh', () => new TerrainRenderer(this.terrain, this.scene, this.terrainMat));
+    this.sky = new Sky(this.game.renderer, this.scene);
+    this.water = new Water(this.scene, this.terrain);
+    this.rain = new RainRenderer(this.scene, q.rainDrops);
+    this.signals = this.makeSignalLamps();
+    this.chunkObjs = [...this.cityMeshes, ...this.propMeshes, ...rm.meshes, ...this.pools.meshes];
+    for (const m of this.chunkObjs) if (m.userData.chunk) { const [ci, cj] = m.userData.chunk.split(':').map(Number); m.userData.cx = (ci + 0.5) * BATCH_CHUNK; m.userData.cz = (cj + 0.5) * BATCH_CHUNK; }
+    this.pois = POIS;
+    this.doors = this.city.doors;
+    this.markers = this.landmarks.markers;
+    progress(1, 'load.done');
+    console.info('[world] build ms', this.timings, 'buildings', this.city.buildings.length, 'colliders', this.colliders.list.length);
+  }
+  makeSignalLamps() {
+    const max = 600;
+    const geo = new THREE.BoxGeometry(0.28, 0.28, 0.08);
+    const mat = new THREE.MeshBasicMaterial({ toneMapped: false });
+    const im = new THREE.InstancedMesh(geo, mat, max);
+    im.count = 0; im.frustumCulled = false;
+    im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
+    this.scene.add(im);
+    return { im, max, near: [], refreshAt: 0 };
+  }
+  updateSignals(cam, simTime) {
+    const S = this.signals;
+    if (simTime > S.refreshAt) {
+      S.refreshAt = simTime + 1;
+      S.near = this.signalHeads.filter(h => Math.abs(h.x - cam.x) < 320 && Math.abs(h.z - cam.z) < 320).slice(0, S.max / 3);
+    }
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
+    let n = 0;
+    for (const h of S.near) {
+      const st = this.roads.signalState(h.node, simTime);
+      const mine = st.go === h.link.group;
+      const lamp = mine ? (st.amber ? 1 : 2) : 0; // 0 red, 1 amber, 2 green
+      e.set(0, h.facing, 0); q.setFromEuler(e);
+      for (let k = 0; k < 3; k++) {
+        p.set(h.x + Math.sin(h.facing) * 0.18, h.y + 0.35 - k * 0.35, h.z + Math.cos(h.facing) * 0.18);
+        m.compose(p, q, s); S.im.setMatrixAt(n, m);
+        const on = k === lamp;
+        c.set(k === 0 ? '#ff2a1f' : k === 1 ? '#ffb31a' : '#2bff6a').multiplyScalar(on ? 2.2 : 0.08);
+        S.im.setColorAt(n, c); n++;
+      }
+    }
+    S.im.count = n;
+    S.im.instanceMatrix.needsUpdate = true; S.im.instanceColor.needsUpdate = true;
+  }
+
+  // A vehicle knocked a lamp post over: remove its collider and instance, throw some debris.
+  breakPole(c, v) {
+    if (c.dead) return;
+    c.dead = true;
+    const d = c.data || {};
+    const group = (this.propsByType[d.prop] || []).find(g => g.ck === d.ck);
+    if (group) {
+      const z = new THREE.Matrix4().makeScale(0, 0, 0);
+      for (const m of group.meshes) { m.setMatrixAt(d.idx, z); m.instanceMatrix.needsUpdate = true; }
+    }
+    this.game.fx?.emit('spark', c.x, c.y0 + 1, c.z, 12, 0.5);
+    this.game.fx?.emit('debris', c.x, c.y0 + 2, c.z, 6, 0.5, [v.vel.x * 0.4, 3, v.vel.z * 0.4]);
+    this.game.events.emit('world:poleDown', { x: c.x, z: c.z, v });
+  }
+  // ---------------------------------------------------------------- queries
+  // Ground under (x, z) for an actor whose feet are at yRef: the highest walkable surface at or below yRef + step.
+  groundAt(x, z, yRef = 1e9, step = 1.1, out = {}) {
+    const th = this.terrain.height(x, z);
+    let y = th, type = 'terrain';
+    const d = this.roads.deckAt(x, z, yRef, step);
+    if (d > y - 0.3) { y = Math.max(y, d); type = d > th + 1.5 ? 'deck' : 'road'; }
+    const top = this.colliders.topAt(x, z, yRef, 0.3, step);
+    if (top > y) { y = top; type = 'roof'; }
+    out.y = y; out.type = type; out.terrain = th;
+    out.water = this.water ? this.water.level : 0;
+    out.wet = out.water > y + 0.05;
+    return out;
+  }
+  waterLevel() { return this.water ? this.water.level : 0; }
+  districtAt(x, z) { return this.zones.zoneAt(x, z)?.id || null; }
+  regionAt(x, z) { return this.zones.regionAt(x, z); }
+  placeName(x, z) {
+    const d = this.districtAt(x, z);
+    if (d) return this.zones.districtName(d);
+    const r = this.regionAt(x, z);
+    return r ? this.zones.regionName(r) : 'Open water';
+  }
+  // A safe spot on the ground near (x, z) for spawning or respawning: on land, not inside a building.
+  findGround(x, z, radius = 40) {
+    for (let r = 0; r <= radius; r += 3) for (let a = 0; a < 6.28; a += r ? 0.7 / Math.max(1, r / 6) : 7) {
+      const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      const g = this.groundAt(px, pz, this.terrain.height(px, pz) + 1.5);
+      if (g.y < this.waterLevel() + 0.2) continue;
+      const p = { x: px, y: g.y, z: pz };
+      if (this.colliders.resolveCircle(p, 0.6, 1.7)) continue;
+      return { x: px, y: g.y, z: pz };
+    }
+    return { x, y: this.groundAt(x, z).y, z };
+  }
+
+  // ---------------------------------------------------------------- per frame
+  update(dt, simTime, cam, time, weather, quality) {
+    const vis = weather.visual();
+    const { night } = this.sky.update(time.hours, vis, cam, simTime);
+    this.water.update(simTime, this.sky, vis, time.totalHours);
+    this.rain.update(simTime, cam, weather, night);
+    this.terrainR.update(cam.x, cam.z, 2);
+    // chunk visibility by distance (buildings far, props nearer)
+    const far = quality.drawDistance, propFar = quality.propDistance;
+    for (const m of this.chunkObjs) {
+      const ud = m.userData; if (ud.cx === undefined) continue;
+      const d = Math.hypot(ud.cx - cam.x, ud.cz - cam.z) - 360;
+      m.visible = d < (m.isInstancedMesh ? propFar : far);
+    }
+    // night lighting: windows, storefronts, lamps, neon, light pools
+    const lightsOn = time.nightFactor();
+    const wet = weather.wet;
+    for (const [k, mat] of Object.entries(this.city.mats)) {
+      if (k.startsWith('fac_')) mat.emissiveIntensity = night * 1.05;
+      else if (k === 'store') mat.emissiveIntensity = night * 1.2;
+      else if (k === 'neon') mat.emissiveIntensity = 0.55 + night * 2.4;
+      else if (k === 'billboard') mat.emissiveIntensity = 0.12 + night * 0.7;
+      else if (k === 'lm_glow') mat.color.setScalar(0.6 + night * 1.4);
+    }
+    this.matsShared.lampGlass.emissiveIntensity = lightsOn * 3;
+    this.pools.mat.opacity = lightsOn * (0.55 + wet * 0.35);
+    for (const [k, mat] of Object.entries(this.roadMats)) {
+      if (k.startsWith('road_') || k === 'xing') { mat.roughness = 0.92 - wet * 0.62; mat.metalness = wet * 0.15; mat.color.setScalar(1 - wet * 0.35); }
+    }
+    this.terrainMat.roughness = 0.95 - wet * 0.3;
+    for (const a of this.animated) a.update(dt, simTime, night);
+    this.updateSignals(cam, simTime);
+    this.night = night;
+  }
+}
