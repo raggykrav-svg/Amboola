@@ -6,7 +6,7 @@ const P = {
   dockGate: { x: -1000, z: 1060 }, office: { x: -950, z: 1530 }, lot: { x: -1260, z: 1180 }, overpass: { x: -1000, z: 1440 },
   tacos: { poi: 'shop.tacos' }, inez: { poi: 'story.inez_shop' }, alley: { x: 900, z: 700 }, aurelia: { poi: 'story.aurelia_campus' },
   westyard: { x: -2020, z: 1215 }, parts: { poi: 'story.parts_store' }, market: { x: 1660, z: -480 }, metroLedger: { poi: 'metro.ledger' },
-  lotC: { x: -1150, z: -1250 }, stands: { x: -1470, z: -1020 }, palomaDock: { x: 2640, z: 4500 }, club: { poi: 'story.solara_club' },
+  lotC: { x: -1150, z: -1250 }, stands: { x: -1470, z: -1020 }, palomaDock: { x: 2600, z: 4498 }, club: { poi: 'story.solara_club' },
   impound: { x: -1650, z: 1380 }, visitor: { x: -2760, z: -880 }, csu: { poi: 'dock.csu' }, archMarket: { x: 720, z: 1260 },
   courthouse: { x: 1120, z: -300 }, fishWharf: { x: 300, z: 1660 }, spit: { x: -260, z: 2860 }, hospital: { x: 850, z: -560 },
   cinder: { poi: 'story.club_cinder' },
@@ -417,7 +417,7 @@ m('07_night_market_ears', {
     { type: 'talk', label: 'crew', say: ['crew1'] },
     { type: 'stealth_end' },
     { type: 'choice', prompt: 'q_crew', options: [{ text: 'cr_bribe', cost: 300, say: ['bribe_ok'], next: 'out' }, { text: 'cr_flee', next: 'flee' }, { text: 'cr_wade', say: ['wade_cart'], next: 'out' }] },
-    { type: 'npc', label: 'flee', set: { cr1: { behavior: 'follow' }, cr2: { behavior: 'follow' } } },
+    { type: 'npc', label: 'flee', set: { cr1: { behavior: 'pursue' }, cr2: { behavior: 'pursue' } } },
     { type: 'lose_tail', npcs: ['cr1', 'cr2'], dist: 60, time: 5, obj: 'o_escape' },
     { type: 'goto', label: 'out', at: { x: 1620, z: -380 }, r: 14, obj: 'o_escape' },
     { type: 'checkpoint' },
@@ -482,7 +482,7 @@ m('09_span_run', {
   steps: [
     { type: 'goto', at: P.palomaDock, r: 25, obj: 'o_span' },
     { type: 'talk', say: ['keys'] },
-    { type: 'spawn', npcs: [{ id: 'lou', cast: 'lourdes', at: { x: 2630, z: 4505 }, protected: true }] },
+    { type: 'spawn', npcs: [{ id: 'lou', cast: 'lourdes', at: { x: 2602, z: 4508 }, protected: true }] },
     { type: 'goto', at: { npc: 'lou' }, r: 5, onFoot: true, obj: 'o_find' },
     { type: 'talk', npc: 'lou', say: ['lou1', 'storm'] },
     { type: 'npc', set: { lou: { behavior: 'escort' } } },
@@ -541,7 +541,7 @@ m('10_bright_green', {
     { type: 'talk', say: ['voss1'] },
     { type: 'choice', prompt: 'q_voss', options: [{ text: 'v_talk', say: ['voss2'], next: 'out' }, { text: 'v_kitchen', next: 'kitchen' }] },
     { type: 'stealth_end', label: 'kitchen' },
-    { type: 'npc', set: { pw1: { behavior: 'follow' }, pw2: { behavior: 'follow' } } },
+    { type: 'npc', set: { pw1: { behavior: 'pursue' }, pw2: { behavior: 'pursue' } } },
     { type: 'lose_tail', npcs: ['pw1', 'pw2'], dist: 70, time: 5, obj: 'o_out' },
     { type: 'stealth_end', label: 'out' },
     { type: 'enter_vehicle', veh: 'getaway', obj: 'o_out' },
@@ -622,7 +622,7 @@ m('12_boardwalk_ghosts', {
     { type: 'spawn', npcs: [{ id: 'p1', cast: 'palladium', at: { x: -2700, z: -850 } }, { id: 'p2', cast: 'palladium', at: { x: -2705, z: -860 } }],
       vehicles: [{ id: 'skiff', spec: 'veh.boat.ranger', at: { x: -2960, z: -1160 }, yaw: 0, water: true }] },
     { type: 'talk', say: ['pw1', 'sam4', 'pw2'] },
-    { type: 'npc', set: { p1: { behavior: 'follow' }, p2: { behavior: 'follow' }, samir: { behavior: 'escort' } } },
+    { type: 'npc', set: { p1: { behavior: 'pursue' }, p2: { behavior: 'pursue' }, samir: { behavior: 'escort' } } },
     { type: 'checkpoint' },
     { type: 'choice', prompt: 'q_where', options: [{ text: 's_csu', set: { samir_at: 'csu' }, next: 'csu' }, { text: 's_stilt', set: { samir_at: 'stilt' }, next: 'stilt' }] },
     { type: 'escort', label: 'csu', npc: 'samir', to: { poi: 'dock.csu' }, r: 14, obj: 'o_deliver' },
@@ -745,7 +745,7 @@ m('15_the_lawyer_who_smiles', {
 }),
 // ---------------------------------------------------------------------------------------------- 16
 m('16_cinder_spit', {
-  title: 'Cinder Spit', subtitle: 'A spoil island off the port, night', lead: null, leadName: 'Either lead (boat)', partner: true, start: { poi: 'dock.fishhouse', dx: -6 }, requires: ['mission.act1.15_the_lawyer_who_smiles', 'mission.act1.13_pine_flat_reunion'], time: [21, 4], pay: 2200, ghostBonus: 600, allowSwitch: true,
+  title: 'Cinder Spit', subtitle: 'A spoil island off the port, night', lead: null, leadName: 'Either lead (boat)', partner: true, start: { poi: 'dock.fishhouse' }, requires: ['mission.act1.15_the_lawyer_who_smiles', 'mission.act1.13_pine_flat_reunion'], time: [21, 4], pay: 2200, ghostBonus: 600, allowSwitch: true,
   lines: {
     q_boat: ['', 'Choose a boat'], b_skiff: ['', 'Harbor Skiff (quiet)'], b_work: ['', 'Port Workboat (sturdy)'], b_jet: ['', 'Cinder Jet (reckless)'],
     o_boat: ['', 'Get in the boat'], o_island: ['', 'Approach Cinder Spit lights-out'],

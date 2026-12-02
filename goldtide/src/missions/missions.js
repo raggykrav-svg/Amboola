@@ -51,7 +51,12 @@ export class MissionService {
     else if (spec.player) { const c = g.player.char; x = c.pos.x; z = c.pos.z; }
     else { x = spec.x; z = spec.z; }
     x += spec.dx || 0; z += spec.dz || 0;
-    out.x = x; out.z = z; out.y = spec.y ?? y ?? g.world.groundAt(x, z, g.world.terrain.height(x, z) + 2).y;
+    // fixed places are authored by hand: nudge any that landed inside a building out to its wall (cached)
+    if (spec.poi || spec.lm || (spec.x !== undefined && !spec.npc && !spec.veh)) {
+      if (!spec._snap) { const q = g.world.snapOut(x, z); spec._snap = [q.x, q.z]; }
+      x = spec._snap[0]; z = spec._snap[1];
+    }
+    out.x = x; out.z = z; out.y = spec.y ?? y ?? g.world.standAt(x, z).y;
     return out;
   }
   npc(id) { return this.active?.npcs.get(id); }
@@ -329,9 +334,12 @@ export class MissionService {
         case 'cower': I.cower = true; break;
         case 'follow': case 'escort': {
           if (n.behavior === 'escort' && me.vehicle && !n.vehicle) { const seat = g.player.freeSeat(me.vehicle); const dv = Math.hypot(me.vehicle.pos.x - n.pos.x, me.vehicle.pos.z - n.pos.z); if (seat > 0 && dv < 6) { g.player.enterVehicle(n, me.vehicle, seat); break; } if (dv < 40) { I.mx = me.vehicle.pos.x - n.pos.x; I.mz = me.vehicle.pos.z - n.pos.z; I.speed = 4.5; break; } }
-          if (d > 3) { I.mx = dx; I.mz = dz; I.speed = d > 10 ? 5.5 : 3.6; I.sprint = d > 10; if (d > 80) { const s = g.world.findGround(me.pos.x - 3, me.pos.z - 3); n.pos.set(s.x, s.y, s.z); } }
+          // friendly followers catch up if left far behind; hostile ones never teleport
+          if (d > 3) { I.mx = dx; I.mz = dz; I.speed = d > 10 ? 5.5 : 3.6; I.sprint = d > 10; if (d > 80 && !n.hostile) { const s = g.world.findGround(me.pos.x - 3, me.pos.z - 3); n.pos.set(s.x, s.y, s.z); } }
           break;
         }
+        // on-foot pursuit: a little slower than a sprinting lead, so it can be outrun or broken by a car
+        case 'pursue': { if (d > 1.8) { I.mx = dx; I.mz = dz; I.speed = d > 8 ? (n.def.pursueSpeed || 5.1) : 3.4; I.sprint = d > 8; } else I.faceYaw = Math.atan2(dx, dz); break; }
         case 'goto': { const goal = n.goal || n.home; const gx = goal.x - n.pos.x, gz = goal.z - n.pos.z, gd = Math.hypot(gx, gz); if (gd > 1.2) { I.mx = gx; I.mz = gz; I.speed = n.runTo ? 5.5 : 1.6; } else if (d < 8) I.faceYaw = Math.atan2(dx, dz); break; }
         case 'flee': { I.mx = -dx; I.mz = -dz; I.speed = n.def.fleeSpeed || 5.6; I.sprint = true; break; }
         case 'patrol': {

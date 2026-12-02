@@ -141,12 +141,28 @@ export class World {
     const r = this.regionAt(x, z);
     return r ? this.zones.regionName(r) : 'Open water';
   }
-  // A safe spot on the ground near (x, z) for spawning or respawning: on land, not inside a building.
+  // Where a person would stand at (x, z): the terrain or street (not a roof or an overpass), or, over water,
+  // a pier or bridge deck. wet = only water here.
+  standAt(x, z) {
+    const wl = this.waterLevel();
+    const g = this.groundAt(x, z, this.terrain.height(x, z) + 1.5);
+    if (g.y >= wl + 0.2) return { y: g.y, wet: false };
+    const d = this.roads.deckAt(x, z, 1e9);
+    if (d > wl + 0.2) return { y: this.groundAt(x, z, d + 0.3).y, wet: false };
+    return { y: g.y, wet: true };
+  }
+  // Push a hand-placed point out of buildings and walls to the nearest free spot outside them.
+  snapOut(x, z) {
+    const p = { x, y: this.standAt(x, z).y, z };
+    for (let k = 0; k < 4; k++) { if (!this.colliders.resolveCircle(p, 0.7, 1.7)) break; p.y = this.standAt(p.x, p.z).y; }
+    return p;
+  }
+  // A safe spot on the ground near (x, z) for spawning or respawning: on land or a pier, not inside a building.
   findGround(x, z, radius = 40) {
     for (let r = 0; r <= radius; r += 3) for (let a = 0; a < 6.28; a += r ? 0.7 / Math.max(1, r / 6) : 7) {
       const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-      const g = this.groundAt(px, pz, this.terrain.height(px, pz) + 1.5);
-      if (g.y < this.waterLevel() + 0.2) continue;
+      const g = this.standAt(px, pz);
+      if (g.wet) continue;
       const p = { x: px, y: g.y, z: pz };
       if (this.colliders.resolveCircle(p, 0.6, 1.7)) continue;
       return { x: px, y: g.y, z: pz };
