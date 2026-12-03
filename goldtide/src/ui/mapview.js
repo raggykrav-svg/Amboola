@@ -53,7 +53,26 @@ export class MapView {
     const loop = () => { if (!this.el) return; this.draw(); requestAnimationFrame(loop); };
     loop();
   }
-  close() { if (!this.el) return; this.el.remove(); this.el = null; removeEventListener('resize', this._resize); this.g.setBlock('map', false); }
+  // After a conversation: open the map framed on the player and the next destination, with a card naming it.
+  focus(target, line) {
+    if (!target) return;
+    this.open();
+    const g = this.g, p = g.player.char.pos;
+    this.cx = (p.x + target.x) / 2; this.cz = (p.z + target.z) / 2;
+    const span = Math.max(Math.abs(target.x - p.x) / (this.cv.width * 0.6), Math.abs(target.z - p.z) / (this.cv.height * 0.45), 1e-6);
+    this.zoom = Math.min(2.5, Math.max(0.18, SCALE / span));
+    this.cz += this.cv.height * 0.13 * SCALE / this.zoom; // keep both ends above the card at the bottom
+    const d = Math.hypot(target.x - p.x, target.z - p.z);
+    const dist = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`;
+    const card = document.createElement('div'); card.className = 'map-next';
+    card.innerHTML = `<div class="txt"><div class="who">${t('map.next')}</div><div class="line"></div><div class="dist">${t('map.away', { d: dist })}</div></div><button class="convo-next">${t('map.gotIt')} <kbd>Space</kbd></button>`;
+    card.querySelector('.line').textContent = line || '';
+    card.querySelector('button').onclick = () => this.close();
+    this.el.appendChild(card);
+    this.focused = true;
+  }
+  update() { if (this.focused && this.el && (this.g.input.pressed('skip') || this.g.input.pressed('interact'))) { this.g.input.consume('skip'); this.g.input.consume('interact'); this.close(); } }
+  close() { this.focused = false; if (!this.el) return; this.el.remove(); this.el = null; removeEventListener('resize', this._resize); this.g.setBlock('map', false); }
   resize() { if (!this.cv) return; this.cv.width = innerWidth; this.cv.height = innerHeight; }
   toWorld(sx, sy) { return { x: this.cx + (sx - this.cv.width / 2) * SCALE / this.zoom, z: this.cz + (sy - this.cv.height / 2) * SCALE / this.zoom }; }
   toScreen(x, z) { return [(x - this.cx) / SCALE * this.zoom + this.cv.width / 2, (z - this.cz) / SCALE * this.zoom + this.cv.height / 2]; }
@@ -108,6 +127,9 @@ export class MapView {
       ctx.globalAlpha = 1;
       this.shown.push({ ...it, sx, sy });
     }
+    // the mission objective (gold pin)
+    const tg = g.missions?.active?.target;
+    if (tg && g.missions.active.step) { const [sx, sy] = this.toScreen(tg.x, tg.z); ctx.fillStyle = '#e8a33a'; ctx.strokeStyle = '#12110f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy - 16, 8, Math.PI * 0.8, Math.PI * 2.2); ctx.lineTo(sx, sy); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#12110f'; ctx.beginPath(); ctx.arc(sx, sy - 16, 3, 0, Math.PI * 2); ctx.fill(); }
     // waypoint, partner, player
     if (g.waypoint) { const [sx, sy] = this.toScreen(g.waypoint.x, g.waypoint.z); ctx.fillStyle = '#d6427e'; ctx.beginPath(); ctx.moveTo(sx, sy - 10); ctx.lineTo(sx + 8, sy); ctx.lineTo(sx, sy + 10); ctx.lineTo(sx - 8, sy); ctx.fill(); }
     const pc = g.partner?.char;

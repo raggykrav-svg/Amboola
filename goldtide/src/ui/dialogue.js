@@ -4,8 +4,40 @@ import { t } from '../core/i18n.js';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class Dialogue {
-  constructor(game) { this.g = game; this.queue = null; this.choiceEl = null; this.lineT = 0; this.cur = null; this.resolve = null; }
-  get busy() { return !!this.queue || !!this.choiceEl; }
+  constructor(game) { this.g = game; this.queue = null; this.choiceEl = null; this.lineT = 0; this.cur = null; this.resolve = null; this.convo = null; }
+  get busy() { return !!this.queue || !!this.choiceEl || !!this.convo; }
+  // A face-to-face talk: the game pauses and every line stays on screen in a conversation box until the player
+  // moves on (Space, Enter, E, a click or a tap), so nothing a person says can be missed.
+  talk(lines) {
+    if (this.queue) this.finish();
+    if (this.convo) this.closeTalk();
+    if (!lines.length) return Promise.resolve();
+    const g = this.g;
+    const el = document.createElement('div'); el.className = 'convo'; el.setAttribute('role', 'dialog');
+    el.innerHTML = `<div class="convo-lines" aria-live="polite"></div><button class="convo-next"></button>`;
+    document.getElementById('hud').appendChild(el);
+    el.addEventListener('click', () => this.advance());
+    g.setBlock('talk', true); g.dialogueOpen = true; g.input.releaseLock?.();
+    return new Promise(res => { this.convo = { lines, i: 0, el, res }; this.advance(); });
+  }
+  advance() {
+    const c = this.convo; if (!c) return;
+    if (c.i >= c.lines.length) return this.closeTalk();
+    const l = c.lines[c.i++], box = c.el.querySelector('.convo-lines');
+    box.querySelectorAll('.cl').forEach(e => e.classList.add('old'));
+    const row = document.createElement('p'); row.className = 'cl';
+    row.innerHTML = (l.who ? `<span class="who">${esc(l.who)}</span>` : '') + esc(l.text);
+    box.appendChild(row); box.scrollTop = box.scrollHeight;
+    c.el.querySelector('.convo-next').innerHTML = (c.i < c.lines.length ? t('talk.next') : t('talk.done')) + ' <kbd>Space</kbd>';
+    this.g.audio?.voice(l.who, l.text);
+    this.g.events.emit('dialogue:line', l);
+  }
+  closeTalk() {
+    const c = this.convo; if (!c) return;
+    c.el.remove(); this.convo = null;
+    this.g.dialogueOpen = !!this.choiceEl; this.g.setBlock('talk', false);
+    c.res();
+  }
   // lines: [{ who, text, d }] -> Promise resolved when finished
   play(lines) {
     if (this.queue) this.finish();
@@ -28,6 +60,11 @@ export class Dialogue {
     r?.();
   }
   update(dt) {
+    if (this.convo) {
+      const I = this.g.input;
+      for (const a of ['skip', 'interact']) if (I.pressed(a)) { I.consume(a); this.advance(); break; }
+      return;
+    }
     if (this.queue || this.cur) {
       this.lineT -= dt;
       if (this.g.input.pressed('skip') && !this.choiceEl && this.cur) { this.g.input.consume('skip'); this.lineT = 0; }

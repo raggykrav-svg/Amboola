@@ -10,6 +10,12 @@ const P = { x: 0, y: 0, z: 0 };
 const near = (M, spec, r) => { const c = M.g.player.char, p = M.pos(spec, P); return Math.hypot(p.x - c.pos.x, p.z - c.pos.z) < r; };
 // talking from a car is allowed: a car's center cannot get as close to someone as a person can
 const talkR = (M, s) => (s.r || 4) + (M.g.player.char.vehicle || M.npc(s.npc)?.vehicle ? 5 : 0);
+// Talking to someone face to face opens the conversation box (every line stays until the player moves on); then
+// the map shows where to go next (missions.setTarget). Lines with nobody to face stay subtitles.
+const talkTo = (M, s) => {
+  if (!s.npc) return M.g.dialogue.play(lineList(M, s.say));
+  return M.g.dialogue.talk(lineList(M, s.say)).then(() => { M.showNextOnMap = true; });
+};
 const lineList = (M, keys) => (keys || []).map(k => { const l = M.line(k); return { who: l.who, text: l.text }; });
 
 export const STEP = {
@@ -35,13 +41,13 @@ export const STEP = {
   talk: {
     enter(M, s, st) {
       if (s.npc) { const n = M.npc(s.npc); if (n && !near(M, { npc: s.npc }, talkR(M, s))) { st.approach = true; M.setTarget({ npc: s.npc }); return; } }
-      st.p = M.g.dialogue.play(lineList(M, s.say)).then(() => (st.done = true));
+      st.p = talkTo(M, s).then(() => (st.done = true));
     },
     update(M, s, st) {
       if (st.approach) {
         if (!M.npc(s.npc)?.alive) return 'done';
         M.pos({ npc: s.npc }, M.active.target);
-        if (near(M, { npc: s.npc }, talkR(M, s))) { st.approach = false; M.setTarget(null); M.g.dialogue.play(lineList(M, s.say)).then(() => (st.done = true)); }
+        if (near(M, { npc: s.npc }, talkR(M, s))) { st.approach = false; M.setTarget(null); talkTo(M, s).then(() => (st.done = true)); }
         return;
       }
       if (s.npc) { const n = M.npc(s.npc), c = M.g.player.char; if (n && !c.vehicle) n.intent.faceYaw = Math.atan2(c.pos.x - n.pos.x, c.pos.z - n.pos.z); }

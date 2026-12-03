@@ -210,6 +210,7 @@ export class MissionService {
   cleanupSoft() { const m = this.active; if (!m) return; if (m.step) STEP[m.step.type]?.exit?.(this, m.step, m.st); m.step = null; m.timer = null; m.stealth = null; this.g.hud.setMeter(null); this.g.cameraRig.setShot(null); this.g.cutscene = false; }
   cleanup() {
     const g = this.g, m = this.active; if (!m) return;
+    this.showNextOnMap = false;
     if (m.step) STEP[m.step.type]?.exit?.(this, m.step, m.st);
     m.step = null;
     for (const n of m.npcs.values()) { if (n.vehicle) g.player.exitVehicle(n, true); g.characters.remove(n); }
@@ -291,6 +292,12 @@ export class MissionService {
     if (!spec) { m.target = null; this.g.markers.remove('m:obj'); return; }
     m.target = this.pos(spec, m.target || {});
     if (marker) this.g.markers.set('m:obj', { x: m.target.x, z: m.target.z, y: m.target.y, kind: 'objective' });
+    // after a conversation, the map opens on the next place to go (unless it is right here)
+    if (this.showNextOnMap) {
+      this.showNextOnMap = false;
+      const p = this.g.player.char.pos;
+      if (marker && this.g.config.get('mapAfterTalk') !== false && Math.hypot(m.target.x - p.x, m.target.z - p.z) > 60) this.g.mapView.focus(m.target, this.g.hud.objective?.line || '');
+    }
   }
   suppressWanted(c) { return this.active?.def.quietCrimes?.includes(c.type) && this.active.step?.quiet; }
   contactLine(who) { const d = [...this.defs.values()].find(d => d.contactLines?.[who]); return d ? d.contactLines[who] : null; }

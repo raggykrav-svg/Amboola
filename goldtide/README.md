@@ -57,6 +57,9 @@ laptops and phones.
   property, Night Line, radio, camera.
 - **15 radio stations** whose music is generated live in the browser in each station's style, with DJ breaks, ads and
   news interruptions during chases and storms.
+- **Conversations:** when you reach someone in a mission, everything they say stays on screen in a box, and the game
+  waits until you press Space, Enter or E (or click). After that, the map opens on the next place to go, with
+  the route and the distance.
 - **Accessibility:** subtitles on by default with speaker names and sizes, colorblind palettes, high contrast, reduced
   flashing, aim assist levels, remappable keys, hold times, no timed dialogue choices, and difficulty for wanted
   levels and combat.

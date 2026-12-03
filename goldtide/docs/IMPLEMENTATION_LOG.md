@@ -3,6 +3,18 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-03 · build 0.3.1 · conversations and the next destination
+
+- Talking to someone face to face in a mission (`talk` steps that name an NPC) now opens a conversation box
+  (`dialogue.talk`). Every line stays on screen, older lines dimmed, and the game pauses until the player presses
+  Space, Enter or E or clicks Continue. Lines with nobody to face (radio, phone) are still timed subtitles.
+- After that conversation, when the next objective is more than 60 m away, the full map opens framed on the player
+  and the destination (`mapView.focus`), with the GPS route, a gold objective pin, and a card naming the objective
+  and its distance. Space, E, M, Esc or "Got it" closes it.
+- The full map now always shows the current objective as a gold pin.
+- Autopilot: clicks through conversations and closes the map. All 18 missions pass with choices 0 and 1
+  (35–39 conversations and 11–14 map openings per run); the free-roam suite passes.
+
 ## 2026-12-02 · build 0.3.0 · the developer's vehicles
 
 `hypercar.blend`, `police_car.blend` and `motogp.blend` replace every car, police car and bike.

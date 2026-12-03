@@ -22,6 +22,8 @@
       if (ok) { ok.click(); return; }
       const fail = document.querySelector('.modal.fail, .modal .fail');
       if (fail) { const reason = fail.querySelector('p')?.textContent; AP.fails.push({ id: M._lastFailed?.id, reason, step: AP.lastKey }); (fail.querySelector('[data-a=cp]') || fail.querySelector('[data-a=re]')).click(); return; }
+      if (G.mapView.isOpen) { AP.mapFocus = (AP.mapFocus || 0) + (G.mapView.focused ? 1 : 0); G.mapView.close(); }
+      if (G.dialogue.convo) { AP.talks = (AP.talks || 0) + 1; G.dialogue.advance(); return; }
       if (G.dialogue.choiceEl) { G.dialogue.pick(Math.min(AP.choice, G.dialogue.choiceN - 1)); return; }
       if (G.dialogue.cur) G.dialogue.lineT = 0;
       const m = M.active;

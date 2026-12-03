@@ -118,6 +118,16 @@ kbd { display: inline-block; min-width: 1.7em; padding: 2px 6px; border-radius: 
 .subs { position: absolute; left: 50%; bottom: 17%; transform: translateX(-50%); width: min(820px, 88vw); text-align: center; }
 .subs .line { display: inline-block; background: rgba(12,11,10,var(--sub-bg)); padding: 6px 14px; font: 500 var(--sub)/1.35 var(--f-ui); }
 .subs .who { color: var(--gold); font-weight: 800; letter-spacing: .06em; margin-right: 8px; font-size: .78em; text-transform: uppercase; }
+.convo { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); width: min(760px, calc(100vw - 32px)); background: var(--panel-2); border: 1px solid var(--rule); border-top: 3px solid var(--gold); padding: 14px 18px 12px; pointer-events: auto; cursor: pointer; display: flex; flex-direction: column; gap: 10px; }
+.convo-lines { max-height: min(42vh, 340px); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.convo .cl { margin: 0; font: 500 var(--sub)/1.4 var(--f-ui); }
+.convo .cl.old { color: var(--ink-3); font-size: calc(var(--sub) * .85); }
+.convo .who { display: block; color: var(--gold); font: 800 11px/1.3 var(--f-ui); letter-spacing: .14em; text-transform: uppercase; margin-bottom: 2px; }
+.convo .cl.old .who { color: var(--ink-3); }
+.convo-next { align-self: flex-end; background: var(--gold); color: var(--ink); border: 0; padding: 8px 14px; font: 800 12px/1 var(--f-ui); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+.map-next { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); background: var(--panel-2); border: 1px solid var(--rule); border-top: 3px solid var(--gold); padding: 14px 18px; display: flex; gap: 14px; align-items: center; }
+.map-next .who { color: var(--gold); font: 800 11px/1.3 var(--f-ui); letter-spacing: .14em; text-transform: uppercase; }
+.map-next .txt { flex: 1; } .map-next .line { font: 600 18px/1.3 var(--f-disp); margin-top: 4px; } .map-next .dist { color: var(--ink-3); font: 600 12px var(--f-ui); margin-top: 4px; }
 .choices { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; pointer-events: auto; min-width: min(520px, 90vw); }
 .choices button { text-align: left; background: var(--panel-2); border: 1px solid var(--rule); padding: 10px 14px; cursor: pointer; font: 500 16px var(--f-disp); display: flex; gap: 12px; align-items: center; }
 .choices button:hover, .choices button:focus-visible { border-color: var(--gold); outline: none; }

@@ -63,6 +63,7 @@ export const STRINGS_EN = {
   'set.reset': 'Reset this page', 'set.rebind': 'Press a key… (Esc cancels)', 'set.resetKeys': 'Reset keys',
   'map.title': 'Dubai', 'map.help': 'Click to set a waypoint · right-click to clear · scroll to zoom · drag to pan · M or Esc to close',
   'map.f.story': 'Story', 'map.f.activities': 'Activities', 'map.f.shops': 'Shops', 'map.f.property': 'Property', 'map.f.agencies': 'Police', 'map.f.places': 'Landmarks',
+  'talk.next': 'Continue', 'talk.done': 'Done', 'map.next': 'Next', 'map.gotIt': 'Got it', 'map.away': '{d} away',
   'map.waypoint': 'Waypoint set', 'map.tide': 'Tide {level} m',
   'phone.map': 'Map', 'phone.messages': 'Messages', 'phone.contacts': 'Contacts', 'phone.missions': 'Story', 'phone.evidence': 'Evidence', 'phone.challenges': 'Challenges',
   'phone.weather': 'Weather', 'phone.tide': 'Tide', 'phone.wallet': 'Wallet', 'phone.nightline': 'Night Line', 'phone.camera': 'Camera', 'phone.garage': 'Garage',

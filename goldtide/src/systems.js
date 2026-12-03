@@ -154,7 +154,7 @@ export async function installSystems(game, params) {
     keys,
   );
   // UI systems run every tick, paused or not
-  game.uiSystems = [game.flow, game.dialogue, game.photo];
+  game.uiSystems = [game.flow, game.dialogue, game.photo, game.mapView];
   // title backdrop: a slow orbit over the downtown towers
   let titleT = 0;
   const titleCam = dt => {
