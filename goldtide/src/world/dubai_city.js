@@ -7,7 +7,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GROUND_Y, DUBAI_LANDMARKS } from '../../data/world/layout.js';
 
 const BASE = new URL('../../assets/dubai/', import.meta.url).href;
-const DRACO = `https://cdn.jsdelivr.net/npm/three@0.${THREE.REVISION}.0/examples/jsm/libs/draco/gltf/`;
+const DRACO = new URL('../../vendor/three/examples/jsm/libs/draco/gltf/', import.meta.url).href; // served with the game (three.js r169)
 const TALL = 150; // chunks with towers this tall stay drawn at any distance (the skyline)
 
 // The Blender materials were texture-driven; the textures are not shipped, so each material gets a look by name:

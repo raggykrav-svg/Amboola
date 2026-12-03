@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Gold Tide</title>
-<meta name="description" content="GOLD TIDE: A Citrine Bay Story. An original open-world crime game in your browser: two partners, a coastal state called Solara, and a hard drive full of somebody else's secrets.">
+<meta name="description" content="GOLD TIDE: A Dubai Story. An original open-world crime game in your browser: two partners, the city of Dubai, and a hard drive full of somebody else's secrets.">
 <meta name="theme-color" content="#12110f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..700&family=Manrope:wght@400;500;600;700;800&display=swap">
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+  "three": "./vendor/three/build/three.module.js",
+  "three/addons/": "./vendor/three/examples/jsm/"
 } }
 </script>
 <style>
@@ -54,6 +54,7 @@ kbd { display: inline-block; min-width: 1.7em; padding: 2px 6px; border-radius: 
 .disclaimer { margin-top: 18px; font-size: 12px; color: var(--ink-3); max-width: 560px; }
 .progress { margin-top: 26px; width: min(420px, 80vw); height: 2px; background: var(--rule); }
 .progress > i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .25s; }
+.load-retry { margin-left: 10px; padding: 6px 14px; font: 700 12px var(--f-ui); letter-spacing: .1em; text-transform: uppercase; background: #e8a33a; color: #12110f; border: 0; border-radius: 3px; cursor: pointer; }
 .load-step { margin-top: 10px; font: 600 12px var(--f-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); }
 .title-menu { display: flex; flex-direction: column; gap: 4px; margin-top: 30px; align-items: flex-start; }
 .title-menu button { background: none; border: 0; padding: 6px 0; cursor: pointer; font: 600 clamp(22px, 2.6vw, 30px)/1.1 var(--f-disp); color: var(--paper-2); text-align: left; }
@@ -295,13 +296,39 @@ body.contrast { --panel: rgba(0,0,0,.92); --panel-2: #000; --ink-3: #cfc8bc; --r
 <div id="ui-layer"></div>
 <div id="loading">
   <h1 class="wordmark">GOLD <em>TIDE</em></h1>
-  <p class="subtitle">A Citrine Bay Story</p>
+  <p class="subtitle">A Dubai Story</p>
   <div class="progress"><i id="load-bar"></i></div>
   <div class="load-step" id="load-step">Waking up the coast…</div>
   <p class="disclaimer" id="disclaimer">This is a work of fiction. Places, people, and companies are invented.</p>
 </div>
 <div id="fps" class="hidden"></div>
 <noscript><p style="padding:2em">GOLD TIDE needs JavaScript and WebGL.</p></noscript>
+<script>
+// Loading guard: if the game cannot start (an old browser, no WebGL, a file that failed to download), say so and
+// offer a reload instead of sitting on the first loading line. src/main.js sets window.__gtStarted when it runs.
+(function () {
+  var step = document.getElementById('load-step'), shown = false;
+  function fail(msg) {
+    if (shown || document.getElementById('loading').classList.contains('hidden')) return;
+    shown = true;
+    step.innerHTML = '';
+    step.appendChild(document.createTextNode(msg + ' '));
+    var b = document.createElement('button'); b.textContent = 'Reload'; b.className = 'load-retry';
+    b.onclick = function () { location.reload(); }; step.appendChild(b);
+  }
+  window.__gtFail = fail;
+  if (!(HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) fail('This browser is too old for GOLD TIDE. Update it, or use a current Chrome, Edge, Firefox or Safari.');
+  try { var c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) fail('3D graphics (WebGL) are turned off or not available in this browser. Turn on hardware acceleration in its settings, or try another browser.'); } catch (e) {}
+  window.addEventListener('error', function (e) {
+    // a script that failed to download or run before the game started (a missing font or image is fine)
+    var tag = e.target && e.target.tagName;
+    if (tag && tag !== 'SCRIPT') return;
+    if (!window.__gtStarted || tag === 'SCRIPT') fail('The game could not start' + (e.message ? ' (' + e.message + ')' : '') + '. Check your connection and reload.');
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) { if (!window.__gtReady) fail('Loading failed' + (e.reason && e.reason.message ? ' (' + e.reason.message + ')' : '') + '. Check your connection and reload.'); });
+  setTimeout(function () { if (!window.__gtStarted) fail('This is taking too long: the game files did not arrive. Check your connection and reload.'); }, 45000);
+})();
+</script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

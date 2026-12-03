@@ -3,8 +3,7 @@
 //
 //   node .claude/skills/run-goldtide/driver.mjs [outDir] [stepsJSON]
 //
-// - Serves the repo at http://goldtide.test/ and three.js from a local `npm pack` copy (the sandbox proxy
-//   breaks the jsdelivr CDN for Chromium); Google Fonts are blocked.
+// - Serves the repo at http://goldtide.test/ (three.js r169 is in goldtide/vendor/); Google Fonts are blocked.
 // - SwiftShader software WebGL: frames are slow, so the page's own loop is paused (?test=1) and
 //   every screenshot is rendered on demand (goldtide.step + goldtide.render).
 // - Env: GT_Q=low|mid|high (default low), GT_VIEWPORT=1280x720, GT_MOBILE=1, GT_LOG=1 (echo console),
@@ -28,16 +27,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const require = createRequire(path.join(execSync('npm root -g').toString().trim(), 'noop.js'));
 const { chromium } = require('playwright');
 
-const html = fs.readFileSync(path.join(ROOT, 'goldtide/index.html'), 'utf8');
-const THREE_VER = html.match(/three@([\d.]+)\/build/)[1];
-const CACHE = process.env.AMBOOLA_CACHE || '/tmp/amboola-three';
-const THREE_DIR = path.join(CACHE, 'package');
-if (!fs.existsSync(path.join(THREE_DIR, 'build/three.module.js'))) {
-  fs.mkdirSync(CACHE, { recursive: true });
-  console.error(`[goldtide] fetching three@${THREE_VER} via npm pack…`);
-  execSync(`npm pack three@${THREE_VER} --silent && tar xzf three-${THREE_VER}.tgz`, { cwd: CACHE, stdio: 'inherit' });
-}
-const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.mjs': 'application/javascript', '.png': 'image/png', '.json': 'application/json', '.md': 'text/plain' };
+const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.mjs': 'application/javascript', '.png': 'image/png', '.json': 'application/json', '.md': 'text/plain' };
 const out = path.resolve(process.argv[2] || '/tmp/goldtide-shots');
 const steps = JSON.parse(process.argv[3] || JSON.stringify([{ shot: 'start' }]));
 fs.mkdirSync(out, { recursive: true });
@@ -53,10 +43,6 @@ page.on('console', m => {
   const t = m.text();
   if (process.env.GT_LOG) console.log('[page]', t);
   if ((m.type() === 'error' || m.type() === 'warning') && !/Failed to load resource|GPU stall|GL_CLOSE_PATH|swiftshader|KHR_parallel_shader_compile|ReadPixels|WebGL: INVALID|texImage/i.test(t)) errors.push(m.type() + ': ' + t);
-});
-await page.route(`https://cdn.jsdelivr.net/npm/three@${THREE_VER}/**`, r => {
-  const p = new URL(r.request().url()).pathname.replace(`/npm/three@${THREE_VER}/`, '');
-  r.fulfill({ path: path.join(THREE_DIR, p), contentType: 'application/javascript' });
 });
 await page.route('https://fonts.googleapis.com/**', r => r.abort());
 await page.route('https://fonts.gstatic.com/**', r => r.abort());

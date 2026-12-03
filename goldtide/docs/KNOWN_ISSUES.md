@@ -62,3 +62,6 @@ What is missing or rough in build 0.3.0 (2026-12-02). Fixed items move to the bo
 - 2026-12-02 (vehicles): cars hopped onto low walls, blocks and steps, and people could stand on a stopped car's
   roof or land on one from a jump. Drivers' heads stuck out through the roof of the new hypercar and police car.
   Far-away hypercars showed the model's own green instead of their color, and the respray garage tinted the glass.
+- 2026-12-03 (loading): the game loaded three.js and its model decoder from a CDN (jsdelivr); where that was slow
+  or blocked the page sat on "Waking up the coast…" forever. Both now ship with the game (`vendor/three/`), and the
+  loading screen names the problem (old browser, no WebGL, a failed download) with a Reload button.

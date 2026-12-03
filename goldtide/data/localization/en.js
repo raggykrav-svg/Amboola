@@ -3,7 +3,7 @@
 export const STRINGS_EN = {
   'load.terrain': 'Raising the coast from the Gulf…', 'load.roads': 'Paving Sheikh Zayed Road…', 'load.city': 'Building Dubai…',
   'load.landmarks': 'Lighting the Burj Khalifa…', 'load.meshes': 'Planting the palms…', 'load.terrainMesh': 'Shaping the dunes…', 'load.done': 'Ready.',
-  'load.error': 'Something broke while loading: {msg}. Reload the page to try again.',
+  'load.error': 'Something broke while loading: {msg}.',
   'title.continue': 'Continue', 'title.new': 'New Game', 'title.load': 'Load', 'title.settings': 'Settings', 'title.credits': 'Credits', 'title.free': 'Free Roam (skip the opening)',
   'title.disclaimer': 'A work of fiction set in Dubai. The people, companies and story are invented.',
   'title.controls': 'Keyboard + mouse, gamepad or touch', 'title.version': 'Build {v}',

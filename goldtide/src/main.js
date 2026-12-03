@@ -136,10 +136,11 @@ class Game {
   }
 }
 
+window.__gtStarted = true; // the loading guard in index.html stops waiting
 const game = new Game();
-game.boot().catch(err => {
+game.boot().then(() => { window.__gtReady = true; }).catch(err => {
   console.error(err);
-  const step = document.getElementById('load-step');
-  if (step) step.textContent = t('load.error', { msg: err.message });
+  if (window.__gtFail) window.__gtFail(t('load.error', { msg: err.message }));
+  else { const step = document.getElementById('load-step'); if (step) step.textContent = t('load.error', { msg: err.message }); }
 });
 export default game;

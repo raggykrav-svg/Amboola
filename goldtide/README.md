@@ -93,6 +93,7 @@ No build step: `index.html` loads Three.js r169 from a CDN through an import map
 | `src/missions/` | the mission service and its step types, markers, story flags |
 | `src/activities/`, `src/economy/`, `src/game/` | side content, money, places and shops, game flow, discovery, stats, garage, photo mode |
 | `src/ui/`, `src/audio/` | HUD, menus, map and GPS, phone, dialogue, touch controls; synthesized sound and the radio |
+| `vendor/three/` | three.js r169, the add-ons the game uses and the Draco decoder, served with the game so nothing loads from a CDN |
 | `data/catalog/` | catalogs generated from the design document by `tools/import_design_doc.py` |
 | `assets/dubai/`, `data/world/dubai_data.js` | the Dubai city, made from the Blender file by `tools/export_dubai_blend.py` and `tools/import_dubai.py` |
 | `assets/vehicles/`, `src/vehicles/user_vehicles.js` | the hypercar, police car and MotoGP bike, made from the Blender files by `tools/export_vehicles_blend.py` |

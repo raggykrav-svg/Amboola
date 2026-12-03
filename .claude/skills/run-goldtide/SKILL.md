@@ -4,7 +4,7 @@ description: Run, screenshot, play-test or check GOLD TIDE (goldtide/index.html)
 ---
 
 GOLD TIDE lives in `goldtide/`: `index.html` plus ES modules in `src/` and data in `data/` (no build step; Three.js
-r169 from jsdelivr through an import map). It is separate from the racing game; never edit `index.html` at the
+r169 from `goldtide/vendor/` through an import map). It is separate from the racing game; never edit `index.html` at the
 repository root for GOLD TIDE work. Read `goldtide/README.md` for the layout and `goldtide/docs/` for the decision
 notes, the implementation log and known issues.
 
@@ -16,8 +16,8 @@ From the repository root:
 node .claude/skills/run-goldtide/driver.mjs /tmp/gt-shots '[{"frames":30,"shot":"title"}]'
 ```
 
-It serves the repository at `http://goldtide.test/`, loads three.js from a local `npm pack` copy (the sandbox proxy
-breaks the CDN for Chromium), blocks Google Fonts, uses SwiftShader WebGL, and prints `loaded in N s`, one line per
+It serves the repository at `http://goldtide.test/` (three.js r169 and its Draco decoder are in `goldtide/vendor/`,
+so nothing loads from a CDN), blocks Google Fonts, uses SwiftShader WebGL, and prints `loaded in N s`, one line per
 step and `no page errors` (exit code 1 on page errors). The world builds in about 5 s.
 
 Steps (JSON array, 3rd argument), each processed in the order click → key → wait → eval → frames → shot:

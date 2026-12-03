@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lightMats } from './vehicle_models.js';
 
 const BASE = new URL('../../assets/vehicles/', import.meta.url).href;
-const DRACO = `https://cdn.jsdelivr.net/npm/three@0.${THREE.REVISION}.0/examples/jsm/libs/draco/gltf/`;
+const DRACO = new URL('../../vendor/three/examples/jsm/libs/draco/gltf/', import.meta.url).href; // served with the game (three.js r169)
 const LOW_AT = 38; // meters to the camera where the light model takes over
 
 // New specs: physics and names for the three models (they replace every car, police car and bike in the catalog).
