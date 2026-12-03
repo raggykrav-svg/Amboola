@@ -152,13 +152,17 @@ export class Combat {
     const p = hit.point, fx = this.g.fx;
     if (hit.actor) {
       let dmg = w.damage * falloff * (hit.part === 'head' ? (hit.actor.named ? 1.6 : 2.5) : 1);
+      if (w.damage >= 60 && !hit.actor.named) dmg *= 1.6; // the strongest rifles drop an ordinary person in one shot
       const diff = this.g.config.get('combatDifficulty');
       if (hit.actor.isPlayerSide && shooter && !shooter.isPlayerSide) dmg *= diff === 'story' ? 0.45 : diff === 'hard' ? 1.25 : 0.8;
       if (shooter?.isPlayerSide && hit.actor.isPlayerSide && !this.g.config.get('friendlyFire')) return;
       hit.actor.hurt(dmg, w.lessLethal ? 'lessLethal' : 'bullet', shooter, { part: hit.part, dir: null, weapon: w });
       if (fx) fx.emit(this.g.config.get('reducedGore') ? 'dust' : 'blood', p.x, p.y, p.z, 4, 0.2);
     } else if (hit.vehicle) {
-      hit.vehicle.hurt(w.damage * falloff * 1.2, 'bullet', shooter);
+      // a tire: it goes flat (no fire, no explosion); anywhere else: damage, then fire, then the explosion
+      const wheel = w.lessLethal ? -1 : hit.vehicle.wheelAt(p);
+      if (wheel >= 0) { hit.vehicle.flatten(wheel, shooter); if (fx) fx.emit('dust', p.x, p.y, p.z, 6, 0.3); }
+      else hit.vehicle.hurt(w.damage * falloff * 1.2, 'bullet', shooter);
       if (fx) fx.emit('spark', p.x, p.y, p.z, 5, 0.1);
       if (hit.vehicle.driver && Math.random() < 0.08) hit.vehicle.driver.hurt?.(w.damage * 0.5, 'bullet', shooter, {});
     } else if (fx) fx.emit(hit.ground ? 'dust' : 'spark', p.x, p.y, p.z, hit.ground ? 3 : 4, 0.15);

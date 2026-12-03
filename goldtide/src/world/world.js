@@ -133,8 +133,9 @@ export class World {
   vehicleGroundAt(x, z, yRef = 1e9, step = 0.45, out = {}) {
     const th = this.terrain.height(x, z);
     let y = th, type = 'terrain';
-    const d = this.roads.deckAt(x, z, yRef, step);
-    if (d > y - 0.3) { y = Math.max(y, d); type = d > th + 1.5 ? 'deck' : 'road'; }
+    const d = this.roads.deckAt(x, z, yRef, step, this._deckTmp || (this._deckTmp = {}));
+    out.ramp = null;
+    if (d > y - 0.3) { y = Math.max(y, d); type = d > th + 1.5 ? 'deck' : 'road'; out.ramp = this._deckTmp.ramp; } // ramp: a stunt ramp's id
     out.y = y; out.type = type; out.terrain = th;
     out.water = this.water ? this.water.level : 0; out.wet = out.water > y + 0.05;
     return out;

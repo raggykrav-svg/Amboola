@@ -140,6 +140,14 @@ const DUBAI_PLACE = {
   'story.cinder_spit': { x: 5920, z: -4380 }, 'story.solara_club': { name: 'The Jumeirah Club' }, 'story.aurelia_campus': { name: 'Aurelia Holdings, Business Bay' },
   'shop.keyslime': { x: -8650, z: -1300 }, 'store.express_6': { x: -8560, z: -1100 },
 };
+export const MARKETS = [
+  { id: 'market.alquoz', name: 'Al Quoz Street Market', x: -2715, z: 1082, yaw: 1.57 },
+  { id: 'market.alquoz_south', name: 'Al Wasl Fruit Souk', x: -2684, z: 1988, yaw: -1.57 },
+  { id: 'market.meydan', name: 'Meydan Road Market', x: -1784, z: 2281, yaw: -1.57 },
+  { id: 'market.boulevard', name: 'Boulevard Night Market', x: -885, z: 1462, yaw: -1.57 },
+  { id: 'market.difc', name: 'Financial Centre Souk', x: 916, z: 1238, yaw: -1.57 },
+  { id: 'market.sports', name: 'Sports City Souk', x: -10784, z: 1403, yaw: -1.57 },
+];
 const METRO = DUBAI_LANDMARKS.filter(m => m.metro);
 const METRO_IDS = ['metro.sol', 'metro.csu', 'metro.galleria', 'metro.southrail', 'metro.ledger', 'metro.emirates', 'metro.trade'];
 export const POIS = [
@@ -148,6 +156,8 @@ export const POIS = [
     const at = o.x !== undefined ? { x: o.x, z: o.z } : fromSolara(p.x, p.z);
     return { ...p, ...o, x: Math.round(at.x), z: Math.round(at.z), solara: [p.x, p.z] };
   }),
+  // outdoor street markets: fruit stalls and a gun stall beside the road (yaw faces the road)
+  ...MARKETS.map(m => ({ ...m, type: 'market' })),
   // the metro: one stop under each elevated station of the Red Line
   ...METRO.map((m, i) => ({ id: METRO_IDS[i] || 'metro.' + i, type: 'metro', name: m.name, x: Math.round(m.x), z: Math.round(m.z + 30) })),
 ];

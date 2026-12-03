@@ -24,7 +24,7 @@ The story was first written for an invented city called Solara; its places now s
 Keyboard and mouse, a standard gamepad, and touch screens all work. Pick **Low** graphics in Settings on older
 laptops and phones.
 
-## What is in this build (0.3.0)
+## What is in this build (0.4.0)
 
 - **Dubai, from your Blender file:** about 18 × 8.5 km of city between the Gulf and the desert — the Burj Khalifa
   and Downtown, the Dubai Mall and the lake, Business Bay and its canal, Sheikh Zayed Road with its towers and the
@@ -57,7 +57,17 @@ laptops and phones.
   property, Night Line, radio, camera.
 - **15 radio stations** whose music is generated live in the browser in each station's style, with DJ breaks, ads and
   news interruptions during chases and storms.
-- **Conversations:** when you reach someone in a mission, everything they say stays on screen in a box, and the game
+- **Street markets:** six outdoor markets beside the road (two in Al Quoz near where the story starts, Meydan,
+  the Boulevard, the Financial Centre and Sports City), marked M on the map. The fruit stalls sell fruit that heals;
+  the gun stall sells everything from a pocket pistol to a sniper rifle at half the shop price. The stronger the gun,
+  the fewer shots a person takes: the weakest pistol needs about seven body shots, a shotgun two, a sniper rifle one.
+- **Shooting vehicles:** bodywork damage sets a car on fire and it explodes a few seconds later (about 16 pistol
+  shots; more shots into a burning car blow it sooner). A shot to a tire flattens it instead: no fire, no explosion,
+  but the driver loses control, swerves toward the flat side, crashes or stops, and runs. A flat tire on your own car
+  pulls to one side and throws sparks; a respray fixes it.
+- **Driving:** cars and bikes stay on the road over crests and dips like an arcade racer; only the stunt ramps
+  launch them.
+ when you reach someone in a mission, everything they say stays on screen in a box, and the game
   waits until you press Space, Enter or E (or click). After that, the map opens on the next place to go, with
   the route and the distance.
 - **Accessibility:** subtitles on by default with speaker names and sizes, colorblind palettes, high contrast, reduced

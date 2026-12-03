@@ -6,11 +6,11 @@ import { SCALE, districtLabels } from './map_image.js';
 import { findRoute } from '../world/pathfind.js';
 
 const ICON = {
-  safehouse: ['#4fbf7a', 'H'], clinic: ['#f4efe6', '+'], police: ['#5ab4e6', 'P'], food: ['#f29a3f', 'F'], guns: ['#e5533d', 'G'],
+  safehouse: ['#4fbf7a', 'H'], clinic: ['#f4efe6', '+'], police: ['#5ab4e6', 'P'], food: ['#f29a3f', 'F'], market: ['#7cc142', 'M'], guns: ['#e5533d', 'G'],
   clothes: ['#d6427e', 'C'], dealer: ['#f2c14e', '$'], paint: ['#9b8cff', 'R'], impound: ['#b9ad92', 'I'], store: ['#e9e1cf', 'S'], metro: ['#1d8a8a', 'M'],
   ferry: ['#1d8a8a', '⛴'], dock: ['#5ab4e6', 'B'], helipad: ['#c9c4b8', 'H'], story: ['#f2c14e', '★'],
 };
-const FILTER = { story: ['story'], activities: ['activity'], shops: ['food', 'guns', 'clothes', 'dealer', 'paint', 'store', 'impound'], property: ['safehouse'], agencies: ['police', 'clinic'], places: ['landmark', 'metro', 'ferry', 'dock', 'helipad'] };
+const FILTER = { story: ['story'], activities: ['activity'], shops: ['market', 'food', 'guns', 'clothes', 'dealer', 'paint', 'store', 'impound'], property: ['safehouse'], agencies: ['police', 'clinic'], places: ['landmark', 'metro', 'ferry', 'dock', 'helipad'] };
 
 export class MapView {
   constructor(game, mapImg) {

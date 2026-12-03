@@ -77,7 +77,7 @@ export class Places {
   food(p) {
     const g = this.g, menu = MENUS[p.menu] || MENUS.store;
     const bonus = p.id === 'shop.bakery' && g.player.char.id === 'cami' ? 0.5 : p.id === 'shop.diner' && g.player.char.id === 'wade' ? 0.5 : 1; // doc 4.2 lead perks
-    g.menus.shop(p.name, t('shop.food'), menu.map(([name, price, heal], i) => ({ id: i, name, sub: `+${heal} health`, price: Math.max(1, Math.round(price * bonus)), heal })), it => {
+    g.menus.shop(p.name, t(p.menu === 'fruit' ? 'shop.fruit' : 'shop.food'), menu.map(([name, price, heal], i) => ({ id: i, name, sub: `+${heal} health`, price: Math.max(1, Math.round(price * bonus)), heal })), it => {
       if (!g.economy.spend(it.price, it.name)) { g.hud.toast(t('toast.noMoney')); return false; }
       const c = g.player.char; c.health = Math.min(c.maxHealth, c.health + it.heal);
       g.events.emit('food:eaten', { place: p.id, item: it.name });
@@ -86,17 +86,17 @@ export class Places {
   }
   guns(p) {
     const g = this.g, c = g.player.char;
-    const stock = p.pawn ? GUN_STOCK.pawn : GUN_STOCK.outfitters;
+    const stock = p.stock ? GUN_STOCK[p.stock] : p.pawn ? GUN_STOCK.pawn : GUN_STOCK.outfitters, mul = p.priceMul || 1;
     const items = stock.map(id => WPN.get(id)).filter(Boolean).map(w => {
       const owned = c.arsenal.has(w.id);
-      const ammoPrice = w.magazine ? Math.max(20, Math.round(w.price * 0.08)) : 0;
-      return { id: w.id, name: w.name, sub: owned ? (w.magazine ? `Ammo · ${w.class}` : `${w.class} (owned)`) : `${w.class} · damage ${Math.round(w.damage * (w.pellets || 1))}`, price: owned ? ammoPrice : w.price, owned, disabled: owned && !w.magazine && w.mode !== 'throw' };
+      const ammoPrice = w.magazine ? Math.max(20, Math.round(w.price * 0.08 * mul)) : 0;
+      return { id: w.id, name: w.name, sub: owned ? (w.magazine ? `Ammo · ${w.class}` : `${w.class} (owned)`) : `${w.class} · damage ${Math.round(w.damage * (w.pellets || 1))}`, price: owned ? ammoPrice : Math.round(w.price * mul / 10) * 10, owned, disabled: owned && !w.magazine && w.mode !== 'throw' };
     });
     for (const [name, price, armor] of ARMOR) items.push({ id: 'armor:' + armor, name, sub: `Armor ${armor}`, price, armor });
-    g.menus.shop(p.name, t('shop.guns'), items, it => {
+    g.menus.shop(p.name, t(p.stock === 'market' ? 'shop.gunStall' : 'shop.guns'), items, it => {
       if (!g.economy.spend(it.price, it.name)) { g.hud.toast(t('toast.noMoney')); return false; }
       if (it.armor) c.armor = Math.max(c.armor, it.armor);
-      else { c.arsenal.give(it.id); if (!it.owned) c.arsenal.select(it.id); it.owned = true; it.price = Math.max(20, Math.round(WPN.get(it.id).price * 0.08)); it.sub = 'Ammo'; }
+      else { c.arsenal.give(it.id); if (!it.owned) c.arsenal.select(it.id); it.owned = true; it.price = Math.max(20, Math.round(WPN.get(it.id).price * 0.08 * mul)); it.sub = 'Ammo'; }
       g.audio?.ui('buy');
     });
   }
@@ -147,7 +147,7 @@ export class Places {
     if (!g.economy.spend(PR.respray, 'Respray')) { g.hud.toast(t('toast.noMoney')); return; }
     g.flow.fadeThen(() => {
       const paint = g.rand.stream('gameplay').pick(['#c0392b', '#2c3e50', '#ecf0f1', '#1b1a17', '#2980b9', '#16a085', '#f39c12', '#8e44ad']);
-      v.setPaint(paint); v.health = v.maxHealth; v.fire = 0; v.tires = 1;
+      v.setPaint(paint); v.health = v.maxHealth; v.fire = 0; v.tires = 1; v.flats = [false, false, false, false];
       if (g.wanted.level > 0) g.wanted.clear('respray');
       g.hud.toast(t('toast.resprayed'));
     }, 900);

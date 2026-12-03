@@ -3,6 +3,28 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-03 · build 0.4.0 · street markets, flat tires, roads that hold the car
+
+- `src/world/markets.js`: six outdoor markets (`MARKETS` in `data/world/layout.js`, POI type `market`, map icon M).
+  Each is one merged vertex-colored mesh of four stalls under striped awnings (two fruit, dates and spices, a gun
+  stall with a pegboard of rifles), colliders for the tables, and two vendors who stand there while the player is
+  within 170 m. Fruit (`MENUS.fruit`) heals; the gun stall (`GUN_STOCK.market`) sells pistols to a sniper rifle at
+  half price. A dead vendor closes that stall until the market reloads.
+- Shooting: a bullet that hits a wheel (`Vehicle.wheelAt`) flattens it (`flatten`): no damage, so no fire. A flat
+  cuts grip and top speed, pulls the car toward its side, drops the body at that corner and throws rim sparks. An AI
+  driver with a blowout (`blowoutStep`) jerks the wheel and holds the throttle, then brakes, and gets out and runs.
+  Bodywork bullets do 2.5 times their old damage (about 16 pistol shots to set a hypercar on fire); a burning car
+  explodes after 5 s instead of 9, sooner if it keeps being shot. Rifles of 60+ damage kill an ordinary person in
+  one body shot.
+- Fixed: a car with nobody at the wheel used its brake as reverse and drove itself backwards down slopes; it now
+  holds the handbrake.
+- Driving: a grounded car or bike now follows the road through crests and dips (it leaves the ground only where the
+  surface drops by more than 0.5 m). Before, on Sheikh Mohammed bin Rashid Boulevard the hypercar left the ground 26
+  times in 540 m. Stunt ramps (`ramp` on their deck, reported by `vehicleGroundAt`) keep the free-flying rule so
+  their lip still launches.
+- Tests: `tests/driving.js` (hops on the longest roads), `tests/shooting.js` (tire, bodywork, people by gun);
+  autopilot 18/18 missions, free roam including the stunt jump (3.7 m of air).
+
 ## 2026-12-03 · build 0.3.1 · conversations and the next destination
 
 - Talking to someone face to face in a mission (`talk` steps that name an NPC) now opens a conversation box

@@ -76,6 +76,10 @@ GT_PARAMS="&start=new" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"e
 GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"eval":"@.claude/skills/run-goldtide/tests/positions.js"}]'
 # saves, a street race, taxi, courier, fishing, collectibles, events, a stunt jump
 GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"eval":"@.claude/skills/run-goldtide/tests/autopilot.js"},{"eval":"@.claude/skills/run-goldtide/tests/free_roam.js"}]'
+# driving: airborne hops on the longest roads (window.SPECS, window.NROADS); expect hops 0
+GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"eval":"@.claude/skills/run-goldtide/tests/driving.js"}]'
+# shooting: a traffic car's tire (flat, no fire, driver crashes and runs), bodywork until it explodes, people by gun
+GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"eval":"@.claude/skills/run-goldtide/tests/shooting.js"}]'
 # named screens: set window.SCREEN to drive, drive2, downtown, beach, night, phone, phone_story, map, pause, help, shop, photo
 GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"eval":"window.SCREEN=\"night\""},{"eval":"@.claude/skills/run-goldtide/tests/screens.js","shot":"night"}]'
 ```

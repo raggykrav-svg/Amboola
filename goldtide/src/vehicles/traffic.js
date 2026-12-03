@@ -69,7 +69,9 @@ export class TrafficSystem {
       if (this.parked.size < g.quality.parked * this.regionFactor()) this.trySpawnParked(focus);
     }
     for (const v of this.cars) if (v.ai && !v.destroyed && v.driver && v.driver.alive && v.driver.vehicle === v) this.drive(v, dt);
-    else if (v.ai) { v.ctl.throttle = 0; v.ctl.brake = 1; }
+    else if (v.ai) { v.ctl.throttle = 0; v.ctl.brake = 0; v.ctl.handbrake = true; v.ctl.steer = 0; } // nobody at the wheel: it rolls to a stop (brake alone would reverse it)
+    // after a blowout the driver gets out and runs
+    for (const v of this.cars) if (v.blow?.done && v.driver && this.drivers.has(v.driver)) { const d = v.driver; g.player.exitVehicle(d, false); this.releaseDriver(d); v.blow = null; }
     for (const d of this.drivers) d.update(dt);
   }
   pickSpec(x, z) {

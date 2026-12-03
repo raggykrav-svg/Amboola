@@ -42,7 +42,7 @@ export class Vehicle {
     this.engine = !this.parked; this.rotorSpin = 0;
     this.siren = false; this.horn = false; this.lightsOn = false;
     this.speedSigned = 0; this.grounded = true; this.airTime = 0;
-    this.tires = 1; this.spikes = 0;
+    this.tires = 1; this.spikes = 0; this.flats = [false, false, false, false]; this.blow = null;
     this.lastHitT = 0; this.impact = 0;
     this.ai = null;
     this.radioStation = o.radio ?? null;
@@ -85,7 +85,7 @@ export class Vehicle {
     if (this.kind === 'boat') this.boatStep(dt);
     else if (this.kind === 'heli') this.heliStep(dt);
     else if (this.kind === 'plane') this.planeStep(dt);
-    else if (this.kind !== 'none') this.carStep(dt);
+    else if (this.kind !== 'none') { if (this.blow) this.blowoutStep(dt); this.carStep(dt); }
     this.damageStep(dt);
   }
   carStep(dt) {
@@ -98,11 +98,12 @@ export class Vehicle {
     // wheels stand on terrain and on road, bridge and pier decks only, and climb at most a curb-sized step:
     // building tops, walls and medians are obstacles, not ground (cars used to hop onto them)
     const yRef = this.pos.y + 0.3;
-    const gy = [];
+    const gy = []; let onRamp = false;
     for (const [ox, oz] of bike ? [[0, hl], [0, -hl]] : [[-hw, hl], [hw, hl], [-hw, -hl], [hw, -hl]]) {
       W.vehicleGroundAt(this.pos.x + fx * oz + rx * ox, this.pos.z + fz * oz + rz * ox, yRef, 0.45, tmpG);
-      gy.push(tmpG.y);
+      gy.push(tmpG.y); if (tmpG.ramp) onRamp = true;
     }
+    if (onRamp) this.rampT = 0.6; else this.rampT = Math.max(0, (this.rampT || 0) - dt);
     const front = bike ? gy[0] : (gy[0] + gy[1]) / 2, rear = bike ? gy[1] : (gy[2] + gy[3]) / 2;
     const groundY = bike ? (gy[0] + gy[1]) / 2 : (gy[0] + gy[1] + gy[2] + gy[3]) / 4;
     const slope = (front - rear) / Math.max(1, this.dims.wb);
@@ -113,21 +114,26 @@ export class Vehicle {
     this.vy -= G * dt;
     this.pos.y += this.vy * dt;
     const wasGrounded = this.grounded;
-    if (this.pos.y <= groundY + 0.02 || (wasGrounded && this.pos.y - groundY < 0.12 && this.vy <= 0.5)) {
+    // a car on the ground stays on it over crests and dips like an arcade racer; it leaves the ground only where the
+    // ground falls away by more than half a metre (a ramp's lip, a ledge), so roads never launch it
+    // (stunt ramps keep the free-flying rule so their lip launches the car)
+    const ramp = this.rampT > 0;
+    if (this.pos.y <= groundY + 0.02 || (wasGrounded && (ramp ? this.pos.y - groundY < 0.12 && this.vy <= 0.5 : this.pos.y - groundY < 0.5))) {
       if (!wasGrounded && this.vy < -7) { this.hurt((-this.vy - 7) * 22 * (this.spec.mass / 1500), 'land'); this.g.events.emit('vehicle:land', { v: this, force: -this.vy }); }
       this.pos.y = groundY;
       this.vy = Math.max(-1, vF * slope * 0.92);
       this.grounded = true; this.airTime = 0;
     } else { this.grounded = false; this.airTime += dt; }
     const surface = tmpG.type;
-    let grip = sp.grip * this.g.weather.grip * (this.tires < 1 ? lerp(0.45, 1, this.tires) : 1);
+    const nFlat = this.flatCount();
+    let grip = sp.grip * this.g.weather.grip * (this.tires < 1 ? lerp(0.45, 1, this.tires) : 1) * (nFlat ? Math.max(0.5, 1 - nFlat * 0.17) : 1);
     const offRoad = surface === 'terrain' && !this.onRoadish();
     if (offRoad) grip *= this.spec.model === 'offroad' || this.spec.model === 'buggy' || this.spec.model === 'dirtbike' ? 0.95 : 0.78;
     if (this.inWater) { this.engine = false; }
     const engineOK = this.engine && this.health > 0 && !this.inWater;
     if (this.grounded) {
       // engine and brakes
-      const top = sp.topSpeed * (offRoad ? 0.8 : 1) * (this.health < this.maxHealth * 0.25 ? 0.6 : 1), topRev = Math.min(10, top * 0.3);
+      const top = sp.topSpeed * (offRoad ? 0.8 : 1) * (this.health < this.maxHealth * 0.25 ? 0.6 : 1) * (nFlat ? 0.55 : 1), topRev = Math.min(10, top * 0.3);
       let a = 0;
       if (engineOK && c.throttle > 0) a += sp.accel * c.throttle * Math.max(0, 1 - (Math.max(0, vF) / top) ** 2) * (vF < 0 ? 2.2 : 1);
       if (c.brake > 0) {
@@ -150,6 +156,17 @@ export class Vehicle {
       if (c.handbrake && Math.abs(vF) > 6) yawRate *= 1.45;
       const resp = (bike ? 9 : 7) * grip * (c.handbrake ? 0.6 : 1);
       this.angVel += (yawRate - this.angVel) * Math.min(1, dt * resp);
+      // a flat tire drags the car toward its side (the driver has to fight the wheel) and the rim throws sparks
+      if (nFlat) {
+        const f = this.flats, side = bike ? 0 : (f[1] + f[3]) - (f[0] + f[2]);
+        const sv = clamp(Math.abs(vF) / 18, 0, 1);
+        this.angVel -= side * sv * 0.55 * dt * 4 * Math.sign(vF || 1);
+        if (bike) this.angVel += Math.sin(this.g.simTime * 13) * sv * 0.9 * dt * 4;
+        if (this.g.fx && Math.abs(vF) > 4 && Math.random() < dt * 25) {
+          const i = f.findIndex(Boolean), ox = bike ? 0 : (i % 2 ? 1 : -1) * hw, oz = bike ? (i === 0 ? hl : -hl) : (i < 2 ? hl : -hl);
+          this.g.fx.emit('spark', this.pos.x + fx * oz + rx * ox, this.pos.y + 0.1, this.pos.z + fz * oz + rz * ox, 2, 0.15);
+        }
+      }
       // lateral friction: slip when the demand exceeds the tires
       const latF = maxLat * rearGrip * (this.inWater ? 0.4 : 1) * 1.15;
       vR -= clamp(vR, -latF * dt, latF * dt);
@@ -165,9 +182,10 @@ export class Vehicle {
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
     this.speedSigned = vF;
     // attitude: follow the ground, plus weight transfer
-    const tPitch = this.grounded ? Math.atan(slope) : this.pitch + (-0.15 * dt);
+    const tPitch = this.grounded ? Math.atan(slope) - ((this.flats[0] + this.flats[1]) - (this.flats[2] + this.flats[3])) * 0.025 : this.pitch + (-0.15 * dt);
     this.pitch = damp(this.pitch, tPitch, this.grounded ? 12 : 2, dt);
-    const tRoll = bike ? clamp(-this.angVel * Math.abs(vF) * 0.09, -0.75, 0.75) : (bike ? 0 : clamp(Math.atan((gy[0] - gy[1] + gy[2] - gy[3]) / 2 / Math.max(1, this.dims.wid)), -0.5, 0.5));
+    const fl = this.flats, sagRoll = bike ? 0 : ((fl[1] + fl[3]) - (fl[0] + fl[2])) * 0.035;
+    const tRoll = sagRoll + (bike ? clamp(-this.angVel * Math.abs(vF) * 0.09, -0.75, 0.75) : (bike ? 0 : clamp(Math.atan((gy[0] - gy[1] + gy[2] - gy[3]) / 2 / Math.max(1, this.dims.wid)), -0.5, 0.5)));
     this.roll = damp(this.roll, tRoll, 10, dt);
     const accelVis = this.grounded ? clamp(-((c.throttle - c.brake) * 0.025), -0.05, 0.05) : 0;
     this.pitchVis = damp(this.pitchVis, accelVis, 6, dt);
@@ -288,7 +306,8 @@ export class Vehicle {
   // ------------------------------------------------------------------ damage
   hurt(amount, type = 'impact', source = null) {
     if (this.destroyed || amount <= 0) return;
-    const mul = type === 'bullet' ? 0.6 : type === 'explosion' ? 2.2 : 1;
+    const mul = type === 'bullet' ? 1.5 : type === 'explosion' ? 2.2 : 1;
+    if (type === 'bullet' && this.fire > 0) this.fire += 0.5; // more shots into a burning car: it blows sooner
     this.health = Math.max(0, this.health - amount * mul);
     this.lastAttacker = source || this.lastAttacker;
     if (this.health <= 0 && !this.fire) this.fire = 0.01;
@@ -300,8 +319,48 @@ export class Vehicle {
     if (this.fire > 0) {
       this.fire += dt;
       if (fx && Math.random() < dt * 30) fx.emit('fire', this.pos.x + Math.sin(this.yaw) * this.dims.len * 0.3, this.pos.y + this.dims.h * 0.6, this.pos.z + Math.cos(this.yaw) * this.dims.len * 0.3, 1, 0.8);
-      if (this.fire > 9) this.explode();
+      if (this.fire > 5) this.explode();
     }
+  }
+  flatCount() { return this.flats[0] + this.flats[1] + this.flats[2] + this.flats[3]; }
+  // Which wheel a bullet at world point p hit, or -1. Wheels: 0 front left, 1 front right, 2 rear left, 3 rear right
+  // (a bike: 0 front, 1 rear).
+  wheelAt(p) {
+    if (this.kind !== 'car' && this.kind !== 'moto') return -1;
+    const [fx, fz] = this.fwd(), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
+    const dx = p.x - this.pos.x, dz = p.z - this.pos.z, lx = dx * rx + dz * rz, lz = dx * fx + dz * fz, ly = p.y - this.pos.y;
+    const wr = this.dims.wr || 0.34, hl = this.dims.wb / 2, bike = this.kind === 'moto';
+    if (ly > wr * 2 + 0.08) return -1;
+    const hw = bike ? 0 : this.dims.wid * 0.42;
+    const list = bike ? [[0, hl], [0, -hl]] : [[-hw, hl], [hw, hl], [-hw, -hl], [hw, -hl]];
+    let best = -1, bd = 1e9;
+    list.forEach(([wx, wz], i) => { const ez = Math.abs(lz - wz), ex = Math.abs(lx - wx); if (ez < wr + 0.2 && ex < (bike ? 0.4 : 0.5)) { const d = ez + ex; if (d < bd) { bd = d; best = i; } } });
+    return best;
+  }
+  // A shot tire goes flat: no fire, no explosion. Someone else at the wheel loses control and crashes.
+  flatten(i, source = null) {
+    if (i < 0 || this.flats[i] || this.destroyed) return false;
+    this.flats[i] = true;
+    this.tires = Math.min(this.tires, Math.max(0.25, 1 - this.flatCount() * 0.25));
+    this.lastAttacker = source || this.lastAttacker;
+    const player = this.g.player?.char;
+    if (this.driver && this.driver !== player && !this.blow && this.speed > 3) {
+      const f = this.flats, side = this.kind === 'moto' ? (Math.random() < 0.5 ? -1 : 1) : ((f[1] + f[3]) - (f[0] + f[2])) || (Math.random() < 0.5 ? -1 : 1);
+      this.blow = { t: 0, side, done: false };
+    }
+    this.g.events.emit('vehicle:flat', { v: this, wheel: i, source });
+    if (this.kind === 'moto' && this.speed > 14) setTimeout(() => { if (!this.destroyed && this.driver) this.g.events.emit('vehicle:eject', { v: this, speed: this.speed }); }, 700);
+    return true;
+  }
+  // The driver of a car with a blown tire: a jerk of the wheel toward the flat side, throttle held in panic, then
+  // braking hard; the car usually ends up off the road or in something. Then they get out.
+  blowoutStep(dt) {
+    const b = this.blow, c = this.ctl;
+    if (this.driver === this.g.player?.char || !this.driver) { this.blow = null; return; }
+    b.t += dt;
+    if (b.t < 1.8) { c.throttle = 0.7; c.brake = 0; c.steer = clamp(b.side * 0.85 + Math.sin(b.t * 9) * 0.35, -1, 1); c.handbrake = false; }
+    else if (b.t < 5) { c.throttle = 0; c.brake = 0.5; c.steer = b.side * 0.6; c.handbrake = this.speed > 12 && b.t < 2.6; }
+    else { c.throttle = 0; c.brake = 1; c.steer = 0; c.handbrake = false; if (this.speed < 0.6) b.done = true; }
   }
   explode() {
     if (this.destroyed) return;

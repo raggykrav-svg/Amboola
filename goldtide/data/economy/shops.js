@@ -8,12 +8,16 @@ export const MENUS = {
   fish: [['Smoked fish dip', 9, 34], ['Fried grouper', 14, 52], ['Key lime soda', 3, 9]],
   keys: [['Conch fritters', 10, 40], ['Key lime pie', 6, 24], ['Coconut water', 4, 12]],
   icecream: [['Cone', 4, 12], ['Mango sorbet', 5, 14]],
+  fruit: [['Mango', 3, 15], ['Oranges (3)', 3, 14], ['Watermelon slice', 2, 10], ['Bananas', 2, 10], ['Pomegranate', 4, 20], ['Dates (bag)', 4, 18], ['Fresh juice', 5, 25], ['Fruit basket', 12, 60]],
   store: [['Energy drink', 3, 10], ['Sandwich', 6, 25], ['Water', 2, 6], ['First aid kit', 45, 100]],
 };
 // Legal shops (doc 6.4: Palmetto Outfitters plus pawn counters); the rest comes from the street and missions.
 export const GUN_STOCK = {
   outfitters: ['wpn.bat_wood', 'wpn.bat_al', 'wpn.machete', 'wpn.knife_fold', 'wpn.golf_club', 'wpn.taser', 'wpn.pepper', 'wpn.flare_road',
     'wpn.pistol_a', 'wpn.pistol_c', 'wpn.pistol_d', 'wpn.pistol_revolver', 'wpn.sg_pump', 'wpn.sg_double', 'wpn.rifle_hunt_light', 'wpn.rifle_hunt', 'wpn.bow', 'wpn.crossbow'],
+  // the street market's gun stall: from the weakest pistol to a sniper rifle, at half the shop price
+  market: ['wpn.pistol_b', 'wpn.pistol_a', 'wpn.pistol_c', 'wpn.pistol_revolver', 'wpn.pistol_rev_big', 'wpn.smg_a', 'wpn.smg_c', 'wpn.sg_pump', 'wpn.sg_double',
+    'wpn.rifle_carbine', 'wpn.rifle_akish', 'wpn.rifle_hunt', 'wpn.sniper', 'wpn.grenade_smoke'],
   pawn: ['wpn.crowbar', 'wpn.wrench', 'wpn.spanner_big', 'wpn.pistol_b', 'wpn.pistol_a', 'wpn.pistol_rev_big', 'wpn.pistol_sup', 'wpn.pistol_auto', 'wpn.smg_a', 'wpn.smg_c', 'wpn.sg_short', 'wpn.grenade_smoke'],
 };
 export const ARMOR = [['Light vest', 600, 50], ['Plate carrier', 1500, 100]];

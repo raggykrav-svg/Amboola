@@ -496,13 +496,13 @@ export class RoadNetwork {
   segsNear(x, z) { return this.segCells.get(Math.floor(x / SEG_CELL) * 92821 + Math.floor(z / SEG_CELL)) || []; }
   // Highest road/pier deck surface at (x, z) that is at or below yRef + step. -Infinity when none.
   deckAt(x, z, yRef = 1e9, step = 1.1, tmp = {}) {
-    let best = -Infinity;
+    let best = -Infinity; tmp.ramp = null;
     for (const s of this.segsNear(x, z)) {
       segClosest(x, z, s.ax, s.az, s.bx, s.bz, tmp);
       if (tmp.d > s.halfW + (s.side || 0)) continue;
       let y = lerp(s.ya, s.yb, tmp.t);
       if (s.side && tmp.d > s.halfW) y += 0.16; // sidewalk curb
-      if (y <= yRef + step && y > best) best = y;
+      if (y <= yRef + step && y > best) { best = y; tmp.ramp = s.ramp || null; }
     }
     return best;
   }
