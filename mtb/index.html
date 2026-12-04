@@ -416,6 +416,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // ---------------------------------------------------------------- utilities
 const $ = id => document.getElementById(id);
@@ -1066,7 +1067,7 @@ const VENUES = [
   {
     id: 'oldtown', name: 'Old Town', kind: 'dh', short: 'Evening city downhill', seed: 17923, parScale: 0.8,
     blurb: 'An evening race down the old town: brick and stone houses, steep cobbled alleys, five flights of stairs, a castle-wall drop and gaps over the streets.',
-    city: { colors: ['#b5523b', '#c9874f', '#d9b27c', '#8c4a3a', '#e3d2b4', '#a86a48', '#7f6a5a', '#d47a5a'] },
+    city: { colors: ['#b5523b', '#c9874f', '#d9b27c', '#8c4a3a', '#e3d2b4', '#a86a48', '#7f6a5a', '#d47a5a'], roofStyle: 'pitch' },
     look: { sunEl: 11, sunAz: 255, turb: 5, ray: 2.4, mie: 0.008, mieG: 0.86, cloud: 0.4, cloudTint: '#ffc39a', exposure: 0.95,
       fog: '#c9a48c', fogD: 0.0009, hemiSky: '#ffcfae', hemiGround: '#5a4436', hemiI: 0.66, sunI: 2.7, sunCol: '#ffb57a', envGround: '#4a3a30' },
     pal: { g1: '#8a7262', g2: '#a48a76', r1: '#6a5e56', r2: '#8a7c70', r3: '#b0a292', d1: '#6a625c', d2: '#867c74', strata: 0.2, snow: 0, flowers: 0 },
@@ -1996,12 +1997,45 @@ function buildCity() {
       if (!clear(x, z, Math.max(w, d) * 0.6)) continue;
       let gmin = 1e9, gmax = -1e9;
       for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) { const gy = heightAt(x + tp.rx * a * d / 2 + tp.rz * b * w / 2, z + tp.rz * a * d / 2 - tp.rx * b * w / 2); gmin = Math.min(gmin, gy); gmax = Math.max(gmax, gy); }
-      houses.push({ x, z, w, d, y0: gmin - 2, y1: gmax + h, rot: Math.atan2(tp.rx, tp.rz), col: cols[Math.floor(r() * cols.length)] });
+      houses.push({ x, z, w, d, s, y0: gmin - 2, y1: gmax + h, rot: Math.atan2(tp.rx, tp.rz), col: cols[Math.floor(r() * cols.length)] });
     }
   }
   const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), sc = V3();
+  if (ASSETS.city_floor && qName !== 'low') {
+    // stacked Blender floors: a ground floor with shops and doors, upper floors with framed windows and balconies, a roof
+    const FH = 3.2, tower = (VEN.city.hMin || 6) >= 14, pitched = VEN.city.roofStyle === 'pitch';
+    // one set of instanced meshes per 160 m of street, so blocks out of view are culled
+    const chunks = new Map();
+    for (const hs of houses) {
+      const ck = Math.floor(hs.s / 160);
+      if (!chunks.has(ck)) chunks.set(ck, { city_ground: [], city_floor: [], city_floor_bal: [], city_tower: [], roof: [], base: [] });
+      const lists = chunks.get(ck);
+      const gmin = hs.y0 + 2, base = gmin - 0.25, floors = Math.max(2, Math.round((hs.y1 - gmin) / FH)), bal = r() < 0.45;
+      const sx = hs.w / 8, sz = hs.d / 8;
+      lists.base.push({ hs, y: gmin - 2.5, sy: 2.3 });
+      lists[tower ? 'city_tower' : 'city_ground'].push({ hs, y: base, sx, sz });
+      for (let k = 1; k < floors; k++) lists[tower ? 'city_tower' : bal && k % 2 === 1 ? 'city_floor_bal' : 'city_floor'].push({ hs, y: base + k * FH, sx, sz });
+      lists.roof.push({ hs, y: base + floors * FH, sx, sz });
+    }
+    const wallMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), baseMat = new THREE.MeshStandardMaterial({ color: 0x8a847c, roughness: 0.95 });
+    for (const lists of chunks.values()) for (const [name, L] of Object.entries(lists)) {
+      if (!L.length) continue;
+      const geo = name === 'base' ? box : name === 'roof' ? ASSETS[pitched ? 'city_roof_pitch' : 'city_roof'] : ASSETS[name];
+      const mat = name === 'base' ? baseMat : wallMat;
+      const im = new THREE.InstancedMesh(geo, mat, L.length);
+      L.forEach((it, k) => {
+        qt.setFromAxisAngle(V3(0, 1, 0), it.hs.rot);
+        if (name === 'base') sc.set(it.hs.w, it.sy, it.hs.d); else sc.set(it.sx, 1, it.sz);
+        im.setMatrixAt(k, m4.compose(V3(it.hs.x, it.y, it.hs.z), qt, sc));
+        if (name !== 'base') im.setColorAt(k, name === 'roof' ? (pitched ? new THREE.Color(1, 1, 1) : new THREE.Color(VEN.city.roof || 0x9a948c)) : it.hs.col);
+      });
+      im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere();
+      WORLD.group.add(im);
+    }
+  } else {
   const mat = new THREE.MeshStandardMaterial({ map: windowTexture(), roughness: 0.85 });
-  const im = new THREE.InstancedMesh(box, mat, houses.length), m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), sc = V3();
+  const im = new THREE.InstancedMesh(box, mat, houses.length);
   houses.forEach((hs, k) => {
     qt.setFromAxisAngle(V3(0, 1, 0), hs.rot); sc.set(hs.w, hs.y1 - hs.y0, hs.d);
     im.setMatrixAt(k, m4.compose(V3(hs.x, hs.y0, hs.z), qt, sc)); im.setColorAt(k, hs.col);
@@ -2011,6 +2045,7 @@ function buildCity() {
   const roof = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ color: VEN.city.roof || 0x5a4a42, roughness: 0.9 }), houses.length);
   houses.forEach((hs, k) => { qt.setFromAxisAngle(V3(0, 1, 0), hs.rot); sc.set(hs.w + 0.4, 0.5, hs.d + 0.4); roof.setMatrixAt(k, m4.compose(V3(hs.x, hs.y1, hs.z), qt, sc)); });
   WORLD.group.add(im, roof);
+  }
   // stairs: a concrete block per step and low walls on both sides
   const steps = [], walls = [];
   for (const F of T.feats) if (F.t === 'stairs') {
@@ -2094,7 +2129,31 @@ function buildDecks() {
 }
 
 // ---------------------------------------------------------------- vegetation and rocks
+// ---------------------------------------------------------------- scenery models made in Blender (mtb/tools/make_assets.py)
+// trees, bushes, boulders and city building floors; if the file can't load, the simple shapes below are used
+const ASSETS = {};
+async function loadAssets() {
+  try {
+    const g = await new GLTFLoader().loadAsync('assets/mtb-assets.glb');
+    g.scene.updateMatrixWorld(true);
+    g.scene.traverse(o => {
+      if (!o.isMesh) return;
+      let geo = o.geometry.clone(); geo.applyMatrix4(o.matrixWorld);
+      geo = geo.index ? geo.toNonIndexed() : geo;
+      const c = geo.attributes.color;
+      if (c) {                                       // vec4 or normalised colours -> plain float rgb
+        const n = c.count, out = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) { out[i * 3] = c.getX(i); out[i * 3 + 1] = c.getY(i); out[i * 3 + 2] = c.getZ(i); }
+        geo.setAttribute('color', new THREE.BufferAttribute(out, 3));
+      }
+      for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'color') geo.deleteAttribute(k);
+      geo.computeVertexNormals();
+      ASSETS[o.name] = geo;
+    });
+  } catch (e) { console.warn('scenery models not loaded, using the simple shapes', e); }
+}
 function treeGeo(kind, lo) {
+  if (!lo && qName !== 'low' && ASSETS['tree_' + kind]) return ASSETS['tree_' + kind].clone();
   const parts = [];
   const add = (geo, c) => {
     const n = geo.attributes.position.count, cc = new Float32Array(n * 3), col = new THREE.Color(c);
@@ -2256,7 +2315,7 @@ function buildRocks() {
     list.push([x, heightAt(x, z) - sz * 0.35, z, sz, hash2(k, 7) * TAU]);
     if (q.d < 30 && sz > 0.8) addCollider(x, z, sz * 0.8);
   }
-  const geos = [rockGeo(11), rockGeo(29), rockGeo(53)];
+  const geos = ASSETS.rock_0 ? [0, 1, 2, 3].map(k => ASSETS['rock_' + k].clone()) : [rockGeo(11), rockGeo(29), rockGeo(53)];
   const tint = [hex(pal.r1), hex(pal.r2), hex(pal.r3)];
   const o = new THREE.Object3D();
   geos.forEach((geo, gi) => {
@@ -4869,6 +4928,7 @@ async function boot() {
     await setLoad(0.01, 'Loading');
     if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
     makeTextures(); makeMaterials(); setupPipeline(); buildBike(); buildRider(); buildHeli(); buildHospital(); buildDust();
+    await setLoad(0.02, 'Loading the scenery'); await loadAssets();
     await setLoad(0.03, 'Measuring the mountains');
     trackInfoAll();
     const v0 = URLQ.get('v') || GAME.venue;
@@ -4887,7 +4947,7 @@ async function boot() {
   }
 }
 window.mtb = { THREE, scene, camera, renderer, B, RIDE, TR, CR, CAM, INP, CTL, keys, ASSIST, GAME, HOSP, HELI, RAG, PDMG, STATS, get T() { return T; }, get VEN() { return VEN; },
-  heightAt, groundAt, speedLines, flatOut, tq, trackPoint, loadVenue, sim1D, botRun, calibrate, placeOnTrack, tick, rideTick, buildTrack, testCrash, crashUntilCard, crashTick, heliStart,
+  heightAt, groundAt, speedLines, flatOut, ASSETS, tq, trackPoint, loadVenue, sim1D, botRun, calibrate, placeOnTrack, tick, rideTick, buildTrack, testCrash, crashUntilCard, crashTick, heliStart,
   selectVenue, startCountdown, toTitle, openVenues, openSettings, openRider, openHelp, showResults, finishRun, goHeli, leaveHospitalTo, respawnHere,
   loadVenueUI: v => loadVenue(v).then(() => { applyDustColor(); toTitle(); window.mtb.ready = true; }),
   pause: v => (paused = v), step: (dt = 1 / 60, n = 1) => { for (let i = 0; i < n; i++) tick(dt); },
