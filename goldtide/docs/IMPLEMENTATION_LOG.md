@@ -1,0 +1,147 @@
+# Implementation log
+
+Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
+plus the commit.
+
+## 2026-12-04 · build 0.5.1 · Zoe and Erik join the city
+
+- Two more of the developer's characters, `c09_zoe` and `c10_erik`, are added to the five (`USER_PEOPLE`); every
+  pedestrian, driver, rider and vendor is now one of seven.
+- Exporter fixes found on these two, applied to all seven: a hair shell (a short cut painted on a cap) is baked as its
+  strands blended over the skin tone and made solid, since clipping its strand-by-strand fade left bare scalp;
+  materials of one plain color (stripes, chains) get a tiny solid cell instead of atlas space; faces that keep their
+  own UV layout are moved out of the way while the clothing is projected, the projection's faces are selected in
+  face mode, and a layout the projection squeezes into a strip (Erik's tracksuit) is retried with tighter charts and
+  finally with one box per face.
+- Tests: autopilot 18/18, free roam.
+
+## 2026-12-04 · build 0.5.0 · the developer's five characters on the streets
+
+- The city's people are now the developer's five characters from Blender (`c01_valentina` … `c05_rosa`): every
+  pedestrian, traffic driver, motorbike rider, market vendor and activity extra is Valentina, Marcus, Danny,
+  Salvatore or Rosa (`randomLook` in `human_model.js` picks one and marks the look `user`). The two leads, the
+  police and the named story characters keep their own figures.
+- `tools/export_character_blend.py` turns each `.blend` into `assets/characters/<name>.glb`: the Stand pose baked in
+  as the rest pose, teeth, tongue and eyelashes dropped, pieces without bone weights (collars, chains, lapels, belts)
+  given the nearest body weights without the arms, body skin under the clothes removed and the garments pushed out
+  4 mm so decimation can't let skin through, about 9,000 triangles with the face kept at about 1,800, a far level of
+  detail of 1,800, and one 1536² texture: skin, hair, eyes and shoes keep their painted UV layouts in their own cells,
+  tiled clothing gets fresh UVs in its own quarter. 300–810 KB per character.
+- `src/actors/user_humans.js`: a skinned renderer for these characters (one pool per character, two levels of
+  detail switching at 38 m, hidden beyond 220 m). There are no animation clips, so walking, running, driving,
+  riding a sport bike (tucked over the tank), crouching, cowering, hands up, swimming, dancing, aiming and falling
+  dead are made by turning bones with the same pose values as the built-in figures. `HumanFacade` sends each person
+  to the right renderer.
+- Traffic: about one vehicle in six is now the MotoGP bike, with one of the five characters riding it.
+- Fixed while testing: the glTF material is `BLEND` (hair cards), which turns depth writing off, so anything drawn
+  later showed through the characters' faces; the renderer now writes depth and clips at alpha 0.5.
+- Tests: autopilot 18/18 with choices 0 and 1, free roam, driving and shooting suites. With 35 characters loaded the
+  characters add about 13 draw calls and 50,000 triangles in view.
+
+## 2026-12-03 · build 0.4.0 · street markets, flat tires, roads that hold the car
+
+- `src/world/markets.js`: six outdoor markets (`MARKETS` in `data/world/layout.js`, POI type `market`, map icon M).
+  Each is one merged vertex-colored mesh of four stalls under striped awnings (two fruit, dates and spices, a gun
+  stall with a pegboard of rifles), colliders for the tables, and two vendors who stand there while the player is
+  within 170 m. Fruit (`MENUS.fruit`) heals; the gun stall (`GUN_STOCK.market`) sells pistols to a sniper rifle at
+  half price. A dead vendor closes that stall until the market reloads.
+- Shooting: a bullet that hits a wheel (`Vehicle.wheelAt`) flattens it (`flatten`): no damage, so no fire. A flat
+  cuts grip and top speed, pulls the car toward its side, drops the body at that corner and throws rim sparks. An AI
+  driver with a blowout (`blowoutStep`) jerks the wheel and holds the throttle, then brakes, and gets out and runs.
+  Bodywork bullets do 2.5 times their old damage (about 16 pistol shots to set a hypercar on fire); a burning car
+  explodes after 5 s instead of 9, sooner if it keeps being shot. Rifles of 60+ damage kill an ordinary person in
+  one body shot.
+- Fixed: a car with nobody at the wheel used its brake as reverse and drove itself backwards down slopes; it now
+  holds the handbrake.
+- Driving: a grounded car or bike now follows the road through crests and dips (it leaves the ground only where the
+  surface drops by more than 0.5 m). Before, on Sheikh Mohammed bin Rashid Boulevard the hypercar left the ground 26
+  times in 540 m. Stunt ramps (`ramp` on their deck, reported by `vehicleGroundAt`) keep the free-flying rule so
+  their lip still launches.
+- Tests: `tests/driving.js` (hops on the longest roads), `tests/shooting.js` (tire, bodywork, people by gun);
+  autopilot 18/18 missions, free roam including the stunt jump (3.7 m of air).
+
+## 2026-12-03 · build 0.3.1 · conversations and the next destination
+
+- Talking to someone face to face in a mission (`talk` steps that name an NPC) now opens a conversation box
+  (`dialogue.talk`). Every line stays on screen, older lines dimmed, and the game pauses until the player presses
+  Space, Enter or E or clicks Continue. Lines with nobody to face (radio, phone) are still timed subtitles.
+- After that conversation, when the next objective is more than 60 m away, the full map opens framed on the player
+  and the destination (`mapView.focus`), with the GPS route, a gold objective pin, and a card naming the objective
+  and its distance. Space, E, M, Esc or "Got it" closes it.
+- The full map now always shows the current objective as a gold pin.
+- Autopilot: clicks through conversations and closes the map. All 18 missions pass with choices 0 and 1
+  (35–39 conversations and 11–14 map openings per run); the free-roam suite passes.
+
+## 2026-12-02 · build 0.3.0 · the developer's vehicles
+
+`hypercar.blend`, `police_car.blend` and `motogp.blend` replace every car, police car and bike.
+`tools/export_vehicles_blend.py` (Blender) writes a detailed and a far-away GLB of each into `assets/vehicles/`;
+`src/vehicles/user_vehicles.js` loads them, maps every catalog car, police car and bike onto them, merges their
+meshes for fewer draw calls, recolors the paint per vehicle and seats people inside the measured cabins. Cars no
+longer hop onto walls, blocks or steps (`world.vehicleGroundAt`), and people no longer end up standing on vehicles.
+See DESIGN_DECISIONS.md section 11.
+
+**Checked:** all 18 Act 1 missions with the first and second choice everywhere (18/18, no failures, nothing stuck);
+saves, a Night Line race, taxi, courier, fishing, collectibles, events and a stunt jump; a car driven at a 1.1 m
+block stops instead of climbing it while curbs still work; jumping at a parked hypercar and bike never lands on top;
+every seated head is 2–7 cm under its roof (two leads in the hypercar, four officers in the police car); a pillion
+rider on the bike; a respray turns a hypercar from green to blue; traffic and a wanted-3 chase on Sheikh Zayed Road
+with 227–257 draw calls on Low (622 before the meshes were merged). **Next file to open:** still `data/missions/`
+for Act 2.
+
+## 2026-12-02 · build 0.2.0 · Dubai
+
+The developer's `dubai_city.blend` replaces Solara. `tools/export_dubai_blend.py` (Blender) and
+`tools/import_dubai.py` turn it into `assets/dubai/` and `data/world/dubai_data.js`; `data/world/layout.js` is now
+Dubai (Solara's layout is archived as `layout_solara.js`); `src/world/dubai_city.js` loads the city and
+`src/world/solara_to_dubai.js` moves the story onto it. See DESIGN_DECISIONS.md section 10.
+
+**Checked:** all 18 Act 1 missions on all three choice paths with the autopilot; every mission position reachable;
+saves, a Night Line race, taxi, courier, fishing, collectibles, events and a stunt jump; driving Sheikh Zayed Road,
+Jumeirah Beach Road, Al Wasl, Zabeel Road, the Palm trunk, the Downtown boulevard, Al Khail Road and the desert road
+at speed; views of Downtown, Sheikh Zayed Road, the Marina, the Palm and the Burj Al Arab by day and night; 220–340
+draw calls on Low. **Next file to open:** still `data/missions/` for Act 2.
+
+## 2026-12-02 · build 0.1.0 · phases 0–13, parts of 16 and 17
+
+**Where things stand.** Everything in the roadmap through Phase 13 (Act 1 complete, wanted v2 with agencies, water
+and air) is in, plus a first pass of side content (Phase 16) and audio (Phase 17). Not started: Phase 14 (heist
+planner, Acts 2–3), Phase 15 (remaining campaign), cinematics and the Phase 18 ship pass. **Next file to open:**
+`data/missions/` for Act 2, starting from the Act 2 entries in `data/catalog/story_index.js`.
+
+| Phase | What was built |
+|---|---|
+| 0 Bootstrap | Folder layout, README, `EventBus`, `TimeService`, seeded `RandomService`, `ConfigService` with the settings schema, input actions (keyboard, gamepad, touch), save slots with checksums, the catalog importer. |
+| 1 Player, camera, interact | Characters with walk, sprint, crouch, jump, vault, swim; a third-person camera with shoulder swap and collision; prompts with hold-to-use. |
+| 2 Vehicles (land) | Arcade car and bike physics with grip, handbrake slides, damage; enter, exit, steal; hood, bumper and cabin cameras. |
+| 3 Combat | Hitscan and pellet weapons, melee, throwables and explosions, enemies that relocate and use simple cover, less-lethal tools, aim assist. |
+| 4 Wanted and traffic | Witness reports, heat, search circles, evasion, police units on foot and in cars, traffic stops; traffic on lanes with signals. |
+| 5 World slice | Terrain from coastlines, the road graph, the Citrine Bay downtown, districts by kit, landmarks, sky, fog, weather. |
+| 6 Mission graph | Step-based missions with labels, branches, timers, stealth, checkpoints, fail reasons and debriefs; Act 1 opening missions. |
+| 7 Partner and phone | Partner orders and revive; switching leads; the phone and its apps. |
+| 8 Boats and tide | Boats and airboats, the tide, piers and boardwalks, the Reach waterways. |
+| 9 Activities | Night Line races, legal races, stunt jumps, collectibles, taxi and courier jobs, fishing, world events, photo mode. |
+| 10 Economy | Cash and stash, shops, dealers, respray, impound, robberies, property, clinic and fine bills. |
+| 11 World expansion | All 12 regions, terrain and city streaming by chunk, the Span, the Keys. |
+| 12 Act 1 complete | All 18 Act 1 missions as data with their choices and rewards. |
+| 13 Wanted v2 | Ten agencies by place, police boats on the water, a police helicopter, storms that ground helicopters. |
+| 16 (part) | Random world events and challenges. |
+| 17 (part) | Synthesized sound, ambience, sirens, and 15 generated radio stations with DJ lines and news flashes. |
+
+**How it was checked** (headless Chromium with software WebGL, `.claude/skills/run-goldtide/`):
+
+- The mission autopilot plays all 18 Act 1 missions from a new game to the end of *July Is a Month* with the first,
+  second and third dialogue choice everywhere: 18/18 each time, no failures, no stuck steps, no page errors.
+- A forced death in *The Handoff* fails the mission, "Retry from checkpoint" resumes at the right step, and the
+  mission completes.
+- Free roam: save to slot 1 and load restores cash and position exactly; a Night Line race pays the purse minus the
+  buy-in and the promoter's cut; a taxi fare, a courier delivery, fishing, a Tide Token, a cat, a random event and a
+  stunt jump each register.
+- All 95 catalog vehicles spawn and drive; all 35 free-roam guns fire; melee hits and grenades explode.
+- Every mission position is checked for being inside a building or in open water.
+- The real game loop with real clicks and keys: New Game, skipping lines, walking, Esc for pause, M for the map.
+- Simulation cost about 0.4 ms per tick; about 500 draw calls downtown on Low.
+- Mid-preset frames scanned for NaN and infinite pixels (none after the terrain skirt fix) and for zero-length normals
+  in every lit mesh (none).
+
+**Fixed along the way:** see the Fixed section of `KNOWN_ISSUES.md`.
