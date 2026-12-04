@@ -24,7 +24,7 @@ The story was first written for an invented city called Solara; its places now s
 Keyboard and mouse, a standard gamepad, and touch screens all work. Pick **Low** graphics in Settings on older
 laptops and phones.
 
-## What is in this build (0.7.0)
+## What is in this build (0.7.1)
 
 - **Dubai, from your Blender file:** about 18 × 8.5 km of city between the Gulf and the desert — the Burj Khalifa
   and Downtown, the Dubai Mall and the lake, Business Bay and its canal, Sheikh Zayed Road with its towers and the
@@ -46,7 +46,8 @@ laptops and phones.
   marker), and whenever you close or leave the tab.
 - **Your seven Blender characters are the people of the city:** Valentina, Marcus, Danny, Salvatore, Rosa, Zoe and Erik walk
   the streets, drive the traffic, ride the motorbikes (about one vehicle in six), run the market stalls and cower,
-  run or fall when shooting starts. The two leads, the police and the story characters keep their own looks.
+  run or fall when shooting starts. The police, the story characters and the people in challenges and street
+  events are drawn as them too (each character always gets the same one of the seven); only animals are not.
 - **57 weapons**: melee, pistols, shotguns, rifles, bows, less-lethal tools, grenades and Molotovs (two set-piece
   weapons only appear in missions).
 - **Wanted levels** with ten agencies (city police, sheriff, troopers, port, coast, rangers, campus, plant security,

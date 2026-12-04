@@ -3,6 +3,14 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-04 · build 0.7.1 · everyone is one of the seven
+
+- Some people were still drawn with the old built-in figure: police officers, story characters, the partner lead and
+  everyone else with a look made for that figure. `HumanFacade.alloc` now draws any human-sized look as one of the
+  seven Blender characters, picked from a hash of the look's colors, so the same character always gets the same
+  person and keeps their name and role. Small looks (the lost dog, the Rooster Mayor) keep the built-in figure.
+- Tests: autopilot 18/18 counting built-in figures (only the dog), police and story characters in free roam.
+
 ## 2026-12-04 · build 0.7.0 · long challenges #40–#50
 
 - `src/activities/challenges.js` with `data/activities/challenges_data.js`: progress, XP and levels, rewards and the

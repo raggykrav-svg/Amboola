@@ -206,7 +206,19 @@ export class UserHumanRenderer {
 export class HumanFacade {
   constructor(inst, user) { this.inst = inst; this.user = user; }
   get meshes() { return this.inst.meshes; }
-  alloc(look) { return look?.user && this.user.ready ? this.user.alloc(look) : this.inst.alloc(look); }
+  // Every person is drawn as one of the developer's characters: a look made for the built-in figure (police, story
+  // characters, the leads) is given a Blender person picked from its colors, so the same character always gets the
+  // same person. Animals (a dog, a rooster: small looks) keep the built-in figure.
+  alloc(look) {
+    if (!this.user.ready || !look) return this.inst.alloc(look);
+    if (look.user) return this.user.alloc(look);
+    if ((look.height ?? 1) < 0.8) return this.inst.alloc(look);
+    const key = [look.skin, look.shirt, look.jacket, look.pants, look.hair, look.hairStyle, look.female].join('|');
+    let h = 2166136261; for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+    const pool = USER_PEOPLE.filter(p => look.female === undefined || !!p.female === !!look.female);
+    const who = (pool.length ? pool : USER_PEOPLE)[(h >>> 0) % (pool.length || USER_PEOPLE.length)];
+    return this.user.alloc(userLook(who.id));
+  }
   release(h) { if (h?.user) this.user.release(h); else this.inst.release(h); }
   hide(h) { if (h?.user) this.user.hide(h); else this.inst.hide(h); }
   pose(h, p) { if (h?.user) this.user.pose(h, p); else this.inst.pose(h, p); }
