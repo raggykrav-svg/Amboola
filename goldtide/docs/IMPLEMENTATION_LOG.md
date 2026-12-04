@@ -3,6 +3,31 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-04 · build 0.7.0 · long challenges #40–#50
+
+- `src/activities/challenges.js` with `data/activities/challenges_data.js`: progress, XP and levels, rewards and the
+  Challenges app (list, a page per challenge with its reward and a Track button, worn outfits, livery, perk; the old
+  collection counts sit underneath). Saved in its own `challenges` section; a save from 0.6.0 loads with nothing done.
+- #40 counts any vehicle jump with 0.55 s or more of air and a landing that costs under 8 % of the vehicle's health.
+  #41 adds the Palmetto Credit Office and a juice stall (earns per in-game hour, plus shifts). #42 spawns a plane at
+  the Skydive Airstrip with an AMBOOLA banner; 6 gates round Downtown, set 90 m over the tallest building near each
+  leg; landing, leaving the plane, a hit or touching a building drops the banner. #43 places 30 lamp clusters on city
+  sidewalks (built within 450 m of you); smash the box at night and get 60 m away in 15 s. #44: boats can now fish
+  (stopped on the water); Old Harbor catches go on ice and are sold at the Port Rashid Wharf, then a king fish.
+  #45: Rosa, Neon Pier, Danny, a padlocked lot, and two cars that take turns ramming the van on the way to the
+  Marina. #46 counts distance driven in an AMBOOLA. #47 picks a mid-rise roof in DIFC (its largest flat level) with a
+  street door and a stairhead, speakers carried one at a time, two waves of police to talk down, then a getaway.
+  #48: 12 posters with the chosen character's portrait, then bribe ($1,500) or charm (half the time) the print-shop
+  clerk. #49 adds three safehouses for sale (Midtown Flat $15,000, Palmetto Garage $9,000, Sunset Keys Beach Shack
+  $12,000) and a `player:sleep` event. #50 checks 15 of 25 short goals, 20 long ones (#40–#49 plus ten completion
+  sets), a Goldshore Grand Prix or Neon Night Circuit win (two new races), one of four heist missions, and a photo
+  with a red AMBOOLA show car that appears on the JBR jetty at night.
+- Fixed: a plane standing on the ground took 400 damage every tick (the hard-landing check ran while parked).
+- Outfit rewards change the two leads' own clothes; a chosen Blender character keeps the clothes it was modeled in.
+- Tests: every challenge played through by script (prompts found and used where the player stands, the banner flown
+  gate to gate and into a tower, the van story with dialogue on game time and the chase, the roof show with police),
+  save round trip, autopilot 18/18, free roam, driving, shooting, phone layout on a 390 px screen.
+
 ## 2026-12-04 · build 0.6.0 · "Who are you?" and a Continue that continues
 
 - New Game and Free Roam first open a picker (`Menus.chooseCharacter`) with a Cycles portrait of each of the seven

@@ -242,6 +242,7 @@ export class Hud {
     for (const a of g.hostileBlips?.() || []) out.push(a);
     for (const m of g.missions?.blips?.() || []) out.push(m);
     for (const m of g.activities?.blips?.() || []) out.push(m);
+    for (const m of g.challenges?.blips?.() || []) out.push(m);
     const pc = g.partner?.char;
     if (pc && pc !== g.player.char && g.flags.get('partner_unlocked')) out.push({ x: pc.pos.x, z: pc.pos.z, color: '#4fbf7a', shape: 'dot', r: 4, edge: true });
     return out;

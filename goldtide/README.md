@@ -24,7 +24,7 @@ The story was first written for an invented city called Solara; its places now s
 Keyboard and mouse, a standard gamepad, and touch screens all work. Pick **Low** graphics in Settings on older
 laptops and phones.
 
-## What is in this build (0.6.0)
+## What is in this build (0.7.0)
 
 - **Dubai, from your Blender file:** about 18 × 8.5 km of city between the Gulf and the desert — the Burj Khalifa
   and Downtown, the Dubai Mall and the lake, Business Bay and its canal, Sheikh Zayed Road with its towers and the
@@ -55,7 +55,19 @@ laptops and phones.
 - **The story so far: all 18 Act 1 missions**, from *Guava and Debt* to *July Is a Month*, with branching choices,
   stealth, tails, chases, escorts, races, photos and fights, checkpoints, fail reasons and a debrief. Acts 2 to 4 are
   listed in the phone's Story app with their design summaries and marked as not built yet.
-- **Things to do:** Night Line street races (6 Dubai routes, nights only), Autodrome legal races, 10 desert stunt jumps, taxi
+- **Long challenges #40–#50** in the phone's Challenges app, with XP and levels (a level every 2,500 XP), a **Track**
+  button that puts the next step on the HUD and the map, and rewards: cash, outfits, a juice stall, the Lost Van, an
+  AMBOOLA endurance livery, a wanted cool-down perk and the **AMBOOLA Monarch**. Solara Bay places are played by
+  Dubai areas (Midtown → DIFC, Palmetto Flats → Al Quoz, Neon Pier → the JBR jetty, Coral Ridge → Al Barsha, The
+  Mangroves → Dubai Marina, Sunset Keys → Palm Jumeirah, Old Harbor → Port Rashid):
+  #40 Hundred Clean Jumps · #41 Palmetto Loan · #42 Sky Banner (a plane towing an AMBOOLA banner round Downtown twice)
+  · #43 Street Light Tour (30 lamp boxes, at night) · #44 Old Harbor Fishing Job (pier and boat fishing, the fish
+  market, a king fish) · #45 City Story: The Lost Van (5 parts and a chase) · #46 AMBOOLA Endurance (50 km) ·
+  #47 Roof Concert (speakers up the stairs, a generator, police to talk down) · #48 Wanted Poster Clean-Up (12 posters
+  with your face, then the print shop) · #49 Triple Property (three new homes you can buy) · #50 Solara Crown.
+  The hypercar is now the **AMBOOLA Hypercar**.
+- **Things to do:** Night Line street races (8 Dubai routes, including the Goldshore Grand Prix by day and the Neon
+  Night Circuit; most at night), Autodrome legal races, 10 desert stunt jumps, taxi
   shifts, courier jobs, fishing at 5 jetties and quays, 24 cats to find, 40 Tide Tokens, postcards of 31 Dubai sights from photo mode, and
   random world events (a mugging, a breakdown, a lost dog, a gator in a pool, the Rooster Mayor, a street performer…).
 - **Places:** safehouses (sleep, save, stash cash), clinics, police lobbies (pay a fine), food, guns, clothes, car

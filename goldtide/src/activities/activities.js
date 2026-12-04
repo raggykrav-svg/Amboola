@@ -70,8 +70,12 @@ export class Activities {
       const out = [];
       for (const cat of this.catList) if (!this.cats.has(cat.id) && Math.abs(cat.x - c.pos.x) < 4 && Math.abs(cat.z - c.pos.z) < 4)
         out.push({ x: cat.x, z: cat.z, y: cat.y, r: 2, priority: 3, label: () => t('prompt.petCat'), action: () => this.collectCat(cat) });
-      for (const p of this.piers) if (Math.abs(p.x - c.pos.x) < 8 && Math.abs(p.z - c.pos.z) < 8 && !this.fishing)
-        out.push({ x: p.x, z: p.z, r: 6, priority: 2, label: () => t('prompt.fish'), action: () => this.startFishing() });
+      this.piers.forEach((p, i) => { if (Math.abs(p.x - c.pos.x) < 8 && Math.abs(p.z - c.pos.z) < 8 && !this.fishing)
+        out.push({ x: p.x, z: p.z, r: 6, priority: 2, label: () => t('prompt.fish'), action: () => this.startFishing({ where: 'pier', pier: i }) }); });
+      // fishing from a boat: stopped on the water, engine idling
+      const b = c.vehicle;
+      if (b && b.kind === 'boat' && b.driver === c && b.speed < 1 && !this.fishing && !g.missions.active)
+        out.push({ x: c.pos.x, z: c.pos.z, r: 99, inVehicle: 'only', onFoot: false, priority: 1, label: () => t('prompt.fishBoat'), action: () => this.startFishing({ where: 'boat', boat: b }) });
       if (c.vehicle && c.vehicle.driver === c && !this.job && c.vehicle.spec.seats >= 2 && c.vehicle.kind === 'car' && !c.vehicle.spec.siren && c.vehicle.speed < 1)
         out.push({ x: c.pos.x, z: c.pos.z, r: 99, inVehicle: 'only', onFoot: false, priority: 1, key: 'interact', label: () => t('prompt.taxiShift'), action: () => this.startTaxi() });
       return out;
@@ -254,16 +258,16 @@ export class Activities {
     j.off?.(); this.job = null; this.g.hud.setObjective(null); this.g.setWaypoint(null);
   }
   // ------------------------------------------------------------------ fishing (doc 5.2: a rod, timing, an assist option)
-  startFishing() {
+  startFishing(o = {}) {
     const g = this.g;
     if (g.wanted.level) return;
-    this.fishing = { phase: 'wait', t: this.rng.range(3, 9) };
+    this.fishing = { phase: 'wait', t: this.rng.range(3, 9), ...o };
     g.hud.setObjective(t('activity.fishWait'), '', t('activity.fishing'));
   }
   updateFishing(dt) {
     const F = this.fishing, g = this.g; if (!F) return;
     const c = g.player.char;
-    if (c.vehicle || Math.hypot(c.vel.x, c.vel.z) > 1) { this.fishing = null; g.hud.setObjective(null); return; }
+    if (F.boat ? c.vehicle !== F.boat || F.boat.speed > 1.5 : c.vehicle || Math.hypot(c.vel.x, c.vel.z) > 1) { this.fishing = null; g.hud.setObjective(null); g.hud.setMeter(null); return; }
     F.t -= dt;
     if (F.phase === 'wait' && F.t <= 0) { F.phase = 'bite'; F.t = 0.9; g.hud.setObjective(t('activity.fishBite', { key: g.input.label('interact') }), '', t('activity.fishing')); g.audio?.blip(500, 0.15, 'square', 0.06); }
     else if (F.phase === 'bite') {
@@ -275,8 +279,10 @@ export class Activities {
       if (g.input.pressed('interact')) { F.taps++; g.input.consume('interact'); }
       if (F.taps >= 7) {
         const [name, value] = this.rng.weighted(FISH.map(f => [f, f[2]]));
-        this.fish++; if (value) g.economy.earn(value, 'Sold the catch');
-        g.hud.toast(t('activity.fishCaught', { name, amount: value ? fmtMoney(value) : '—' }));
+        this.fish++;
+        // the Old Harbor job (challenge #44) keeps its catch on ice to sell at the fish market
+        const kept = value ? g.challenges?.onFish(F.where || 'shore', F.pier) : null;
+        if (!kept) { if (value) g.economy.earn(value, 'Sold the catch'); g.hud.toast(t('activity.fishCaught', { name, amount: value ? fmtMoney(value) : '—' })); }
         this.fishing = null; g.hud.setObjective(null); g.hud.setMeter(null);
       } else if (F.t <= 0) { g.hud.toast(t('activity.fishLost')); this.fishing = null; g.hud.setObjective(null); g.hud.setMeter(null); }
     }

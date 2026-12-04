@@ -6,6 +6,7 @@ import { POIS as SOLARA_POIS, LANDMARK_POS as SOLARA_LM, AGENCIES as SOLARA_AGEN
 import { fromSolara, coastZ } from '../../src/world/solara_to_dubai.js';
 import { JUMPS } from '../activities/activities_data.js';
 
+import { CH_PROPERTIES } from '../activities/challenges_data.js';
 export const CITY = 'Dubai';
 export const WORLD = { x0: -12800, z0: -5400, x1: 7200, z1: 5400, res: 8, seaFloor: -14 };
 // Land sits 2.3 m above mean sea level; the Blender city's ground (z = 0) is placed at this height.
@@ -158,6 +159,8 @@ export const POIS = [
   }),
   // outdoor street markets: fruit stalls and a gun stall beside the road (yaw faces the road)
   ...MARKETS.map(m => ({ ...m, type: 'market' })),
+  // the three small properties of challenge #49 (Triple Property)
+  ...CH_PROPERTIES,
   // the metro: one stop under each elevated station of the Red Line
   ...METRO.map((m, i) => ({ id: METRO_IDS[i] || 'metro.' + i, type: 'metro', name: m.name, x: Math.round(m.x), z: Math.round(m.z + 30) })),
 ];

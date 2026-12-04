@@ -143,7 +143,7 @@ export class WantedService {
       this.zone.r = Math.max(SEARCH_RADIUS[this.level] * 0.65, this.zone.r - dt * 1.5);
       const outside = Math.hypot(p.pos.x - this.zone.x, p.pos.z - this.zone.z) > this.zone.r;
       const hidden = g.player.hiddenInGarage || (p.vehicle?.kind === 'boat' && g.world.regionAt(p.pos.x, p.pos.z) === 'region.mangrove');
-      if (outside || hidden) this.evadeT += dt * (hidden ? 2.5 : 1);
+      if (outside || hidden) this.evadeT += dt * (hidden ? 2.5 : 1) * (this.evadeMul || 1);
       if (this.evadeT >= EVADE_SECONDS[this.level]) this.clear('evaded');
     }
   }

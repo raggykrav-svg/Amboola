@@ -60,6 +60,7 @@ export class Places {
     g.dialogue.choose(t('sleep.prompt'), [{ text: t('sleep.morning') }, { text: t('sleep.noon') }, { text: t('sleep.evening') }, { text: t('sleep.night') }, { text: t('sleep.stash', { amount: fmtMoney(g.economy.cash) }) }]).then(i => {
       if (i === 4) { const a = g.economy.deposit(g.economy.cash); g.hud.toast(t('toast.stash', { amount: fmtMoney(a) })); return; }
       const hour = [7, 12, 18, 22][i];
+      g.events.emit('player:sleep', p);
       g.flow.fadeThen(() => {
         g.time.skipTo(hour);
         for (const l of Object.values(g.player.leads)) if (l.alive) l.health = l.maxHealth;

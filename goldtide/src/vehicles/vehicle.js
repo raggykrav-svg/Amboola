@@ -297,7 +297,7 @@ export class Vehicle {
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
     this.pos.y += (this.grounded && v < stall ? 0 : climb) * dt;
     if (this.pos.y <= ground) {
-      if (climb < -8) this.hurt(400, 'land');
+      if (!this.grounded && climb < -8) this.hurt(400, 'land'); // a hard landing, not a plane parked on the ground
       this.pos.y = ground; this.grounded = true; if (this.pitch > 0) this.pitch = damp(this.pitch, 0, 3, dt);
     } else this.grounded = false;
     this.speedPlane = v; this.speedSigned = v;

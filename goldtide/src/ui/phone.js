@@ -60,6 +60,7 @@ export class Phone {
       case 'radio': g.radio?.tune(v === 'off' ? null : v); return this.render();
       case 'photo': this.close(); return g.photo?.open();
       case 'race': this.close(); return g.activities?.startRace(v);
+      case 'ch': return g.challenges?.action(v, this);
     }
   }
   render() {
@@ -105,7 +106,7 @@ export class Phone {
         if (!g.flags.get('evidence_board')) return `<p>Inez will set this up once you have something worth pinning.</p>`;
         return `<div class="board">${g.flags.evidence.map((e, i) => `<div class="pin" style="--r:${((i * 37) % 5) - 2}deg"><b>${esc(e.title)}</b>${esc(e.text)}</div>`).join('') || '<p>Empty corkboard.</p>'}</div>`;
       }
-      case 'challenges': return g.activities?.challengesHtml?.() || '<p>Nothing yet.</p>';
+      case 'challenges': return g.challenges?.html(this.sub) || g.activities?.challengesHtml?.() || '<p>Nothing yet.</p>';
       case 'weather': {
         const W = g.weather;
         return `<div class="ph-list"><div class="ph-item"><div class="s">${t('phone.now')}</div><div class="t">${esc(W.name())}</div><div class="s">${esc(W.tuning()?.effects || '')}</div></div>

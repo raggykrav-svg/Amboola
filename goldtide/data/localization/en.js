@@ -101,7 +101,7 @@ export const STRINGS_EN = {
   'mission.tailClose': 'Too close. Back off.', 'mission.tailGood': 'Good distance.', 'mission.race': 'Race', 'mission.lap': 'Lap {n} of {of}',
   'mission.standing': 'Position {pos} of {of} · lap {lap}/{laps}', 'fail.down': 'You went down.', 'fail.busted': 'You were detained.',
   // activities
-  'prompt.petCat': 'Pet the cat', 'prompt.fish': 'Cast a line', 'prompt.taxiShift': 'Start a taxi shift', 'prompt.courier': 'Take a courier job', 'prompt.legalRace': 'Enter Legal Night ($150)',
+  'prompt.petCat': 'Pet the cat', 'prompt.fish': 'Cast a line', 'prompt.fishBoat': 'Fish from the boat', 'prompt.taxiShift': 'Start a taxi shift', 'prompt.courier': 'Take a courier job', 'prompt.legalRace': 'Enter Legal Night ($150)',
   'toast.raceClosed': 'The Night Line does not run this one until {time}.', 'toast.raceNeedCar': 'Bring a car or a bike to the start. It is on your map.',
   'toast.raceGoStart': 'Meet at the start of {name}. It is on your map.', 'toast.legalClosed': 'Legal Nights run from 6 p.m. to midnight.',
   'activity.raceObj': 'Finish in the top three.', 'activity.raceLost': 'Out of the money.', 'activity.jump': 'Stunt jump', 'activity.fishing': 'Fishing',

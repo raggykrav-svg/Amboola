@@ -37,6 +37,11 @@ picker; add `&who=zoe` to play as one of the seven characters), `GT_Q=low|mid|hi
 `GT_LOG=1` (echo the page console), `GT_LIVE=1` (no `?test=1`: the page runs its own loop so real key and click
 input works; frames are slow in SwiftShader, so expect a few simulated seconds per real minute).
 
+Challenges #40–#50 live in `goldtide.game.challenges` (`.S` holds progress, `.prompts(char)` lists the prompts where
+the player stands, `.complete(id)` grants a reward). Their dialogue and teleports run on game time or a short page
+timer, and `{"wait": s}` does not advance game time: step with `goldtide.step(1/60, n)` (or `frames`) instead.
+`goldtide.tp(x, z)` lands on the ground, not on a roof; to stand on the roof show's stage set `char.pos` directly.
+
 Without `GT_LIVE`, the page loads with `?test=1`: its animation loop is paused and the driver calls
 `goldtide.step(dt, n)` and `goldtide.render()`. A 1280×720 Low frame renders in 2–4 s.
 

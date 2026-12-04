@@ -35,6 +35,7 @@ import { ACT1 } from '../data/missions/act1.js';
 import { AudioService } from './audio/audio.js';
 import { Radio } from './audio/radio.js';
 import { Activities } from './activities/activities.js';
+import { Challenges } from './activities/challenges.js';
 import { t } from './core/i18n.js';
 
 class FlyCamera {
@@ -118,6 +119,7 @@ export async function installSystems(game, params) {
   const sc = game.world.findGround(cami.x + 4, cami.z + 10);
   game.vehicles.spawn('veh.cami.starter', sc.x, sc.z, Math.PI / 2, { owner: 'player', paint: '#2fb3a6' });
   game.activities = new Activities(game);
+  game.challenges = new Challenges(game);
 
   // small per-tick helpers: radio keys, photo key
   const keys = {
@@ -152,6 +154,7 @@ export async function installSystems(game, params) {
     game.partner,
     game.missions,
     game.activities,
+    game.challenges,
     game.discovery,
     game.stats,
     game.gps,

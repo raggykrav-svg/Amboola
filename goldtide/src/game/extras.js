@@ -98,6 +98,7 @@ export class PhotoMode {
     g.audio?.ui('shutter');
     const fl = el.querySelector('.photo-flash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
     const n = g.activities?.photoTaken(g.camera) || 0;
+    const crown = g.challenges?.photoTaken(g.camera);
     // capture: render now and read the canvas in the same task, then bake the look into a 2D copy
     g.render();
     let url = null;
@@ -110,7 +111,7 @@ export class PhotoMode {
     } catch (e) { /* tainted or unavailable: the postcard still counts */ }
     const res = el.querySelector('.photo-result'); res.classList.remove('hidden');
     const names = n ? [...g.activities.postcards].slice(-n).map(id => g.world.markers.find(m => m.id === id)?.name).filter(Boolean) : [];
-    res.innerHTML = `${n ? `<b>${t('photo.postcard')}</b> ${esc(names.join(', '))}` : t('photo.saved')}${url ? ` · <a download="gold-tide-photo.jpg" href="${url}">${t('photo.download')}</a>` : ''}`;
+    res.innerHTML = `${crown ? `<b>${esc(crown)}</b> · ` : ''}${n ? `<b>${t('photo.postcard')}</b> ${esc(names.join(', '))}` : t('photo.saved')}${url ? ` · <a download="gold-tide-photo.jpg" href="${url}">${t('photo.download')}</a>` : ''}`;
   }
   close() {
     const g = this.g; if (!this.el) return;

@@ -86,6 +86,7 @@ export class MapView {
     for (const m of g.world.markers) if (g.discovery?.landmarks.has(m.id) || m.model !== 'marker') out.push({ x: m.x, z: m.z, kind: 'landmark', name: m.name, known: g.discovery?.landmarks.has(m.id) });
     for (const b of g.missions?.mapItems?.() || []) out.push(b);
     for (const b of g.activities?.mapItems?.() || []) out.push(b);
+    for (const b of g.challenges?.mapItems?.() || []) out.push(b);
     return out;
   }
   draw() {
