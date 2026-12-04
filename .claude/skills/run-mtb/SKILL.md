@@ -59,6 +59,17 @@ To ride the menus end to end: click `[data-act=finals]`, click a `.card`, wait f
 9. Crashes: verlet ragdoll for rider (16 particles) and bike (5), impacts measured from each particle's own velocity before the links pull on it, `PARTS` with vulnerability (helmet, pads), `evalInjuries` tiers, crash names in `CRASH_INFO`, rescue helicopter with a winch and stretcher, the hospital scene (bed, casts, sling, traction, monitor) and the X-ray SVG.
 10. Sound (synthesized), dust particles, game flow (intro, countdown, splits, finish, judges' score, rivals, results, DNF), menus and panels, input (keyboard, gamepad, touch), main loop, test tools, boot.
 
+## Scenery models (Blender)
+
+Trees, bushes, rocks and the city building floors come from `mtb/assets/mtb-assets.glb`, made by `mtb/tools/make_assets.py`:
+
+```bash
+apt-get install -y blender python3-numpy      # Blender 4.0 from Ubuntu; its glTF exporter needs numpy
+blender -b --factory-startup -noaudio --python mtb/tools/make_assets.py -- mtb/assets/mtb-assets.glb
+```
+
+Every model is built from code and coloured per vertex; trees, bushes and rocks get Cycles AO baked into the colours (each baked alone, darkening capped). Buildings are not baked (their overlapping boxes would darken the walls) and must set their colour attribute active, or the exporter drops it. `loadAssets()` puts each mesh in `ASSETS[name]` (`mtb.ASSETS`) as non-indexed geometry with float rgb colours; `treeGeo` (near trees, not on Low), `buildRocks` and `buildCity` (stacked 8 x 8 x 3.2 m floors, one set of instanced meshes per 160 m of street; Low keeps the plain boxes) use them, with the old procedural shapes as the fallback.
+
 ## City tracks
 
 `VEN.city` (house `colors`, optional `hMin`/`hMax` heights and `roof` colour) builds houses along the streets (`buildCity`: instanced boxes with a window texture, flat roofs) and, for every `{ t: 'stairs', s, len }` feature, a concrete block per step and low walls. Stairs set `P` to real steps (tread about 1.1 m) and `FEAT` (so the ribbon samples every 0.5 m); riding help slows you to 13 m/s for them. `veg: 'city'` means a few shrubs and almost no rocks. `parScale` scales the downhill rivals (the steady-rider par is far too slow on stairs).
