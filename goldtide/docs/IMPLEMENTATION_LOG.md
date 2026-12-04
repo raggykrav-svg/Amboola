@@ -3,6 +3,17 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-04 · build 0.7.2 · Burj Khalifa Road, no wall at the plaza
+
+- Downtown's raised plaza around the Burj Khalifa was a 0.5 m slab collider, so a car driving up from the desert hit
+  it like a wall. Big flat plaza slabs (`W.plazas`, from `dubai_city.js`) now count as drivable ground in
+  `vehicleGroundAt` and are skipped by the car's static collisions, so any car rolls straight onto the plaza.
+- New road `burj_khalifa_road` (data/world/layout.js): from Al Qudra Desert Road at (0, 4100) north through Business
+  Bay, west along z 520 (round a 285 m tower), north past the lake and up a gentle ramp onto the plaza to the foot of
+  the tower. GPS routes use it (Al Qudra Desert Road -> Burj Khalifa Road).
+- Tests: an NPC driver covers the whole 4.7 km road with no air time and only traffic bumps; off-road onto the plaza
+  with 0 hits; driving.js 0 hops; autopilot 18/18; free roam passes.
+
 ## 2026-12-04 · build 0.7.1 · everyone is one of the seven
 
 - Some people were still drawn with the old built-in figure: police officers, story characters, the partner lead and

@@ -443,7 +443,7 @@ export class VehicleManager {
         const rr = v.kind === 'heli' ? 4.5 : r;
         cols.query(cx, cz, rr + 0.5, cand);
         for (const c of cand) {
-          if (v.pos.y + v.dims.h < c.y0 + 0.05 || v.pos.y + 0.4 > c.y1) continue;
+          if (v.pos.y + v.dims.h < c.y0 + 0.05 || v.pos.y + 0.4 > c.y1 || c.data?.plaza) continue;
           const p = pushCircle(c, cx, cz, rr);
           if (!p) continue;
           const vn = v.vel.x * p.nx + v.vel.z * p.nz;

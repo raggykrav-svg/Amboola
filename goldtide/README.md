@@ -24,13 +24,14 @@ The story was first written for an invented city called Solara; its places now s
 Keyboard and mouse, a standard gamepad, and touch screens all work. Pick **Low** graphics in Settings on older
 laptops and phones.
 
-## What is in this build (0.7.1)
+## What is in this build (0.7.2)
 
 - **Dubai, from your Blender file:** about 18 × 8.5 km of city between the Gulf and the desert — the Burj Khalifa
   and Downtown, the Dubai Mall and the lake, Business Bay and its canal, Sheikh Zayed Road with its towers and the
   metro, DIFC and the Museum of the Future, Zabeel and the Dubai Frame, Al Quoz, Jumeirah and its beaches, the Burj
   Al Arab and Jumeirah Beach Hotel, Media City, the Marina with the Cayan Tower, Palm Jumeirah and Atlantis — plus
-  the Al Qudra desert with the Autodrome. 24 districts, about 40 named roads, 1,700 palms, lit windows at night, a tide,
+  the Al Qudra desert with the Autodrome. Burj Khalifa Road runs from the desert road straight up onto Downtown's
+  plaza at the foot of the tower, and cars drive onto the plaza from any side. 24 districts, about 40 named roads, 1,700 palms, lit windows at night, a tide,
   and 16 weather states.
 - **Two leads** with their own homes, skills and money; switch between them after mission 3. The other one becomes
   your partner: follow, wait, meet at the pin, get in the car, and revive when downed.

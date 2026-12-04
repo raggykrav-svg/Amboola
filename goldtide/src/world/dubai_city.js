@@ -73,7 +73,11 @@ export class DubaiCity {
       if (tag === 'viaduct') continue;
       // tall structures reach the ground; elevated parts (the Frame's bridge, station decks) keep their gap
       const b0 = y0 < 3 ? -2 : y0;
-      W.colliders.addBox(x, z, hx, hz, ang, GROUND_Y + b0, GROUND_Y + y1, tag === 'pier' ? 'pole' : tag, { walkableTop: y1 < 40 });
+      // a large, low slab (Downtown's plaza round the Burj Khalifa, the strip along Sheikh Zayed Road) is pavement
+      // that cars drive onto, not a half-metre wall
+      const plaza = tag === 'building' && hx > 80 && hz > 80 && y1 < 1.2;
+      const box = W.colliders.addBox(x, z, hx, hz, ang, GROUND_Y + b0, GROUND_Y + y1, tag === 'pier' ? 'pole' : tag, { walkableTop: y1 < 40, plaza });
+      if (plaza) (W.plazas || (W.plazas = [])).push(box);
       if (tag === 'building' && hx > 3.5 && hz > 3.5 && y1 > 5) this.boxes.push({ x, z, hx, hz, ang, h: y1 });
     }
     // palms standing on a road surface in the game's (slightly different) road layout are left out

@@ -136,6 +136,11 @@ export class World {
     const d = this.roads.deckAt(x, z, yRef, step, this._deckTmp || (this._deckTmp = {}));
     out.ramp = null;
     if (d > y - 0.3) { y = Math.max(y, d); type = d > th + 1.5 ? 'deck' : 'road'; out.ramp = this._deckTmp.ramp; } // ramp: a stunt ramp's id
+    // plazas (large low slabs) are paved ground a car can drive up onto
+    if (this.plazas) for (const p of this.plazas) {
+      const dx = x - p.x, dz = z - p.z, lx = dx * p.c + dz * p.s, lz = -dx * p.s + dz * p.c;
+      if (Math.abs(lx) <= p.hx && Math.abs(lz) <= p.hz && p.y1 > y && p.y1 <= yRef + step + 0.2) { y = p.y1; type = 'road'; out.ramp = null; }
+    }
     out.y = y; out.type = type; out.terrain = th;
     out.water = this.water ? this.water.level : 0; out.wet = out.water > y + 0.05;
     return out;

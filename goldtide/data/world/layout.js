@@ -93,6 +93,10 @@ export const ROADS = [
   ...DUBAI_ROADS.flatMap(({ width, ...r }) => cutRoad(r, -140, 140)),
   { id: 'palm_crescent', name: 'Palm Crescent Tunnel Road', kind: 'arterial', lanes: 1, clearance: 3, ctrl: [[-8600, -1972], [-8600, -2600]] },
   { id: 'burj_causeway', name: 'Burj Al Arab Causeway', kind: 'street', lanes: 1, clearance: 3, ctrl: [[-5820, Math.round(roadZ('jumeirah_beach_road', -5820))], [-5843, -1825]] },
+  // from the desert straight to the Burj Khalifa: north through Business Bay (east of the tower at its foot), along the south and west sides of the lake, and
+  // up onto Downtown's plaza (raised to the plaza's level with a gentle ramp) to the foot of the tower
+  { id: 'burj_khalifa_road', name: 'Burj Khalifa Road', kind: 'arterial', lanes: 1, corner: 60,
+    ctrl: [[0, 4100], [0, 520], [-450, 520], [-450, 90], [-130, 90]], elevated: [{ from: [0, 610], to: [-130, 90], height: 0.6 }] },
   { id: 'qudra_road', name: 'Al Qudra Road', kind: 'rural', lanes: 1, ctrl: [[-2700, 2665], [-2700, 5150]] },
   { id: 'desert_road', name: 'Al Qudra Desert Road', kind: 'rural', lanes: 1, ctrl: [[-11700, 4100], [6400, 4100]] },
   { id: 'emirates_road_e', name: 'Trade Centre Road South', kind: 'rural', lanes: 1, ctrl: [[3600, 2205], [3600, 4100]] },
