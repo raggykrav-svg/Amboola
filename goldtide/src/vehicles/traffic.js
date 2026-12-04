@@ -78,7 +78,7 @@ export class TrafficSystem {
     const r = this.g.world.regionAt(x, z);
     const mix = TRAFFIC_MIX[r] || TRAFFIC_MIX.default;
     let id = this.rng.weighted(mix);
-    // about one vehicle in five is a motorbike (the developer's MotoGP bike, ridden by one of the five characters)
+    // about one vehicle in six is a motorbike (the developer's MotoGP bike, ridden by one of the city's people)
     if (VEH_BY_ID.get(id)?.kind !== 'moto' && this.rng.next() < 0.17) id = 'veh.motogp';
     const h = this.g.time.hours;
     if (id === 'veh.school.bus' && (h < 6 || h > 18)) id = 'veh.valencia.prairie';

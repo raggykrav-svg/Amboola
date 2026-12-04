@@ -172,7 +172,11 @@ for i, m in enumerate(me.materials):
     if not len(sel): continue
     inside = sel.min() > -0.02 and sel.max() < 1.02
     name = m.name if m else ''
-    kind[i] = 'skin' if name.endswith('_Skin') else 'hair' if (inside and name.startswith('Hair')) else 'cell' if inside else 'smart'
+    flat = False
+    if m and m.use_nodes:
+        b = m.node_tree.nodes.get('Principled BSDF')
+        flat = b is not None and not b.inputs['Base Color'].is_linked and not b.inputs['Alpha'].is_linked
+    kind[i] = 'skin' if name.endswith('_Skin') else 'flat' if flat else 'hair' if (inside and name.startswith('Hair')) else 'cell' if inside else 'smart'
 cells = {}
 for i in kind:
     if kind[i] == 'skin': cells[i] = (0.0, 0.5, 0.5)
@@ -182,23 +186,49 @@ for n, i in enumerate(hairs):
 small = [(0.5 + 0.125 * (k % 4), 0.125 * (k // 4), 0.125) for k in range(12)] + [(0.25 + 0.0625 * (k % 4), 0.0625 * (k // 4), 0.0625) for k in range(16)]
 others = sorted((i for i in kind if kind[i] == 'cell'), key=lambda i: -int(np.sum(lmat == i)))
 for n, i in enumerate(others): cells[i] = small[n] if n < len(small) else (0.9375, 0.4375, 0.0625)
+# one plain color (a stripe, a gold chain, a button): a small solid square, every corner at its middle
+for n, i in enumerate(i for i in kind if kind[i] == 'flat'): cells[i] = (0.25 + 0.03125 * (n % 8), 0.25 + 0.03125 * (n // 8), 0.03125)
 atlas_uv = me.uv_layers.new(name='atlas')
 me.uv_layers.active = atlas_uv
 for u in me.uv_layers: u.active_render = (u.name == src_uv)
+# the faces that are not projected below sit far outside the square for now (they are placed afterwards); otherwise
+# the projection packs its islands around them as obstacles and squeezes the clothes into a sliver
+park = np.empty(nl * 2, np.float32); atlas_uv.data.foreach_get('uv', park); park = park.reshape(-1, 2)
+park[~np.isin(lmat, [i for i in kind if kind[i] == 'smart'])] = (-50.0, -50.0)
+atlas_uv.data.foreach_set('uv', park.ravel())
 activate(body)
 bpy.ops.object.mode_set(mode='EDIT')
+C.scene.tool_settings.use_uv_select_sync = True  # pack_islands follows the mesh selection
+bpy.ops.mesh.select_mode(type='FACE')
+bpy.ops.mesh.select_all(action='DESELECT')
 bm = bmesh.from_edit_mesh(me)
 smart = [i for i in kind if kind[i] == 'smart']
-for f in bm.faces: f.select = f.material_index in smart
+for f in bm.faces:
+    if f.material_index in smart: f.select_set(True)
+bm.select_flush_mode()
 bmesh.update_edit_mesh(me)
+print('smart faces', sum(1 for f in bm.faces if f.select))
 if smart:
-    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.004, scale_to_bounds=False)
+    # smart project; if a few folded slivers stretch the layout into a strip, retry with tighter charts, and as a
+    # last resort give every face its own box
+    def layout():
+        b2 = bmesh.from_edit_mesh(me); ul = b2.loops.layers.uv['atlas']
+        us = [l[ul].uv for f in b2.faces if f.select for l in f.loops]
+        w = max(u.x for u in us) - min(u.x for u in us); h = max(u.y for u in us) - min(u.y for u in us)
+        return min(w, h) / max(w, h, 1e-9)
+    for ang in (1.15, 0.7, 0.45, None):
+        if ang is None: bpy.ops.uv.lightmap_pack(PREF_CONTEXT='SEL_FACES', PREF_MARGIN_DIV=0.2)
+        else: bpy.ops.uv.smart_project(angle_limit=ang, island_margin=0.004, scale_to_bounds=False)
+        sq = layout(); print('clothes layout', ang, round(sq, 2))
+        if sq >= 0.45: break
     bpy.ops.uv.pack_islands(margin=0.004)
 bpy.ops.object.mode_set(mode='OBJECT')
 uv = np.empty(nl * 2, np.float32); me.uv_layers['atlas'].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
 for i in kind:
     msk = lmat == i
     if kind[i] == 'smart': uv[msk] = np.array([0.5, 0.5]) + uv[msk] * 0.5
+    elif kind[i] == 'flat':
+        x, y, sz = cells[i]; uv[msk] = np.array([x + sz / 2, y + sz / 2])
     else:
         x, y, sz = cells[i]
         uv[msk] = np.array([x, y]) + np.clip(uv0[msk], 0.0, 1.0) * sz
@@ -218,6 +248,23 @@ def target_nodes(img):
         for x in m.node_tree.nodes: x.select = False
         n.select = True; m.node_tree.nodes.active = n
 
+# a hair shell is seen as strands over scalp: its color is baked as the strands blended over the skin's mean tone,
+# by the shell's own alpha (which the alpha bake below then treats as solid)
+skin_mean = None
+for m in me.materials:
+    if m and m.name.endswith('_Skin'):
+        t = next((n for n in m.node_tree.nodes if n.type == 'TEX_IMAGE' and n.image and 'col' in n.image.name), None)
+        if t: px_ = np.empty(len(t.image.pixels), np.float32); t.image.pixels.foreach_get(px_); skin_mean = px_.reshape(-1, 4)[:, :3].mean(0)
+for m in me.materials:
+    if not m or 'HairShell' not in m.name or skin_mean is None: continue
+    nt = m.node_tree; b = nt.nodes.get('Principled BSDF')
+    if not (b.inputs['Base Color'].is_linked and b.inputs['Alpha'].is_linked): continue
+    mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'
+    nt.links.new(b.inputs['Alpha'].links[0].from_socket, mix.inputs['Factor'])
+    mix.inputs['A'].default_value = (*[float(x) for x in skin_mean], 1)
+    nt.links.new(b.inputs['Base Color'].links[0].from_socket, mix.inputs['B'])
+    nt.links.new(mix.outputs['Result'], b.inputs['Base Color'])
+    print('hair shell over skin', m.name, skin_mean.round(3))
 target_nodes(col)
 bpy.ops.object.bake(type='DIFFUSE', pass_filter={'COLOR'}, use_clear=True)
 # alpha: every material temporarily emits its alpha
@@ -226,7 +273,10 @@ for m in me.materials:
     nt = m.node_tree; b = nt.nodes.get('Principled BSDF'); out = next((n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'), None)
     if not b or not out: continue
     em = nt.nodes.new('ShaderNodeEmission'); em.inputs['Strength'].default_value = 1
-    if b.inputs['Alpha'].is_linked: nt.links.new(b.inputs['Alpha'].links[0].from_socket, em.inputs['Color'])
+    # a hair shell (a short cut painted on a cap over the scalp) fades strand by strand; clipped at 0.5 that leaves
+    # bare scalp, so the shell is baked solid
+    if 'HairShell' in m.name: em.inputs['Color'].default_value = (1, 1, 1, 1)
+    elif b.inputs['Alpha'].is_linked: nt.links.new(b.inputs['Alpha'].links[0].from_socket, em.inputs['Color'])
     else: a = b.inputs['Alpha'].default_value; em.inputs['Color'].default_value = (a, a, a, 1)
     nt.links.new(em.outputs[0], out.inputs['Surface'])
 # the alpha map starts opaque: outside the islands it must not be 0, or blurred (mipmapped) seams turn into holes

@@ -186,7 +186,7 @@ export class HumanRenderer {
 export function randomLook(rng, opts = {}) {
   const shirts = opts.shirts || ['#e9dfc8', '#c0392b', '#2c3e50', '#1d8a8a', '#f2c14e', '#ffffff', '#8e44ad', '#e8604c', '#5b8a3c', '#3d5a6c', '#f7d9e0', '#cfeee8', '#d35400', '#7f8c8d'];
   const pants = opts.pants || ['#2b3140', '#3a3f4a', '#5a4a3a', '#c9b48e', '#1b1a17', '#4a5a6a', '#e9e1cf', '#6b5b4b'];
-  // the city's people are the developer's five characters (src/actors/user_humans.js); the colors below are only a
+  // the city's people are the developer's characters (src/actors/user_humans.js); the colors below are only a
   // fallback for the built-in figure
   const who = USER_PEOPLE[Math.floor(rng.next() * USER_PEOPLE.length)];
   const female = who.female;

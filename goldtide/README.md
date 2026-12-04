@@ -24,7 +24,7 @@ The story was first written for an invented city called Solara; its places now s
 Keyboard and mouse, a standard gamepad, and touch screens all work. Pick **Low** graphics in Settings on older
 laptops and phones.
 
-## What is in this build (0.5.0)
+## What is in this build (0.5.1)
 
 - **Dubai, from your Blender file:** about 18 × 8.5 km of city between the Gulf and the desert — the Burj Khalifa
   and Downtown, the Dubai Mall and the lake, Business Bay and its canal, Sheikh Zayed Road with its towers and the
@@ -39,7 +39,7 @@ laptops and phones.
   motorcycle and bicycle is the MotoGP bike, the Axira RX1 (`motogp.blend`). Boats (14), helicopters (6) and planes
   (4) still come from the design catalog. Cars stay on the ground (no hops over curbs or obstacles), and people cannot
   climb or jump onto cars and bikes. Traffic obeys signals; owned cars are delivered by the garage app.
-- **Your five Blender characters are the people of the city:** Valentina, Marcus, Danny, Salvatore and Rosa walk
+- **Your seven Blender characters are the people of the city:** Valentina, Marcus, Danny, Salvatore, Rosa, Zoe and Erik walk
   the streets, drive the traffic, ride the motorbikes (about one vehicle in six), run the market stalls and cower,
   run or fall when shooting starts. The two leads, the police and the story characters keep their own looks.
 - **57 weapons**: melee, pistols, shotguns, rifles, bows, less-lethal tools, grenades and Molotovs (two set-piece
@@ -113,7 +113,7 @@ No build step: `index.html` loads Three.js r169 from a CDN through an import map
 | `data/catalog/` | catalogs generated from the design document by `tools/import_design_doc.py` |
 | `assets/dubai/`, `data/world/dubai_data.js` | the Dubai city, made from the Blender file by `tools/export_dubai_blend.py` and `tools/import_dubai.py` |
 | `assets/vehicles/`, `src/vehicles/user_vehicles.js` | the hypercar, police car and MotoGP bike, made from the Blender files by `tools/export_vehicles_blend.py` |
-| `assets/characters/`, `src/actors/user_humans.js` | the five people of the city, made from the Blender files by `tools/export_character_blend.py`, animated by turning bones |
+| `assets/characters/`, `src/actors/user_humans.js` | the seven people of the city, made from the Blender files by `tools/export_character_blend.py`, animated by turning bones |
 | `data/missions/`, `data/world/`, `data/tunables/`, `data/localization/` | Act 1 missions as data, the Dubai layout (`layout.js`; `layout_solara.js` is the story's original map), tuning numbers, English strings |
 
 Missions are data: each one is a list of steps (`goto`, `talk`, `choice`, `chase`, `tail`, `race`, `photo`, `fight`,
@@ -163,9 +163,9 @@ blender -b c01_valentina.blend --python goldtide/tools/export_character_blend.py
 ```
 
 Run it for each character (`c02_marcus` → `marcus`, `c03_danny` → `danny`, `c04_salvatore` → `salvatore`,
-`c05_rosa` → `rosa`). Optional arguments after the output: texture size (1536), near triangles (9000), far triangles
+`c05_rosa` → `rosa`, `c09_zoe` → `zoe`, `c10_erik` → `erik`). Optional arguments after the output: texture size (1536), near triangles (9000), far triangles
 (1800). The file needs the UE-style rig (`pelvis`, `spine_01`…`head`, `upperarm_l`…, `thigh_l`…) and a `Stand`
-action; the script bakes that pose in, so a new character should stand with its arms down in `Stand`. To add a sixth
+action; the script bakes that pose in, so a new character should stand with its arms down in `Stand`. To add another
 person, export it the same way and add it to `USER_PEOPLE` in `src/actors/user_humans.js`.
 
 ## How Solara became Dubai

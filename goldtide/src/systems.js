@@ -62,7 +62,7 @@ class CharacterSystem {
 }
 
 export async function installSystems(game, params) {
-  await Promise.all([loadUserVehicles(), loadUserHumans()]); // the hypercar, police car, MotoGP bike and the five characters from Blender
+  await Promise.all([loadUserVehicles(), loadUserHumans()]); // the hypercar, police car, MotoGP bike and the people from Blender
   game.humans = new HumanFacade(new HumanRenderer(game.scene, game.quality.peds + 90), new UserHumanRenderer(game));
   game.actors = new Actors();
   game.fx = new Particles(game.scene, game.quality.name === 'low' ? 700 : 1400);

@@ -1,4 +1,4 @@
-// The developer's five characters from Blender (Valentina, Marcus, Danny, Salvatore, Rosa) as the people of the city:
+// The developer's characters from Blender (Valentina, Marcus, Danny, Salvatore, Rosa, Zoe, Erik) as the people of the city:
 // pedestrians, drivers and riders. Each one is a skinned mesh in two levels of detail on its own skeleton; there are
 // no animation clips, so walking, running, sitting at a wheel, riding, cowering and falling are made here by turning
 // bones, with the same pose parameters the built-in figures use (see HumanRenderer.pose).
@@ -17,6 +17,8 @@ export const USER_PEOPLE = [
   { id: 'danny', name: 'Danny', female: false },
   { id: 'salvatore', name: 'Salvatore', female: false },
   { id: 'rosa', name: 'Rosa', female: true },
+  { id: 'zoe', name: 'Zoe', female: true },
+  { id: 'erik', name: 'Erik', female: false },
 ];
 const BASE = new URL('../../assets/characters/', import.meta.url).href;
 const DRACO = new URL('../../vendor/three/examples/jsm/libs/draco/gltf/', import.meta.url).href;

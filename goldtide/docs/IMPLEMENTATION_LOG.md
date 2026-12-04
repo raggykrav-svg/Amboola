@@ -3,6 +3,18 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-04 · build 0.5.1 · Zoe and Erik join the city
+
+- Two more of the developer's characters, `c09_zoe` and `c10_erik`, are added to the five (`USER_PEOPLE`); every
+  pedestrian, driver, rider and vendor is now one of seven.
+- Exporter fixes found on these two, applied to all seven: a hair shell (a short cut painted on a cap) is baked as its
+  strands blended over the skin tone and made solid, since clipping its strand-by-strand fade left bare scalp;
+  materials of one plain color (stripes, chains) get a tiny solid cell instead of atlas space; faces that keep their
+  own UV layout are moved out of the way while the clothing is projected, the projection's faces are selected in
+  face mode, and a layout the projection squeezes into a strip (Erik's tracksuit) is retried with tighter charts and
+  finally with one box per face.
+- Tests: autopilot 18/18, free roam.
+
 ## 2026-12-04 · build 0.5.0 · the developer's five characters on the streets
 
 - The city's people are now the developer's five characters from Blender (`c01_valentina` … `c05_rosa`): every
