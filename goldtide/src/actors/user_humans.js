@@ -56,6 +56,12 @@ export async function loadUserHumans() {
   });
 }
 export function userHeight(id) { return LIB.get(id)?.height || 1.75; }
+// the look of one of these people (what randomLook gives a pedestrian, or the player after the "Who are you?" screen)
+export function userLook(id) {
+  const who = USER_PEOPLE.find(p => p.id === id) || USER_PEOPLE[0];
+  return { user: who.id, name: who.name, female: who.female, build: 1, height: userHeight(who.id) / 1.75 };
+}
+export const portraitUrl = id => BASE + 'portraits/' + id + '.webp';
 
 const D = new THREE.Quaternion(), T = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'XYZ'), V = new THREE.Vector3();
 const lerp = THREE.MathUtils.lerp;

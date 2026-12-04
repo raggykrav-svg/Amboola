@@ -282,6 +282,13 @@ export class Character {
       void 0;
     }
   }
+  // Put this person in a different body (the player's chosen character); the old model goes back to its pool.
+  setLook(look) {
+    if (this.model) this.g.humans.release(this.model);
+    this.look = look;
+    this.model = this.g.humans.alloc(look);
+    this.height = PLAYER.height * (look.height || 1);
+  }
   dispose() {
     this.g.actors.remove(this);
     if (this.model) { this.g.humans.release(this.model); this.model = null; }

@@ -114,9 +114,13 @@ export class Places {
   wear(c, outfitId) {
     const g = this.g, base = LEADS[c.id]?.look;
     if (!base) return;
-    if (outfitId === 'foamhat') { c.look = { ...c.look, hairStyle: 'cap', hat: '#f29a3f', hatAlways: true }; c.tags = new Set([...(c.tags || []), 'foam_hat']); }
-    else { const o = OUTFITS.find(x => x.id === outfitId); c.look = { ...base, ...(o[c.id] || {}) }; c.tags = new Set(o.tags); }
-    g.humans.applyLook(c.model);
+    const own = c.baseLook || c.look;
+    let look;
+    if (outfitId === 'foamhat') { look = { ...own, hairStyle: 'cap', hat: '#f29a3f', hatAlways: true }; c.tags = new Set([...(c.tags || []), 'foam_hat']); }
+    else { const o = OUTFITS.find(x => x.id === outfitId); look = { ...base, ...(o[c.id] || {}) }; c.tags = new Set(o.tags); }
+    // the lead's own clothes change; while the player is in a chosen character's body, that body stays as it is
+    c.baseLook = look;
+    if (!c.look?.user) { c.look = look; g.humans.applyLook(c.model); }
     g.events.emit('outfit:changed', { c, outfit: outfitId });
   }
   dealer(p) {

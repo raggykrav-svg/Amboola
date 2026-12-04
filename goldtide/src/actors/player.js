@@ -5,6 +5,7 @@ import { LEADS, PLAYER } from '../../data/tunables/player.js';
 import { clamp, wrapAngle, lerp } from '../core/math.js';
 import { t } from '../core/i18n.js';
 import { WPN } from '../combat/weapons.js';
+import { userLook } from './user_humans.js';
 
 const AIM = { o: new THREE.Vector3(), d: new THREE.Vector3() }, V = new THREE.Vector3(), MUZ = new THREE.Vector3();
 
@@ -21,7 +22,7 @@ export class PlayerController {
     for (const [id, pos] of [['cami', camiPos], ['wade', wadePos]]) {
       const L = LEADS[id];
       const c = new Character(this.g, { id, kind: 'lead', name: L.short, faction: 'player', look: { ...L.look }, lead: L, x: pos.x, z: pos.z, yaw: pos.yaw || 0, named: true });
-      c.isPlayerSide = true;
+      c.isPlayerSide = true; c.baseLook = c.look;
       this.leads[id] = c;
     }
   }
@@ -29,8 +30,18 @@ export class PlayerController {
     const prev = this.char;
     this.char = this.leads[id];
     for (const c of Object.values(this.leads)) c.isPlayer = c === this.char;
+    this.refreshLooks();
     if (prev && prev !== this.char) this.g.events.emit('player:switched', { from: prev, to: this.char });
     this.g.cameraRig.yaw = wrapAngle(this.char.yaw + Math.PI);
+  }
+  // The person picked on the "Who are you?" screen is whoever the player controls; the other lead (the partner)
+  // keeps their own look.
+  choose(id) { this.chosen = id || null; this.refreshLooks(); }
+  refreshLooks() {
+    for (const c of Object.values(this.leads)) {
+      const want = this.chosen && c === this.char ? userLook(this.chosen) : c.baseLook;
+      if (want && (c.look?.user || null) !== (want.user || null)) c.setLook(want);
+    }
   }
   get other() { return Object.values(this.leads).find(c => c !== this.char); }
   // ------------------------------------------------------------------ per tick

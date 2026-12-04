@@ -3,6 +3,23 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-04 · build 0.6.0 · "Who are you?" and a Continue that continues
+
+- New Game and Free Roam first open a picker (`Menus.chooseCharacter`) with a Cycles portrait of each of the seven
+  characters (`assets/characters/portraits/*.webp`, made by `tools/render_portraits.py`). Click a picture, or use the
+  arrow keys and Enter; Esc or Back returns to the title. `?who=<id>` picks without the screen (tests).
+- The pick is the player's body: `PlayerController.choose` / `refreshLooks` give the controlled lead the chosen
+  character (`userLook`) and the other lead their own figure, so it follows story switches between Camila and Wade.
+  `Character.setLook` swaps the model. Saved in `meta.who`; outfits from clothes shops change the lead's own look.
+- Continue: before, nothing was saved until mission 1 was finished (saves are refused during missions), so Continue
+  was missing or loaded an older game. Now `Flow.checkpoint` writes the autosave as a new game or free roam starts,
+  every 90 s (also during missions and with the police after you) and on `visibilitychange`/`pagehide`. Continue
+  puts you back where you were, in the same body; a mission you were in waits at its start marker. Manual saves keep
+  their rules.
+- Tests: picker flow from the title (pick, first-run card, in game as the pick, autosave written), Continue restores
+  position and body, the body follows a switch to Wade and back, autopilot 18/18 (choice 1, as Marcus), free roam,
+  phone layout.
+
 ## 2026-12-04 · build 0.5.1 · Zoe and Erik join the city
 
 - Two more of the developer's characters, `c09_zoe` and `c10_erik`, are added to the five (`USER_PEOPLE`); every

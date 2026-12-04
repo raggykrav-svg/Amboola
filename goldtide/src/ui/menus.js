@@ -4,6 +4,7 @@ import { t } from '../core/i18n.js';
 import { SETTINGS_SCHEMA } from '../core/config.js';
 import { DEFAULT_KEYS } from '../core/input.js';
 import { fmtMoney, fmtClock } from '../core/math.js';
+import { USER_PEOPLE, portraitUrl } from '../actors/user_humans.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const layer = () => document.getElementById('ui-layer');
@@ -35,6 +36,31 @@ export class Menus {
       if (a === 'credits') return this.pause('credits', true);
       el.remove(); this.open = null;
       onChoice(a, latest);
+    });
+  }
+  // "Who are you?": a picture of each of the developer's characters; the one picked is the body the player plays in.
+  chooseCharacter(onPick, onBack) {
+    const el = document.createElement('div'); el.id = 'pick';
+    el.innerHTML = `<div class="pick-head"><div class="eyebrow">${t('pick.eyebrow')}</div><h2>${t('pick.title')}</h2><p>${t('pick.lede')}</p></div>
+      <div class="pick-grid">${USER_PEOPLE.map((p, i) => `<button class="pick-card" data-id="${p.id}" style="--i:${i}">
+        <img src="${portraitUrl(p.id)}" alt="${esc(p.name)}" draggable="false"><span class="pick-name">${esc(p.name)}</span></button>`).join('')}</div>
+      <div class="pick-foot"><button class="btn" data-a="back">${t('pick.back')}</button><span>${t('pick.keys')}</span></div>`;
+    document.body.appendChild(el);
+    this.open = 'pick';
+    const cards = [...el.querySelectorAll('.pick-card')];
+    cards[0].focus();
+    const done = fn => { removeEventListener('keydown', key, true); el.remove(); this.open = null; fn(); };
+    const key = e => {
+      const i = cards.indexOf(document.activeElement);
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); cards[(Math.max(0, i) + (e.key === 'ArrowRight' ? 1 : cards.length - 1)) % cards.length].focus(); }
+      else if (e.key === 'Escape') { e.preventDefault(); done(onBack); }
+    };
+    addEventListener('keydown', key, true);
+    el.addEventListener('click', e => {
+      if (e.target.closest('[data-a=back]')) return done(onBack);
+      const id = e.target.closest('.pick-card')?.dataset.id; if (!id) return;
+      this.g.audio?.unlock();
+      done(() => onPick(id));
     });
   }
   firstRun(done) {

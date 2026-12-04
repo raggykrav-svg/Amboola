@@ -19,9 +19,12 @@ export class GameFlow {
     game.events.on('player:requestSwitch', () => this.switchLead());
     game.events.on('phone:call', who => this.call(who));
     game.events.on('mission:complete', () => { this.autosaveT = 2; });
+    // Continue must pick up where the player left off: the game is also saved when the tab is hidden or closed
+    addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.checkpoint(); });
+    addEventListener('pagehide', () => this.checkpoint());
     // save sections
     const S = game.save;
-    S.register('meta', { save: () => ({ v: game.version, lead: game.player.char.id }), load: s => { if (s?.lead) game.player.setActive(s.lead); } });
+    S.register('meta', { save: () => ({ v: game.version, lead: game.player.char.id, who: game.player.chosen || null }), load: s => { game.player.chosen = s?.who || null; if (s?.lead) game.player.setActive(s.lead); } });
     S.register('time', { save: () => game.time.save(), load: s => game.time.load(s) });
     S.register('weather', { save: () => game.weather.save(), load: s => game.weather.load(s) });
     S.register('economy', { save: () => game.economy.save(), load: s => game.economy.load(s) });
@@ -30,7 +33,8 @@ export class GameFlow {
       save: () => Object.fromEntries(Object.entries(game.player.leads).map(([id, c]) => [id, { map: 'dubai', x: c.pos.x, y: c.pos.y, z: c.pos.z, yaw: c.yaw, health: c.health, armor: c.armor, arsenal: c.arsenal.save(), look: c.look }])),
       load: s => { if (!s) return; for (const [id, d] of Object.entries(s)) { const c = game.player.leads[id]; if (!c) continue; if (c.vehicle) game.player.exitVehicle(c, true);
         if (d.map !== 'dubai') { const p = fromSolara(d.x, d.z), q = game.world.reachable(p.x, p.z); d.x = q.x; d.z = q.z; d.y = game.world.standAt(q.x, q.z).y; } // a save from the Solara map
-        c.pos.set(d.x, d.y, d.z); c.prevPos.copy(c.pos); c.yaw = d.yaw; c.health = d.health || 100; c.armor = d.armor || 0; c.alive = true; c.downed = false; c.arsenal.load(d.arsenal); if (d.look) { c.look = d.look; game.humans.applyLook(c.model); } } },
+        c.pos.set(d.x, d.y, d.z); c.prevPos.copy(c.pos); c.yaw = d.yaw; c.health = d.health || 100; c.armor = d.armor || 0; c.alive = true; c.downed = false; c.arsenal.load(d.arsenal); if (d.look && !d.look.user) c.baseLook = d.look; }
+        game.player.refreshLooks(); },
     });
     S.register('wanted', { save: () => game.wanted.save(), load: s => game.wanted.load(s) });
   }
@@ -59,7 +63,7 @@ export class GameFlow {
     if (I.pressed('partner')) g.partner?.cycleOrder();
     // autosave in free roam (doc 6.12: 2-4 minutes or after a significant event)
     this.autosaveT -= dt;
-    if (this.autosaveT <= 0) { this.autosaveT = 180; if (this.canSave().ok) { this.saveGame('auto'); g.hud.toast(t('toast.autosaved'), 1800); } }
+    if (this.autosaveT <= 0) { this.autosaveT = 90; if (this.checkpoint()) g.hud.toast(t('toast.autosaved'), 1800); }
     g.touch?.update();
     g.hud.update();
   }
@@ -69,6 +73,14 @@ export class GameFlow {
     if (g.missions?.active && !g.missions.active.def.allowSave) return { ok: false, why: t('toast.cantsave') };
     if (!g.player.char.alive) return { ok: false, why: '' };
     return { ok: true };
+  }
+  // The autosave Continue loads. Unlike a manual save it is also written during a mission (Continue then puts you
+  // where you were with that mission waiting at its start marker) and with the police after you (they still are).
+  checkpoint() {
+    const g = this.g;
+    if (!this.started || this._dying || !g.player.char?.alive) return false;
+    this.saveGame('auto');
+    return true;
   }
   saveGame(slot) {
     const g = this.g, c = g.player.char;
@@ -93,15 +105,18 @@ export class GameFlow {
     g.input.requestLock?.();
   }
   // ------------------------------------------------------------------ title choices
-  newGame() {
+  newGame(who) {
     const g = this.g;
+    g.player.choose(who);
     g.time.hours = 6.2; g.time.day = 0;
     g.weather.set('weather.clear_mild', true);
     this.begin();
     g.missions.start('mission.act1.01_guava_and_debt');
+    this.checkpoint(); // so Continue works from the first minute
   }
-  freeRoam() {
+  freeRoam(who) {
     const g = this.g;
+    g.player.choose(who);
     g.time.hours = 10; g.weather.set('weather.partly_cloudy', true);
     g.flags.set('partner_unlocked', true);
     g.economy.earn(2500, 'Savings');
@@ -109,6 +124,7 @@ export class GameFlow {
     g.missions.skipTo?.('mission.act1.03_the_handoff');
     this.begin();
     g.hud.banner('GOLD TIDE', 'Free <em>Roam</em>', 'Solara is yours. The story is on your phone.', 4500);
+    this.checkpoint();
   }
   // ------------------------------------------------------------------ death and arrest
   onDeath() {

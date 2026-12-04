@@ -211,9 +211,14 @@ export async function installSystems(game, params) {
     const start = params.get('start');
     const choose = (a, latest) => {
       if (a === 'continue' && latest) return game.loadGame(latest.slot);
-      if (a === 'free') return game.flow.freeRoam();
-      const go = () => game.flow.newGame();
-      if (game.config.firstRun && !start) game.menus.firstRun(go); else go();
+      // a new game or free roam first asks who you want to be (?who=zoe picks for tests)
+      const begin = who => {
+        if (a === 'free') return game.flow.freeRoam(who);
+        const go = () => game.flow.newGame(who);
+        if (game.config.firstRun && !start) game.menus.firstRun(go); else go();
+      };
+      if (start || params.get('who')) return begin(params.get('who'));
+      game.menus.chooseCharacter(begin, () => game.menus.title(choose));
     };
     if (start) choose(start, game.save.latest());
     else game.menus.title(choose);

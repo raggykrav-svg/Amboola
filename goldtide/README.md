@@ -24,7 +24,7 @@ The story was first written for an invented city called Solara; its places now s
 Keyboard and mouse, a standard gamepad, and touch screens all work. Pick **Low** graphics in Settings on older
 laptops and phones.
 
-## What is in this build (0.5.1)
+## What is in this build (0.6.0)
 
 - **Dubai, from your Blender file:** about 18 × 8.5 km of city between the Gulf and the desert — the Burj Khalifa
   and Downtown, the Dubai Mall and the lake, Business Bay and its canal, Sheikh Zayed Road with its towers and the
@@ -39,6 +39,11 @@ laptops and phones.
   motorcycle and bicycle is the MotoGP bike, the Axira RX1 (`motogp.blend`). Boats (14), helicopters (6) and planes
   (4) still come from the design catalog. Cars stay on the ground (no hops over curbs or obstacles), and people cannot
   climb or jump onto cars and bikes. Traffic obeys signals; owned cars are delivered by the garage app.
+- **Choose who you are:** New Game and Free Roam open a "Who are you?" screen with a picture of each of your seven
+  characters; the one you pick is the body you play in (it follows whichever lead the story gives you, Camila or
+  Wade; the other lead keeps their own look as your partner). **Continue** picks up where you left off: the game
+  saves the moment it starts, every 90 seconds (also during missions; an unfinished mission waits at its start
+  marker), and whenever you close or leave the tab.
 - **Your seven Blender characters are the people of the city:** Valentina, Marcus, Danny, Salvatore, Rosa, Zoe and Erik walk
   the streets, drive the traffic, ride the motorbikes (about one vehicle in six), run the market stalls and cower,
   run or fall when shooting starts. The two leads, the police and the story characters keep their own looks.
@@ -162,7 +167,15 @@ game's forward. In the game (`src/vehicles/user_vehicles.js`), the paint materia
 blender -b c01_valentina.blend --python goldtide/tools/export_character_blend.py -- goldtide/assets/characters/valentina.glb
 ```
 
-Run it for each character (`c02_marcus` → `marcus`, `c03_danny` → `danny`, `c04_salvatore` → `salvatore`,
+The portraits on the "Who are you?" screen come from `tools/render_portraits.py` (Cycles, waist up, transparent):
+
+```bash
+blender -b c01_valentina.blend --python goldtide/tools/render_portraits.py -- valentina.png
+```
+
+then saved as `goldtide/assets/characters/portraits/valentina.webp`.
+
+Run the exporter for each character (`c02_marcus` → `marcus`, `c03_danny` → `danny`, `c04_salvatore` → `salvatore`,
 `c05_rosa` → `rosa`, `c09_zoe` → `zoe`, `c10_erik` → `erik`). Optional arguments after the output: texture size (1536), near triangles (9000), far triangles
 (1800). The file needs the UE-style rig (`pelvis`, `spine_01`…`head`, `upperarm_l`…, `thigh_l`…) and a `Stand`
 action; the script bakes that pose in, so a new character should stand with its arms down in `Stand`. To add another

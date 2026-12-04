@@ -31,7 +31,8 @@ Steps (JSON array, 3rd argument), each processed in the order click → key → 
 | `{"frames": n}` | simulate n ticks of 1/60 s (test mode only) |
 | `{"shot": "name"}` | render and save `<outDir>/name.png` |
 
-Env: `GT_PARAMS="&start=new"` (extra query; `start=new|free|continue` skips the title screen), `GT_Q=low|mid|high`
+Env: `GT_PARAMS="&start=new"` (extra query; `start=new|free|continue` skips the title screen and the "Who are you?"
+picker; add `&who=zoe` to play as one of the seven characters), `GT_Q=low|mid|high`
 (default low), `GT_VIEWPORT=1280x720`, `GT_MOBILE=1` (touch phone; use with `GT_VIEWPORT=844x390` or `390x844`),
 `GT_LOG=1` (echo the page console), `GT_LIVE=1` (no `?test=1`: the page runs its own loop so real key and click
 input works; frames are slow in SwiftShader, so expect a few simulated seconds per real minute).

@@ -7,6 +7,8 @@ export const STRINGS_EN = {
   'title.continue': 'Continue', 'title.new': 'New Game', 'title.load': 'Load', 'title.settings': 'Settings', 'title.credits': 'Credits', 'title.free': 'Free Roam (skip the opening)',
   'title.disclaimer': 'A work of fiction set in Dubai. The people, companies and story are invented.',
   'title.controls': 'Keyboard + mouse, gamepad or touch', 'title.version': 'Build {v}',
+  'pick.eyebrow': 'New game', 'pick.title': 'Who are you?', 'pick.lede': 'Pick the person you play. You can change it only by starting a new game.',
+  'pick.back': 'Back', 'pick.keys': 'Click a picture, or use the arrow keys and Enter',
   'first.title': 'Before we start', 'first.lede': 'Set the things that matter now. Everything is in Settings later (Esc).',
   'first.go': 'Start',
   'hud.objective': 'Objective', 'hud.cash': 'Cash', 'hud.mph': 'mph', 'hud.kmh': 'km/h', 'hud.search': 'Searching', 'hud.chase': 'In pursuit',
