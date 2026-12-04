@@ -1,6 +1,7 @@
 // Instanced human puppets: every person (leads, partner, pedestrians, police, crews) is 18 instanced parts,
 // so a crowd costs ~18 draw calls. Poses are computed procedurally from a small state (gait, stance, aim, death).
 import * as THREE from 'three';
+import { USER_PEOPLE, userHeight } from './user_humans.js';
 
 const PARTS = {
   pelvis: { geo: () => new THREE.CapsuleGeometry(0.15, 0.08, 2, 8).rotateZ(Math.PI / 2).scale(1.15, 1, 0.75), color: 'pants' },
@@ -185,11 +186,15 @@ export class HumanRenderer {
 export function randomLook(rng, opts = {}) {
   const shirts = opts.shirts || ['#e9dfc8', '#c0392b', '#2c3e50', '#1d8a8a', '#f2c14e', '#ffffff', '#8e44ad', '#e8604c', '#5b8a3c', '#3d5a6c', '#f7d9e0', '#cfeee8', '#d35400', '#7f8c8d'];
   const pants = opts.pants || ['#2b3140', '#3a3f4a', '#5a4a3a', '#c9b48e', '#1b1a17', '#4a5a6a', '#e9e1cf', '#6b5b4b'];
-  const female = rng.next() < 0.5;
+  // the city's people are the developer's five characters (src/actors/user_humans.js); the colors below are only a
+  // fallback for the built-in figure
+  const who = USER_PEOPLE[Math.floor(rng.next() * USER_PEOPLE.length)];
+  const female = who.female;
   return {
+    user: who.id, name: who.name,
     skin: rng.pick(SKIN_TONES), shirt: rng.pick(shirts), pants: rng.pick(pants), shoes: rng.pick(['#2a2622', '#e9e6df', '#5a3f2e', '#1b1a17', '#8a6a4a']),
     hair: rng.pick(HAIR_COLORS), hairStyle: rng.pick(female ? ['long', 'ponytail', 'bun', 'short'] : ['short', 'short', 'bald', 'cap']), hat: rng.pick(['#2a3a5a', '#c0392b', '#e9e1cf', '#1b1a17']),
-    build: rng.range(0.88, 1.15), height: female ? rng.range(0.92, 1.0) : rng.range(0.97, 1.06), longSleeve: rng.next() < 0.3, jacket: rng.next() < 0.12 ? rng.pick(['#2c3e50', '#5a4a3a', '#1b1a17']) : null,
+    build: 1, height: userHeight(who.id) / 1.75, longSleeve: rng.next() < 0.3, jacket: rng.next() < 0.12 ? rng.pick(['#2c3e50', '#5a4a3a', '#1b1a17']) : null,
     female,
   };
 }

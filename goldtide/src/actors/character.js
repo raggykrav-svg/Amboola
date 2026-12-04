@@ -267,7 +267,7 @@ export class Character {
       const hs = this.look.height || 1, hip = v.dims.seatY - 0.08;
       seatLean = v.dims.seatLean ?? -0.12;
       fit = Math.min(1, (v.dims.seatTop - hip) / (hs * (0.35 + 0.64 * Math.cos(seatLean)))); // hip to the top of the head
-      yAdj = 0.42 * (1 - hs * fit); // keep the hips on the seat
+      yAdj = h.user ? 0 : 0.42 * (1 - hs * fit); // keep the hips on the seat (the Blender characters place theirs)
     }
     const deadK = !this.alive ? Math.min(1, this.deadT * 2.2) : 0;
     this.g.humans.pose(h, {

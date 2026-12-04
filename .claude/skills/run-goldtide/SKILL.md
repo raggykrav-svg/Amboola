@@ -56,6 +56,9 @@ Every car, police car and bike is one of the developer's three Blender vehicles 
 `src/vehicles/user_vehicles.js`): spawn any catalog id and `vehicle.spec` is `veh.hypercar`, `veh.police` or
 `veh.motogp` (`vehicle.baseSpec` keeps the catalog entry). Seats are measured per model (`SEATS`); a hypercar shows two
 people and hides riders past that. To re-export a model, see goldtide/README.md ("Updating the vehicles from Blender").
+Pedestrians, traffic drivers, riders and vendors are the five Blender characters (`goldtide.game.humans.user.live`
+holds the ones in the world; `goldtide.game.humans.user.alloc({ user: 'rosa' })` and `.pose(h, { x, y, z, yaw, stance })`
+show one anywhere). To re-export them, see "Updating the characters from Blender".
 
 The Dubai city comes from `dubai_city.blend` through `goldtide/tools/export_dubai_blend.py` (needs Blender 4.2+;
 `curl -sSL https://download.blender.org/release/Blender4.2/blender-4.2.3-linux-x64.tar.xz | tar xJ -C /tmp/blender`)

@@ -5,6 +5,7 @@ import { Actors, Combat } from './combat/weapons.js';
 import { Particles } from './world/particles.js';
 import { VehicleManager } from './vehicles/vehicle.js';
 import { loadUserVehicles } from './vehicles/user_vehicles.js';
+import { loadUserHumans, UserHumanRenderer, HumanFacade } from './actors/user_humans.js';
 import { CameraRig } from './actors/camera_rig.js';
 import { PlayerController } from './actors/player.js';
 import { Interactions } from './core/interact.js';
@@ -61,8 +62,8 @@ class CharacterSystem {
 }
 
 export async function installSystems(game, params) {
-  await loadUserVehicles(); // the hypercar, police car and MotoGP bike from Blender
-  game.humans = new HumanRenderer(game.scene, game.quality.peds + 90);
+  await Promise.all([loadUserVehicles(), loadUserHumans()]); // the hypercar, police car, MotoGP bike and the five characters from Blender
+  game.humans = new HumanFacade(new HumanRenderer(game.scene, game.quality.peds + 90), new UserHumanRenderer(game));
   game.actors = new Actors();
   game.fx = new Particles(game.scene, game.quality.name === 'low' ? 700 : 1400);
   game.fx.reduceGore = game.config.get('reducedGore');

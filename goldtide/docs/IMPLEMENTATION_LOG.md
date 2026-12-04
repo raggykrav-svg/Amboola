@@ -3,6 +3,29 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-04 · build 0.5.0 · the developer's five characters on the streets
+
+- The city's people are now the developer's five characters from Blender (`c01_valentina` … `c05_rosa`): every
+  pedestrian, traffic driver, motorbike rider, market vendor and activity extra is Valentina, Marcus, Danny,
+  Salvatore or Rosa (`randomLook` in `human_model.js` picks one and marks the look `user`). The two leads, the
+  police and the named story characters keep their own figures.
+- `tools/export_character_blend.py` turns each `.blend` into `assets/characters/<name>.glb`: the Stand pose baked in
+  as the rest pose, teeth, tongue and eyelashes dropped, pieces without bone weights (collars, chains, lapels, belts)
+  given the nearest body weights without the arms, body skin under the clothes removed and the garments pushed out
+  4 mm so decimation can't let skin through, about 9,000 triangles with the face kept at about 1,800, a far level of
+  detail of 1,800, and one 1536² texture: skin, hair, eyes and shoes keep their painted UV layouts in their own cells,
+  tiled clothing gets fresh UVs in its own quarter. 300–810 KB per character.
+- `src/actors/user_humans.js`: a skinned renderer for these characters (one pool per character, two levels of
+  detail switching at 38 m, hidden beyond 220 m). There are no animation clips, so walking, running, driving,
+  riding a sport bike (tucked over the tank), crouching, cowering, hands up, swimming, dancing, aiming and falling
+  dead are made by turning bones with the same pose values as the built-in figures. `HumanFacade` sends each person
+  to the right renderer.
+- Traffic: about one vehicle in six is now the MotoGP bike, with one of the five characters riding it.
+- Fixed while testing: the glTF material is `BLEND` (hair cards), which turns depth writing off, so anything drawn
+  later showed through the characters' faces; the renderer now writes depth and clips at alpha 0.5.
+- Tests: autopilot 18/18 with choices 0 and 1, free roam, driving and shooting suites. With 35 characters loaded the
+  characters add about 13 draw calls and 50,000 triangles in view.
+
 ## 2026-12-03 · build 0.4.0 · street markets, flat tires, roads that hold the car
 
 - `src/world/markets.js`: six outdoor markets (`MARKETS` in `data/world/layout.js`, POI type `market`, map icon M).
