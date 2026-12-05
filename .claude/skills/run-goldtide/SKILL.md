@@ -42,6 +42,12 @@ the player stands, `.complete(id)` grants a reward). Their dialogue and teleport
 timer, and `{"wait": s}` does not advance game time: step with `goldtide.step(1/60, n)` (or `frames`) instead.
 `goldtide.tp(x, z)` lands on the ground, not on a roof; to stand on the roof show's stage set `char.pos` directly.
 
+Interiors live in `goldtide.game.interiors`: `.doorsIn(i, j)` lists the doors of the 100 m area (i, j) (an area's
+doors are worked out on first use), `.doorInfo(door)` says hotel / restaurant / house and its name, `.enter(door)`
+goes in (`.burjDoor` is the Burj Khalifa), `.leave()` comes out, `.ride('l122' | 'l124' | 'l148' | 'lobby')` takes
+the Burj elevator (charges the ticket; add cash first). Rooms stand at x -12350, z -5050, y 320. A shot right after
+`enter`, `leave` or `ride` catches the fade: add `{"wait": 1}` before `{"shot"}`.
+
 Without `GT_LIVE`, the page loads with `?test=1`: its animation loop is paused and the driver calls
 `goldtide.step(dt, n)` and `goldtide.render()`. A 1280×720 Low frame renders in 2–4 s.
 

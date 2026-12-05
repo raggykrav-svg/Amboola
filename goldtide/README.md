@@ -24,7 +24,7 @@ The story was first written for an invented city called Solara; its places now s
 Keyboard and mouse, a standard gamepad, and touch screens all work. Pick **Low** graphics in Settings on older
 laptops and phones.
 
-## What is in this build (0.7.2)
+## What is in this build (0.8.0)
 
 - **Dubai, from your Blender file:** about 18 × 8.5 km of city between the Gulf and the desert — the Burj Khalifa
   and Downtown, the Dubai Mall and the lake, Business Bay and its canal, Sheikh Zayed Road with its towers and the
@@ -49,6 +49,15 @@ laptops and phones.
   the streets, drive the traffic, ride the motorbikes (about one vehicle in six), run the market stalls and cower,
   run or fall when shooting starts. The police, the story characters and the people in challenges and street
   events are drawn as them too (each character always gets the same one of the seven); only animals are not.
+- **Doors on every building, and rooms behind them:** walk up to any door and press the prompt to go in. Each
+  building is a hotel (marble lobby, reception, sofas, a chandelier; book a room to sleep and heal), a restaurant
+  (tables of people eating, a waiter, a chef at the pass; order from its menu) or someone's home (living room with the
+  TV on, kitchen, bedroom, and the people who live there). The same door always opens onto the same place.
+- **Inside the Burj Khalifa:** the entrance is on the tower's podium at the end of Burj Khalifa Road. The lobby has
+  wood and stone walls, a pool with 196 brass cymbals on stems, the tower drawn in gold on the feature wall, and the
+  elevators to At the Top. Ride up to the At.mosphere restaurant (level 122, 442 m), At the Top (level 124, 452 m,
+  with telescopes) or At the Top SKY (level 148, 555 m, a lounge with refreshments). Each floor has the tower's own
+  outline and floor-to-ceiling glass, and the real city lies below.
 - **57 weapons**: melee, pistols, shotguns, rifles, bows, less-lethal tools, grenades and Molotovs (two set-piece
   weapons only appear in missions).
 - **Wanted levels** with ten agencies (city police, sheriff, troopers, port, coast, rangers, campus, plant security,

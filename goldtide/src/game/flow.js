@@ -30,7 +30,7 @@ export class GameFlow {
     S.register('economy', { save: () => game.economy.save(), load: s => game.economy.load(s) });
     S.register('flags', { save: () => game.flags.save(), load: s => game.flags.load(s) });
     S.register('leads', {
-      save: () => Object.fromEntries(Object.entries(game.player.leads).map(([id, c]) => [id, { map: 'dubai', x: c.pos.x, y: c.pos.y, z: c.pos.z, yaw: c.yaw, health: c.health, armor: c.armor, arsenal: c.arsenal.save(), look: c.look }])),
+      save: () => Object.fromEntries(Object.entries(game.player.leads).map(([id, c]) => [id, c, game.interiors?.savePos(c) || c.pos]).map(([id, c, p]) => [id, { map: 'dubai', x: p.x, y: p.y, z: p.z, yaw: c.yaw, health: c.health, armor: c.armor, arsenal: c.arsenal.save(), look: c.look }])),
       load: s => { if (!s) return; for (const [id, d] of Object.entries(s)) { const c = game.player.leads[id]; if (!c) continue; if (c.vehicle) game.player.exitVehicle(c, true);
         if (d.map !== 'dubai') { const p = fromSolara(d.x, d.z), q = game.world.reachable(p.x, p.z); d.x = q.x; d.z = q.z; d.y = game.world.standAt(q.x, q.z).y; } // a save from the Solara map
         c.pos.set(d.x, d.y, d.z); c.prevPos.copy(c.pos); c.yaw = d.yaw; c.health = d.health || 100; c.armor = d.armor || 0; c.alive = true; c.downed = false; c.arsenal.load(d.arsenal); if (d.look && !d.look.user) c.baseLook = d.look; }

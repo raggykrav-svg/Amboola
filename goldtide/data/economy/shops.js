@@ -9,6 +9,14 @@ export const MENUS = {
   keys: [['Conch fritters', 10, 40], ['Key lime pie', 6, 24], ['Coconut water', 4, 12]],
   icecream: [['Cone', 4, 12], ['Mango sorbet', 5, 14]],
   fruit: [['Mango', 3, 15], ['Oranges (3)', 3, 14], ['Watermelon slice', 2, 10], ['Bananas', 2, 10], ['Pomegranate', 4, 20], ['Dates (bag)', 4, 18], ['Fresh juice', 5, 25], ['Fruit basket', 12, 60]],
+  // restaurants behind the street doors (src/world/interiors.js) and the Burj Khalifa
+  grill: [['Mixed grill platter', 16, 60], ['Chicken shawarma', 7, 32], ['Hummus and bread', 5, 20], ['Fresh lemon mint', 3, 8]],
+  seafood: [['Grilled hammour', 18, 60], ['Prawn biryani', 15, 55], ['Calamari', 9, 30], ['Sparkling water', 3, 6]],
+  curry: [['Butter chicken', 12, 50], ['Lamb biryani', 14, 55], ['Garlic naan', 3, 12], ['Mango lassi', 4, 12]],
+  pasta: [['Spaghetti alle vongole', 15, 52], ['Margherita pizza', 12, 48], ['Tiramisu', 7, 20], ['Espresso', 3, 6]],
+  cafe: [['Karak chai', 2, 8], ['Luqaimat (honey dumplings)', 5, 20], ['Avocado toast', 9, 30], ['Saffron cake', 6, 22]],
+  atmosphere: [['Wagyu tenderloin', 95, 100], ['Lobster thermidor', 85, 90], ['Chef\'s tasting plate', 60, 70], ['Mocktail at 442 m', 25, 15]],
+  sky: [['Arabic coffee and dates', 0, 25], ['Chilled juice', 0, 12], ['Petit fours', 0, 18]],
   store: [['Energy drink', 3, 10], ['Sandwich', 6, 25], ['Water', 2, 6], ['First aid kit', 45, 100]],
 };
 // Legal shops (doc 6.4: Palmetto Outfitters plus pawn counters); the rest comes from the street and missions.

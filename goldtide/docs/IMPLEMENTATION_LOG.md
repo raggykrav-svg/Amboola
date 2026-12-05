@@ -3,6 +3,30 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-05 · build 0.8.0 · doors, rooms and the Burj Khalifa inside
+
+- `src/world/interiors.js` (data in `data/world/interiors_data.js`): every one of the city's ~24,600 building
+  collider boxes gets a door, worked out per 100 m area the first time you come near (the face toward the nearest
+  road, or the longest face; faces wedged against a neighbor are skipped). Doors within 250 m are drawn as three
+  instanced meshes (frame, panel, sign colored by type) and refreshed every 40 m you move.
+- Each door is seeded: hotel, restaurant or home, with a name. Going in builds the room far out over the Gulf
+  (`SITE`, out of sight), moves you in and moves you back to the door on the way out; the room, its colliders
+  (`StaticColliders.erase`), its people and its prompts are thrown away. Rooms have their own walkable floor, walls
+  as colliders (so the camera boom stays inside) and a ceiling that throws a shadow; two point lights follow you.
+  Hotels sell a night's sleep ($120), restaurants open `places.food` with new menus (grill, seafood, curry, pasta,
+  cafe), homes greet you with a line from the owner.
+- People in rooms are Characters with `frozen` (they stay put until knocked over) and `sitY` (seated pose on a chair
+  or sofa); a waiter walks between the pass and the tables.
+- The Burj Khalifa: an entrance pavilion on the podium's south face (found with a ray). Inside, the tower and podium
+  colliders are switched off; floors are built in place: the lobby at street level, and levels 122, 124 and 148 at
+  442, 452 and 555 m with the tower's outline measured from the city model every 7.5 degrees (`PROFILE`). While on an
+  upper floor `CUT` (dubai_city.js) stops the city drawing within 45 m of the tower between that floor and its
+  ceiling, so the glass looks out over the real city. Tickets: At the Top $40, SKY $95.
+- While you are inside: the partner waits outside, weapons stay holstered (safe zone), the HUD shows the room's name,
+  saves store the street spot by the door, and switching lead or a mission moving you away cleans the room up.
+- Tests: hotel, restaurant and home entered from their door prompts and left again; all four Burj floors visited;
+  a save made inside stores the door's street position; autopilot 18/18; driving.js 0 hops; free roam passes.
+
 ## 2026-12-04 · build 0.7.2 · Burj Khalifa Road, no wall at the plaza
 
 - Downtown's raised plaza around the Burj Khalifa was a 0.5 m slab collider, so a car driving up from the desert hit

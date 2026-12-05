@@ -25,6 +25,12 @@ export class StaticColliders {
     return this._insert({ type: 1, x, z, rad, y0, y1, r: rad, tag, data, walkable: !!data?.walkableTop });
   }
   remove(c) { c.dead = true; }
+  // take a collider out of the grid for good (rooms that are built and thrown away)
+  erase(c) {
+    c.dead = true;
+    const i0 = Math.floor((c.x - c.r) / CELL), i1 = Math.floor((c.x + c.r) / CELL), j0 = Math.floor((c.z - c.r) / CELL), j1 = Math.floor((c.z + c.r) / CELL);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const arr = this.cells.get(this._key(i, j)); const k = arr ? arr.indexOf(c) : -1; if (k >= 0) arr.splice(k, 1); }
+  }
   query(x, z, r, out = []) {
     out.length = 0; this.stamp++;
     const i0 = Math.floor((x - r) / CELL), i1 = Math.floor((x + r) / CELL);

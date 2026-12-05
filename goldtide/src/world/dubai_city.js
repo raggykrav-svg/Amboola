@@ -24,6 +24,22 @@ const LOOKS = {
   Beach_Sand: ['#e6d3a3', 0, 0.95], Desert_Sand: ['#dcc08c', 0, 0.95], Asphalt: ['#3a3a3c', 0, 0.9],
 };
 const NIGHT = { value: 0 };
+// x, z, yMin, yMax: the city is not drawn between yMin and yMax within 45 m of (x, z). Used while you stand on one of
+// the Burj Khalifa's upper floors (src/world/interiors.js), so its glass looks out over the city. Off when yMin > yMax.
+export const CUT = { value: new THREE.Vector4(0, 0, 1, 0) };
+function cutter(mat) {
+  const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey;
+  mat.onBeforeCompile = (sh, r) => {
+    prev.call(mat, sh, r);
+    sh.uniforms.uCut = CUT;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCutPos;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvCutPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uCut; varying vec3 vCutPos;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vCutPos.y > uCut.z && vCutPos.y < uCut.w && distance(vCutPos.xz, uCut.xy) < 45.0) discard;');
+  };
+  const k0 = key.call(mat);
+  mat.customProgramCacheKey = () => k0 + '|cut';
+}
 function windows(mat, kind) {
   const glass = kind === 'glass';
   mat.onBeforeCompile = sh => {
@@ -100,7 +116,7 @@ export class DubaiCity {
       else { const sg = Math.sign(lz) || 1; ox = 0; oz = sg * (b.hz + 1.2); nx = -sg * s; nz = sg * c; }
       const x = b.x + ox * c - oz * s, z = b.z + ox * s + oz * c;
       if (this.w.colliders.resolveCircle({ x, y: GROUND_Y, z }, 0.5, 1.7)) continue; // wedged against a neighbor
-      this.doors.push({ x, z, y: GROUND_Y, nx, nz, zone: this.w.zones.zoneAt(x, z)?.id || 'rural' });
+      this.doors.push({ x, z, y: GROUND_Y, nx, nz, h: b.h, zone: this.w.zones.zoneAt(x, z)?.id || 'rural' });
     }
   }
   // ------------------------------------------------------------------ meshes
@@ -115,6 +131,7 @@ export class DubaiCity {
       const L = LOOKS[n] || (/Glass/i.test(n) ? LOOKS.Glass_Silver : /Steel|Metal/i.test(n) ? LOOKS.Brushed_Steel : ['#cfc8bc', 0, 0.85, 'wall']);
       m.color.set(L[0]); m.metalness = L[1]; m.roughness = L[2]; m.map = null; m.metalnessMap = null; m.roughnessMap = null; m.normalMap = null;
       if (L[3]) windows(m, L[3]);
+      cutter(m);
       if (/Aviation/i.test(n)) { m.emissive = new THREE.Color('#ff2010'); m.emissiveIntensity = 2; }
       m.needsUpdate = true;
       this.mats[m.name || m.uuid] = m;

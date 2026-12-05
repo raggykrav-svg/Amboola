@@ -79,6 +79,8 @@ export class Character {
   // ------------------------------------------------------------------ physics
   update(dt) {
     this.prevPos.copy(this.pos); this.prevYaw = this.yaw;
+    // people placed in a room (sitting at a table, behind a desk) stay put until something knocks them over
+    if (this.frozen && this.alive && !this.downed && !(this.knockT > 0) && !this.vehicle) return;
     this.arsenal.update(dt);
     this.recoil = Math.max(0, this.recoil - dt * 4);
     this.swingT = Math.max(0, this.swingT - dt);
@@ -272,8 +274,8 @@ export class Character {
     const deadK = !this.alive ? Math.min(1, this.deadT * 2.2) : 0;
     this.g.humans.pose(h, {
       x, y: y + yAdj, z, yaw: v ? yaw : yaw, phase: this.phase, fit, seatLean, speed: v ? (v.kind === 'bicycle' ? Math.abs(v.speedSigned) : 0) : this.animSpeed,
-      stance: v ? (v.kind === 'moto' || v.kind === 'bicycle' ? 'ride' : this.seat === 0 ? 'drive' : 'passenger') : stance,
-      seatY: v ? (v.kind === 'moto' || v.kind === 'bicycle' ? 0.55 : 0.42) : undefined,
+      stance: v ? (v.kind === 'moto' || v.kind === 'bicycle' ? 'ride' : this.seat === 0 ? 'drive' : 'passenger') : this.sitY != null && this.alive && !this.downed && !(this.knockT > 0) ? 'sit' : stance,
+      seatY: v ? (v.kind === 'moto' || v.kind === 'bicycle' ? 0.55 : 0.42) : this.sitY ?? undefined,
       aim: this.aimBlend, aimPitch: this.aimPitch, weapon: showWeapon, dead: deadK, swing: this.swingT > 0 ? 1 - this.swingT / 0.35 : 0,
       lean: v && (v.kind === 'moto' || v.kind === 'bicycle') ? 0 : 0,
     });

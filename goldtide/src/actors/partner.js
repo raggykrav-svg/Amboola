@@ -57,6 +57,7 @@ export class PartnerAI {
     const g = this.g, p = this.char, me = g.player.char;
     if (!p || p.isPlayer || !g.flags.get('partner_unlocked')) return;
     const I = p.intent; I.mx = I.mz = 0; I.speed = 0; I.aim = false; I.faceYaw = null; I.jump = false; I.crouch = false;
+    if (g.interiors?.inside) return; // they wait outside while you are in a building
     if (p.downed) {
       this.downT += dt;
       if (this.downT > 60) { // left down too long: they get themselves home, and remember it
