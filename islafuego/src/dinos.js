@@ -78,6 +78,15 @@ export class Dino {
     if (this.sp.fly) return this.thinkFly(d);
     // a challenge can take over this dinosaur's brain
     if (this.ctl && this.ctl(this, d, pp)) return;
+    // disco night (the Dino Disco challenge): everyone in earshot comes over to dance with you
+    if (M.discoPull && M.danceAt && T !== 'grumpy' && (!this.home.fence || M.inFence(this.home.fence, M.danceAt.x, M.danceAt.z))) {
+      const ex = M.danceAt.x - this.p.x, ez = M.danceAt.z - this.p.z, ed = Math.hypot(ex, ez), near = 9 + this.radius * 1.5;
+      if (ed > near + 4 && ed < M.discoPull) {
+        const k = (ed - near) / ed;
+        this.target = { x: this.p.x + ex * k, z: this.p.z + ez * k }; this.setState('walk', 2); this.want = Math.min(this.runV * 0.75, this.walkV * 2.2);
+        return;
+      }
+    }
     // the player is dancing nearby (or FUEGO-9000 started a disco): everybody dances!
     if ((M.discoAll || (M.danceAt && Math.hypot(M.danceAt.x - this.p.x, M.danceAt.z - this.p.z) < M.danceR)) && T !== 'grumpy') { this.setState('dance', 2); return; }
     if (this.state === 'dance' && !M.danceAt && !M.discoAll) this.setState('idle', 1);
@@ -445,7 +454,7 @@ export class Dinos {
     this.protos = {};
     this.fences = {}; this.fenceBox = {};
     this.herds = {};
-    this.danceAt = null; this.danceR = 32; this.discoAll = false;
+    this.danceAt = null; this.danceR = 32; this.discoAll = false; this.discoPull = 0;
     this.noSteal = false;
     this.frame = 0;
     this.photoBook = new Set();
@@ -765,9 +774,10 @@ export class Dinos {
     }
   }
 
-  // the dinosaurs a camera at 'cam' can see (for photos): [{ d, dist, size }]
+  // the dinosaurs a camera at 'cam' can see (for photos): [{ d, dist, size, off, score }], the one you point at first
   inView(cam, maxD = 160) {
     const out = [];
+    this._ndc = this._ndc || new THREE.Vector3();
     const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const sph = new THREE.Sphere();
     for (const d of this.list) {
@@ -784,9 +794,11 @@ export class Dinos {
       }
       if (hidden) continue;
       const size = d.height / dist / Math.tan(cam.fov * Math.PI / 360);
-      out.push({ d, dist, size });
+      // the photo is "of" the dinosaur you point at: close to the middle of the picture beats big at the edge
+      const c = this._ndc.copy(sph.center).project(cam), off = Math.hypot(c.x, c.y);
+      out.push({ d, dist, size, off, score: size / ((0.12 + off) * (0.12 + off)) });
     }
-    out.sort((a, b) => b.size - a.size);
+    out.sort((a, b) => b.score - a.score);
     return out;
   }
   // extra dinosaurs for challenges

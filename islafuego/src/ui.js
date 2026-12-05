@@ -9,7 +9,7 @@ export class UI {
     this.talkEl = $('#talk');
     this.talkQueue = [];
     this.talkT = 0;
-    this.toastCool = new Map();
+    this.toastCool = new Map(); this.toastKeyed = new Map();
     this.lastPrompt = null;
     this.bannerT = 0;
   }
@@ -17,13 +17,18 @@ export class UI {
   toast(text, kind = '', dur = 2.6, key = null, cool = 6) {
     const t = this.game.t;
     if (key) { const last = this.toastCool.get(key); if (last !== undefined && t - last < cool) return false; this.toastCool.set(key, t); }
-    const el = document.createElement('div');
+    // the same message again while it is still showing (like a counter going up): update it instead of stacking
+    const old = key ? this.toastKeyed.get(key) : null;
+    const el = old && old.isConnected ? old : document.createElement('div');
     el.className = 'toast ' + kind;
     el.innerHTML = text;
-    this.toastEl.appendChild(el);
+    el.style.transition = ''; el.style.opacity = ''; el.style.transform = '';
+    if (el !== old) this.toastEl.appendChild(el);
+    if (key) this.toastKeyed.set(key, el);
     while (this.toastEl.children.length > 4) this.toastEl.firstChild.remove();
-    setTimeout(() => { el.style.transition = 'opacity .4s, transform .4s'; el.style.opacity = '0'; el.style.transform = 'translateY(-10px)'; }, dur * 1000);
-    setTimeout(() => el.remove(), dur * 1000 + 450);
+    clearTimeout(el.fadeT); clearTimeout(el.goneT);
+    el.fadeT = setTimeout(() => { el.style.transition = 'opacity .4s, transform .4s'; el.style.opacity = '0'; el.style.transform = 'translateY(-10px)'; }, dur * 1000);
+    el.goneT = setTimeout(() => el.remove(), dur * 1000 + 450);
     return true;
   }
   // the character talk box at the bottom: who, face (emoji) and text; queued

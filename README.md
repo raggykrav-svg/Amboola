@@ -16,13 +16,17 @@ Everything is in one file, `index.html`: the city, the cars, the physics and the
 
 A separate game in this repo (the racing game is unchanged): you are the new park ranger on Isla Fuego, a volcano island full of funny dinosaurs and a very nervous park computer. The island, the park and the cars come from your Blender files (`world.blend`, `island.blend`, `parks.blend`, `jeep_ranger.blend` and `suv_tour.blend`).
 
-**▶ Play: [raggykrav-svg.github.io/Amboola/islafuego/](https://raggykrav-svg.github.io/Amboola/islafuego/)** · the code is in [`islafuego/`](islafuego/)
+**▶ Play: [raggykrav-svg.github.io/Amboola/islafuego/](https://raggykrav-svg.github.io/Amboola/islafuego/)** · the code and its own README are in [`islafuego/`](islafuego/)
+
+![ISLA FUEGO title screen](media/islafuego-title.jpg)
+![Driving the valley, Rex's Lunch, the Dino Disco and BIG HEAD MODE](media/islafuego-play.jpg)
 
 - **Four cars to drive:** the Ranger Jeep, the Tour Car (press T and it drives the tour by itself), the armored Rhino Truck and the Bubble Orb, a rolling glass ball that floats on water. Walk, run, jump and swim between them.
 - **Funny dinosaurs:** Raptors who play tag and steal hats, Big Rex (who does NOT want to be petted), headbutting Trikes, sleepy Stegos, Tanky the Ankylosaurus who bonks cars with his tail club, Longnecks who sneeze on you, hat-thieving Compies and Pteros in the sky. Pet them, honk at them, dance with them. Nobody gets hurt: you just see cartoon stars.
 - **15 challenges, 45 medals:** the first-day tutorial, Hat Snatchers, Runaway Eggs, Photo Safari, Lagoon Rally, Beach Ball Blast, Volcano Hill Climb, Smooth Operator (keep four tourists happy), Rex's Lunch (deliver a giant burger to Big Rex), Helipad Bowling with the Bubble Orb, the Big Air Show stunt park, Raptor Tag, Dino Disco, Glitch Storm and The Grand Tour. Walk or drive into a glowing beacon to start one.
 - **Glitches:** FUEGO-9000, the park computer, keeps glitching: moon gravity, big heads, a dino disco, size swap (tiny Rex, giant Compies), left-is-right steering, 144p, rainbow cars, bouncy ground, slow motion, no textures, pocket-sized ranger, chicken sounds and a fish-eye lens. Find the glitch cube and drive into it to fix things.
 - **30 golden eggs** are hidden around the island, and hats and paint jobs unlock as you play. Your progress is saved in the browser.
+- **The island map** (M) shows every challenge (click one to start it), a minimap shows what is around you, and the **photo camera** (P) fills your **Dino Book** with every kind of dinosaur you snap. Music and sound are made in code.
 - **Controls:** W A S D or the arrows walk and drive, the mouse looks around (click to lock it), Space jumps (handbrake in a car), Shift runs (turbo in a car), E gets in and out and does things, H honks, G dances, Q waves, C changes the camera, hold R to get unstuck. Gamepads work too.
 
 ## 🚵 New: Amboola MTB, big-mountain bike finals

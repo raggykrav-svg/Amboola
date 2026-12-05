@@ -199,7 +199,7 @@ export class Vehicle {
     this.yaw = yaw; this.pitch = 0; this.roll = 0; this.pitchV = this.rollV = this.yawRate = 0;
     const g = this.world.groundAt(x, z, y + 3, 3);
     this.p.y = g.y + 0.05;
-    for (const w of this.wheels) { w.x0 = 0; w.xdot = 0; }
+    this.resetWheels();
     this.airT = 0; this.flipT = 0; this.floodT = 0; this.sleep = false;
     // settle on the ground
     for (let i = 0; i < 90; i++) this.step(1 / 120, { throttle: 0, brake: 0, steer: 0, handbrake: true });
@@ -208,6 +208,9 @@ export class Vehicle {
   }
   // tow back to the nearest road, facing along it
   tow() {
+    // numbers broke? start again from the last place the wheels were on the ground
+    if (!isFinite(this.p.x + this.p.y + this.p.z)) this.p.set(this.safe ? this.safe.x : 0, this.safe ? this.safe.y : 0, this.safe ? this.safe.z : 0);
+    if (!isFinite(this.yaw)) this.yaw = 0;
     const r = this.world.nearestRoad(this.p.x, this.p.z, 60);
     if (!r) { this.place(this.p.x, this.p.y + 3, this.p.z, this.yaw); return; }
     const s = r.seg;
@@ -232,13 +235,15 @@ export class Vehicle {
       const restY = p.y + w.y * cP * cR - sP * w.z + sR * w.x;
       const g = W.groundAt(wx, wz, restY + 0.3, 1.0);
       const x = g.y + w.r - restY;                     // + : wheel pushed up into the body
-      w.xdot = (x - w.x0) / h; w.x0 = x;
+      // compression speed for the damper; after a teleport (x0 = null) there is no "before" to compare with
+      w.xdot = w.x0 === null ? 0 : clamp((x - w.x0) / h, -25, 25); w.x0 = x;
       w.comp = x;
       w.ground = g.kind;
       if (x > -this.droop * 1.5 && cP * cR > 0.2) {
         w.contact = true; contacts++;
         let a = G / n + this.K * x + this.C * w.xdot;          // spring + damper (resists compression speed)
-        if (x > S.travelUp) a += this.K * 30 * (x - S.travelUp) + Math.max(0, w.xdot) * this.C * 2;
+        // bump stop (past its end the hard stop below lifts the body instead of an ever bigger kick)
+        if (x > S.travelUp) a += this.K * 30 * Math.min(x - S.travelUp, 0.35) + Math.max(0, w.xdot) * this.C * 2;
         a = Math.max(0, a);
         ay += a; aP -= a * w.z / this.Ip; aR += a * w.x / this.Ir;
         gnx += g.nx; gny += g.ny; gnz += g.nz;
@@ -319,7 +324,11 @@ export class Vehicle {
     aP += (-aF * (this.braking ? 1 : 0.5)) * S.cgH * 0.35 * tr;
     aR += latA * S.cgH * 0.3 * tr;
     this.pitchV += aP * h; this.rollV += aR * h;
-    if (!grounded) {
+    if (!grounded && this.bodyRest) {
+      // lying on its roof or side: it scrapes to a stop and waits for FUEGO-9000 to flip it back
+      this.pitchV *= Math.exp(-6 * h); this.rollV *= Math.exp(-6 * h);
+      v.x *= Math.exp(-2.5 * h); v.z *= Math.exp(-2.5 * h);
+    } else if (!grounded) {
       // in the air: slowly level out so landings mostly end on the wheels
       this.pitchV += (-this.pitch * 2.2 - this.pitchV * 0.6) * h;
       this.rollV += (-this.roll * 2.2 - this.rollV * 0.6) * h;
@@ -330,6 +339,7 @@ export class Vehicle {
     p.x += v.x * h; p.y += v.y * h; p.z += v.z * h;
     // the body itself must stay above the terrain (also when flipped)
     const th = W.groundAt(p.x, p.z, p.y + 1.5, 1.5).y;
+    this.bodyRest = p.y < th - 0.2 && cP * cR < 0.5;       // lying on its roof or side
     if (p.y < th - 0.25) { p.y = th - 0.25; if (v.y < 0) v.y = 0; }
     // ---- static colliders
     this.hitCool -= h;
@@ -375,7 +385,8 @@ export class Vehicle {
     const W = this.world, p = this.p;
     // flipped over: wait a moment, then hop back onto the wheels
     const up = Math.cos(this.pitch) * Math.cos(this.roll);
-    if (up < 0.35 && Math.hypot(this.v.x, this.v.z) < 4) {
+    // (only once it has come to rest on the ground, not while it tumbles through the air)
+    if (up < 0.35 && Math.hypot(this.v.x, this.v.z) < 4 && Math.abs(this.v.y) < 3 && p.y - W.groundAt(p.x, p.z, p.y + 2, 3).y < 3.5) {
       this.flipT += dt;
       if (this.flipT > 1.4) { this.flipT = 0; this.unflip(); this.mgr.onFlip(this); }
     } else this.flipT = 0;
@@ -389,7 +400,11 @@ export class Vehicle {
     const lava = W.lavaAt ? W.lavaAt(p.x, p.z) : -1e9;
     if (lava > -1e8 && p.y < lava + 0.5) this.mgr.onLava(this);
     // fell out of the world, or numbers broke
-    if (!isFinite(p.x + p.y + p.z + this.yaw + this.pitch + this.roll) || p.y < W.terrainH(p.x, p.z) - 6 || p.y < -30) this.mgr.onVoid(this);
+    // (and the safety net: nothing on this island should ever fly at 500 km/h or end up 600 m in the sky)
+    const th = W.terrainH(p.x, p.z);
+    if (!isFinite(p.x + p.y + p.z + this.v.x + this.v.y + this.v.z + this.yaw + this.pitch + this.roll) || p.y < th - 6 || p.y < -30
+      || p.y > th + 600 || this.v.lengthSq() > 140 * 140) this.mgr.onVoid(this);
+    else if (this.contacts > 0) { const s = this.safe || (this.safe = { x: 0, y: 0, z: 0 }); s.x = p.x; s.y = p.y; s.z = p.z; }
     // stuck: the driver pushes the pedal but nothing moves
     if (this.driver && (ctl.throttle > 0.5 || ctl.brake > 0.5) && Math.hypot(this.v.x, this.v.z) < 0.6) this.stuckT += dt; else this.stuckT = 0;
     this.speedKmh = Math.hypot(this.v.x, this.v.y, this.v.z) * 3.6;
@@ -399,7 +414,10 @@ export class Vehicle {
     this.pitch = 0; this.roll = 0; this.pitchV = this.rollV = 0;
     this.p.y = this.world.groundAt(this.p.x, this.p.z, this.p.y + 3, 3).y + 1.2;
     this.v.set(0, 3, 0);
+    this.resetWheels(); this.airT = 0;
   }
+  // forget the suspension's last frame (after a teleport), so the dampers do not see a giant jump
+  resetWheels() { for (const w of this.wheels) { w.x0 = null; w.xdot = 0; } }
 
   syncVisual(dt = 0) {
     const r = this.root;
@@ -472,7 +490,7 @@ export class Vehicle {
     c.throttle = spd < want ? clamp((want - spd) * 0.5 + 0.2, 0, 1) : 0;
     c.brake = spd > want + 2 ? clamp((spd - want) * 0.2, 0, 1) : 0;
     c.handbrake = A.done && spd < 1;
-    c.boost = false;
+    c.boost = !!A.boost && !A.done && spd > 8 && Math.abs(ang) < 0.3;
     return c;
   }
 }

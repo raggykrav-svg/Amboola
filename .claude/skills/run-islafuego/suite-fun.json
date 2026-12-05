@@ -1,0 +1,23 @@
+[
+ {
+  "eval": "@.claude/skills/run-islafuego/bots.js"
+ },
+ {
+  "eval": "JSON.stringify(botTour(14))"
+ },
+ {
+  "eval": "JSON.stringify(botFeed(30))"
+ },
+ {
+  "eval": "JSON.stringify(botBowl(30, 0))"
+ },
+ {
+  "eval": "JSON.stringify(botAir(34))"
+ },
+ {
+  "eval": "JSON.stringify(botDisco())"
+ },
+ {
+  "eval": "JSON.stringify(botSafari())"
+ }
+]

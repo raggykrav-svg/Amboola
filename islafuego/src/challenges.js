@@ -30,7 +30,7 @@ const DEFS = [
       C.gateHold = true;
       const main = C.road('main');
       const gi = C.nearestIndex(main.pts, C.game.world.gates.entrance.mid);
-      R.legA = C.addRoute(R, main.pts.slice(12, gi - 9), 70, { finish: false });
+      R.legA = C.addRoute(R, main.pts.slice(12, gi - 5), 70, { finish: false });
       R.legB = main.pts.slice(gi + 6);
       R.step = 0;
     },
@@ -56,7 +56,7 @@ const DEFS = [
     event(R, C, type) {
       if (type === 'horn' && R.step === 2) {
         const g = C.game.world.gates.entrance, v = C.game.player.vehicle;
-        if (v && Math.hypot(v.p.x - g.mid.x, v.p.z - g.mid.z) < 45) C.game.world.setGate('entrance', true);
+        if (v && Math.hypot(v.p.x - g.mid.x, v.p.z - g.mid.z) < 80) C.game.world.setGate('entrance', true);
         else C.toast('Get closer to the gate and honk!');
       }
     },
@@ -67,7 +67,7 @@ const DEFS = [
     id: 'hats', icon: '🎩', name: 'Hat Snatchers', tags: ['kid'],
     blurb: 'Four cheeky Compies raided the gift shop and ran off wearing the hats! Catch them and grab the hats back.',
     start: (W) => { const m = W.markers.SPAWN_PLAYER_visitor_centre; return { x: m.p[0], y: m.p[1], z: m.p[2] - 4, yaw: Math.PI }; },
-    medal: { kind: 'time', g: 45, s: 75, b: 160 }, limit: 180, foot: true,
+    medal: { kind: 'time', g: 50, s: 80, b: 160 }, limit: 180, foot: true,
     intro: [['lola', 'Uh oh. The Compies raided the gift shop again!'], ['lola', `Catch each thief and press ${'{use}'} to grab the hat. They get tired after running, so keep chasing!`]],
     setup(R, C) {
       const D = C.game.dinos, st = R.st, rnd = rng(42);
@@ -186,7 +186,7 @@ const DEFS = [
     id: 'lagoon', icon: '🏁', name: 'Lagoon Rally',
     blurb: 'Race the ranger jeep along the lagoon road through every checkpoint. Use the handbrake for the hairpins!',
     start: (W, C) => C.pose(C.road('lagoon').pts, 1), car: 'jeep_ranger',
-    medal: { kind: 'time', g: 41, s: 50, b: 75 }, limit: 120,
+    medal: { kind: 'time', g: 38, s: 46, b: 70 }, limit: 120,
     intro: [['lola', 'Rally time! Every ring along the lagoon road, as fast as you can.'], ['fuego', 'I HAVE CALCULATED YOUR CHANCE OF WINNING. IT IS… YES.']],
     setup(R, C) { C.addRoute(R, C.road('lagoon').pts.slice(4), 65, { finish: true }); },
     tick(R, C) { C.obj('Lagoon Rally', 'Drive through every ring', C.routeProgress(R)); if (C.tickRoute(R)) C.finish(true, R.t); },
@@ -196,7 +196,7 @@ const DEFS = [
     id: 'beach', icon: '🔮', name: 'Beach Ball Blast',
     blurb: 'Roll the Bubble Orb down the west beach road. It bounces, it floats, it\'s a big glass ball. What could go wrong?',
     start: (W, C) => C.pose(C.road('west_beach').pts, 1), car: 'orb_ride',
-    medal: { kind: 'time', g: 66, s: 80, b: 120 }, limit: 180,
+    medal: { kind: 'time', g: 80, s: 92, b: 130 }, limit: 180,
     intro: [['lola', 'The Bubble Orb needs a test drive. Roll it all the way down to the west beach!'], ['fuego', 'THE ORB IS 100% UNBREAKABLE. PROBABLY. PLEASE DO NOT TEST THAT.']],
     setup(R, C) { C.addRoute(R, C.road('west_beach').pts.slice(5), 75, { finish: true }); },
     tick(R, C) { C.obj('Beach Ball Blast', 'Roll through every ring', C.routeProgress(R)); if (C.tickRoute(R)) C.finish(true, R.t); },
@@ -206,7 +206,7 @@ const DEFS = [
     id: 'volcano', icon: '🌋', name: 'Volcano Hill Climb',
     blurb: 'Blast up the twisty road to the volcano lookout. Mind the edges, the view is great but the drop is greater.',
     start: (W, C) => C.pose(C.road('lookout').pts, 1), car: 'jeep_ranger',
-    medal: { kind: 'time', g: 27, s: 34, b: 55 }, limit: 90,
+    medal: { kind: 'time', g: 21, s: 27, b: 45 }, limit: 90,
     intro: [['lola', 'Up to the volcano lookout, quick as you can!'], ['fuego', 'MONTE FUEGO IS SLEEPING. PLEASE DO NOT HONK. *honk*']],
     setup(R, C) { C.addRoute(R, C.road('lookout').pts.slice(4), 55, { finish: true }); },
     tick(R, C) { C.obj('Volcano Hill Climb', 'Race up to the lookout', C.routeProgress(R)); if (C.tickRoute(R)) C.finish(true, R.t); },
@@ -250,11 +250,12 @@ const DEFS = [
         // tourists love smooth, slow driving and seeing dinosaurs
         const sp = v.speedKmh, lat = Math.abs(v.yawRate * Math.hypot(v.v.x, v.v.z));
         R.prevV = R.prevV ?? sp;
-        const dec = (R.prevV - sp) / 3.6 / Math.max(dt, 1e-3); R.prevV = sp;
+        const dec0 = (R.prevV - sp) / 3.6 / Math.max(dt, 1e-3); R.prevV = sp;
+        const dec = R.dec = (R.dec || 0) + (dec0 - (R.dec || 0)) * Math.min(1, dt * 6);
         const moan = (key, k, text) => { if ((R.cool[key] || 0) < R.t) { R.cool[key] = R.t + k; R.happy -= 0; C.toast(text, 'bad', 2.2); return true; } return false; };
         if (sp > 62) { R.happy -= dt * 3; moan('fast', 6, R.pick(['"Too fast! My hat!"', '"Is this a race?!"', '"I can see my life flashing!"'])); }
         if (lat > 7.5 && sp > 15) { R.happy -= dt * 6; moan('turn', 5, R.pick(['"Wheee— no, not wheee!"', '"My coffee!!"', '"I\'m going to be sick…"'])); }
-        if (dec > 10 && sp > 5) { R.happy -= 4; moan('brake', 4, R.pick(['"Ow, my nose!"', '"Who taught you to brake?!"'])); }
+        if (dec > 9 && sp > 5) { R.happy -= dt * 14; moan('brake', 4, R.pick(['"Ow, my nose!"', '"Who taught you to brake?!"'])); }
         if (!g.world.onRoad(v.p.x, v.p.z) && sp > 8) { R.happy -= dt * 2; moan('road', 7, R.pick(['"Bumpy! Is this the road?"', '"I paid for a ROAD tour!"'])); }
         if (sp < 3 && !R.stops.some(s => !s.done && Math.hypot(s.x - v.p.x, s.z - v.p.z) < 14)) { R.idle = (R.idle || 0) + dt; if (R.idle > 8) { R.idle = 0; R.happy -= 3; C.toast(R.pick(['"Are we there yet?"', '"Why did we stop? Is it a Rex?"', '"Zzzz…"']), 'bad'); } }
         else R.idle = 0;
@@ -309,8 +310,7 @@ const DEFS = [
       const b = burger(); b.scale.setScalar(0.9);
       b.position.set(0, v.bodyY1 + 0.05, -0.6);
       v.root.add(b); R.burger = b;
-      const m = W.markers.MARK_predator_feed_drop;
-      R.feed = { x: m.p[0], y: W.groundAt(m.p[0], m.p[2]).y, z: m.p[2] };
+      R.feed = C.feedSpot();
       const fx = new THREE.Group(); fx.position.set(R.feed.x, R.feed.y, R.feed.z); fx.add(beam('#ff9b3d', 30, 4, 0.5)); C.prop(R, fx); R.feedFx = fx;
       R.rex = C.game.dinos.byName('Big Rex');
       R.step = 0;
@@ -327,7 +327,7 @@ const DEFS = [
       const v = R.car, W = C.game.world;
       if (R.step === 0) {
         const d = Math.hypot(v.p.x - R.feed.x, v.p.z - R.feed.z);
-        C.obj('Deliver the burger', d < 14 ? `Honk ${C.key('horn')} to drop it!` : 'Drive to the feeding hill (orange beam)');
+        C.obj('Deliver the burger', d < 22 ? `Honk ${C.key('horn')} to drop it!` : 'Drive to the feeding hill (orange beam)');
         C.target(R.feed.x, R.feed.y + 4, R.feed.z);
       } else if (R.step === 1) {
         C.obj('Get out of the paddock!', 'Back through the gate before Rex wants dessert');
@@ -343,7 +343,7 @@ const DEFS = [
     event(R, C, type, data) {
       if (type === 'horn' && R.step === 0 && data === R.car) {
         const v = R.car;
-        if (Math.hypot(v.p.x - R.feed.x, v.p.z - R.feed.z) > 16) { C.toast('Not here! Drive to the orange beam.'); return; }
+        if (Math.hypot(v.p.x - R.feed.x, v.p.z - R.feed.z) > 22) { C.toast('Not here! Drive to the orange beam.'); return; }
         R.step = 1;
         const b = R.burger; v.root.remove(b);
         b.position.set(R.feed.x, v.p.y + v.bodyY1 + 0.5, R.feed.z);
@@ -396,7 +396,7 @@ const DEFS = [
     id: 'air', icon: '🚀', name: 'Big Air Show', tags: ['funny'],
     blurb: 'The stunt park on the east plains has four ramps. Fly as much as you can in 60 seconds!',
     start: (W, C) => C.stunt.start, car: 'jeep_ranger',
-    medal: { kind: 'score', g: 11, s: 7, b: 3.5, unit: 's of air' }, limit: 60, countdown: true,
+    medal: { kind: 'score', g: 9, s: 6, b: 3, unit: 's of air' }, limit: 60, countdown: true,
     intro: [['lola', 'The crowd wants AIR TIME! Hit the ramps and stay in the air as long as you can.'], ['fuego', 'GRAVITY IS SET TO NORMAL. FOR NOW. *bzzt*']],
     setup(R) { R.air = 0; },
     tick(R, C, dt) {
@@ -450,9 +450,9 @@ const DEFS = [
     id: 'disco', icon: '🪩', name: 'Dino Disco', tags: ['kid', 'funny'],
     blurb: 'FUEGO-9000 is playing disco music in the valley. Find the herd and dance! How many dinos can you get dancing at once?',
     start: () => ({ x: -38, y: 0, z: -462, yaw: Math.PI / 2 }), car: 'jeep_ranger',
-    medal: { kind: 'score', g: 7, s: 5, b: 3, unit: 'dancers' }, limit: 120, countdown: true,
+    medal: { kind: 'score', g: 7, s: 5, b: 3, unit: 'dancers' }, limit: 150, countdown: true,
     intro: [['fuego', 'DISCO PROTOCOL ACTIVATED. I HAVE LOADED 1 (ONE) SONG.'], ['lola', `Find the herd in the valley, hop out and dance with ${'{emote}'}! The more dinos dance at once, the better.`]],
-    setup(R, C) { C.game.world.setGate('herbivore', true); R.best = 0; C.game.dinos.danceR = 42; C.game.audio?.music('disco'); },
+    setup(R, C) { C.game.world.setGate('herbivore', true); R.best = 0; C.game.dinos.danceR = 42; C.game.dinos.discoPull = 120; C.game.audio?.music('disco'); },
     tick(R, C) {
       const D = C.game.dinos, P = C.game.player;
       let n = 0;
@@ -465,7 +465,7 @@ const DEFS = [
     },
     timeout() { return null; },
     value: (R) => R.best,
-    cleanup(R, C) { C.game.dinos.danceR = 32; C.game.audio?.music('play'); C.closeGateLater('herbivore'); },
+    cleanup(R, C) { C.game.dinos.danceR = 32; C.game.dinos.discoPull = 0; C.game.audio?.music('play'); C.closeGateLater('herbivore'); },
     resultText: (v) => `${v} dinos dancing at once`,
     done: ['fuego', 'DISCO PROTOCOL COMPLETE. THE LONGNECK WOULD LIKE TO KNOW THE NAME OF THE SONG.'],
   },
@@ -473,7 +473,7 @@ const DEFS = [
     id: 'storm', icon: '👾', name: 'Glitch Storm', tags: ['glitch'],
     blurb: 'FUEGO-9000 is having a meltdown! Fix all 8 glitch cubes around the Visitor Centre while the island goes bonkers.',
     start: (W, C) => C.pose(C.road('control').pts.slice().reverse(), 2), car: 'jeep_ranger',
-    medal: { kind: 'time', g: 80, s: 115, b: 175 }, limit: 200,
+    medal: { kind: 'time', g: 95, s: 130, b: 190 }, limit: 240,
     intro: [['fuego', 'ERROR. ERROR. EVERYTHING IS FINE. ERROR. I MAY HAVE PRESSED ALL THE BUTTONS.'], ['lola', 'FUEGO is glitching the whole park! Drive into the 8 glitch cubes to fix it. Expect… weirdness.']],
     setup(R, C) {
       const W = C.game.world, rnd = rng(9001);
@@ -518,7 +518,7 @@ const DEFS = [
     id: 'grand', icon: '🏆', name: 'The Grand Tour', tags: ['hard'],
     blurb: 'The whole tour loop, all four kilometres, flat out. The ultimate ranger test.',
     start: (W, C) => C.pose(W.island.rail, 2, 4), car: 'jeep_ranger',
-    medal: { kind: 'time', g: 182, s: 215, b: 300 }, limit: 420,
+    medal: { kind: 'time', g: 145, s: 175, b: 260 }, limit: 420,
     intro: [['lola', 'The Grand Tour: the whole loop around the park. Valley, Raptors, Predators, everything!'], ['fuego', 'TOUR LENGTH: 3.9 KILOMETRES. SNACKS RECOMMENDED: 4.']],
     setup(R, C) { const rail = C.game.world.island.rail; C.addRoute(R, rail.slice(6).concat(rail.slice(0, 3)), 110, { finish: true }); },
     tick(R, C) { C.obj('The Grand Tour', 'Every ring around the loop', C.routeProgress(R)); if (C.tickRoute(R)) C.finish(true, R.t); },
@@ -540,8 +540,8 @@ function raptorBrain(d, dist, pp) {
   if (d.tagged) { if (d.state !== 'sit') d.setState('sit', 99); return true; }
   if (d.state === 'dance' && d.stateT > 0) return true;
   if (d.state === 'flee' && d.stateT > 0) return true;
-  if (!d.game.player.vehicle && dist < 10) { d.flee(pp, 1.4 + Math.random() * 1.2, 0.72); d.danceNext = true; return true; }
-  if (d.danceNext || (dist < 26 && d.stateT <= 0 && Math.random() < 0.5)) { d.danceNext = false; d.setState('dance', 2.6 + Math.random()); d.wantYaw = Math.atan2(pp.x - d.p.x, pp.z - d.p.z); return true; }
+  if (!d.game.player.vehicle && dist < 12) { d.flee(pp, 1.6 + Math.random() * 1.2, 0.78); d.danceNext = Math.random() < 0.55; return true; }
+  if (d.danceNext || (dist < 26 && d.stateT <= 0 && Math.random() < 0.15)) { d.danceNext = false; d.setState('dance', 2.1 + Math.random() * 0.9); d.wantYaw = Math.atan2(pp.x - d.p.x, pp.z - d.p.z); return true; }
   if (dist > 26 && d.stateT <= 0) { d.setState('curious', 2); return true; }
   if (d.stateT <= 0) d.setState('idle', 0.8);
   return true;
@@ -673,8 +673,14 @@ export class Challenges {
         W.colHash.insert(wl, (ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az) / 2 + 1);
       };
       const top = Math.max(...c) - base + H;
-      wall(-Wd / 2, L * 0.45, -Wd / 2, L, top * 0.95);
-      wall(Wd / 2, L * 0.45, Wd / 2, L, top * 0.95);
+      // the sides are low rails in steps, each just under the slope: cars beside the ramp bump into them,
+      // cars on the ramp drive over them; the tall back stops anyone driving into the ramp from behind
+      const lo = Math.min(...c) - base;
+      for (let q = 0; q < 4; q++) {
+        const u0 = L * (0.3 + q * 0.175), u1 = L * (0.3 + (q + 1) * 0.175);
+        const h = lo + H * (u0 / L) - 0.35;
+        if (h > 0.4) { wall(-Wd / 2, u0, -Wd / 2, u1, h); wall(Wd / 2, u0, Wd / 2, u1, h); }
+      }
       wall(-Wd / 2, L, Wd / 2, L, top);
       this.stunt.ramps.push({ x: mx, y: base + H, z: mz, yaw, mesh });
       // trees standing in the way go
@@ -961,6 +967,32 @@ export class Challenges {
     return false;
   }
   closeGateLater(name) { this.gateTimers[name] = 3; }
+  // Rex's feeding crane stands in a steep stretch of the river, where no truck can climb:
+  // find dry, gentle ground next to it, well inside the paddock, to park and drop the burger
+  feedSpot() {
+    const W = this.game.world, D = this.game.dinos;
+    const m = W.markers.MARK_predator_feed_drop, mx = m.p[0], mz = m.p[2];
+    if (this._feed) return this._feed;
+    const wet = (x, z) => W.waterAt(x, z) > W.terrainH(x, z) - 0.3;
+    let best = null, bestS = 1e9;
+    for (let r = 6; r <= 34; r += 4) {
+      for (let k = 0; k < 32; k++) {
+        const a = k / 32 * Math.PI * 2, x = mx + Math.cos(a) * r, z = mz + Math.sin(a) * r;
+        if (!D.inFence('predator', x, z)) continue;
+        let ok = true, grade = 0;
+        const h0 = W.terrainH(x, z);
+        for (const [ox, oz] of [[6, 0], [-6, 0], [0, 6], [0, -6], [4, 4], [-4, -4], [4, -4], [-4, 4]]) {
+          if (!D.inFence('predator', x + ox, z + oz) || wet(x + ox, z + oz)) { ok = false; break; }
+          grade = Math.max(grade, Math.abs(W.terrainH(x + ox, z + oz) - h0) / Math.hypot(ox, oz));
+        }
+        if (!ok || wet(x, z) || grade > 0.42) continue;
+        const s = r + grade * 70;
+        if (s < bestS) { bestS = s; best = { x, z }; }
+      }
+    }
+    if (!best) best = { x: mx, z: mz };
+    return (this._feed = { x: best.x, y: W.groundAt(best.x, best.z).y, z: best.z });
+  }
 
   // ---------------------------------------------------------------- every frame
   update(dt) {
@@ -991,8 +1023,8 @@ export class Challenges {
         if (d < 9 && Math.abs(pp.y - b.y) < 6) this.near = b;
       }
     }
-    // gates closing after a challenge
-    for (const [n, t] of Object.entries(this.gateTimers)) { this.gateTimers[n] = t - dt; if (t - dt <= 0) { delete this.gateTimers[n]; g.autoGate?.(n); } }
+    // gates closing after a challenge (not in the middle of the next one: a quick retry keeps its gate open)
+    for (const [n, t] of Object.entries(this.gateTimers)) { this.gateTimers[n] = t - dt; if (t - dt <= 0) { delete this.gateTimers[n]; if (!R) g.autoGate?.(n); } }
     if (!R) return;
     const def = R.def;
     if (R.phase === 'intro') {

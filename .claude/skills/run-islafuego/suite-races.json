@@ -1,0 +1,20 @@
+[
+ {
+  "eval": "@.claude/skills/run-islafuego/bots.js"
+ },
+ {
+  "eval": "JSON.stringify(botWelcome(30, true))"
+ },
+ {
+  "eval": "JSON.stringify(botRoute('lagoon', 40, {boost: true}))"
+ },
+ {
+  "eval": "JSON.stringify(botRoute('volcano', 40, {boost: true}))"
+ },
+ {
+  "eval": "JSON.stringify(botRoute('beach', 30, {boost: true}))"
+ },
+ {
+  "eval": "JSON.stringify(botRoute('grand', 40, {boost: true}))"
+ }
+]

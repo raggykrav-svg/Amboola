@@ -97,6 +97,7 @@ export class World {
     this.parseTerrain(terrainBuf);
     this.addColliders(parks);
     this.addSurfaces(island, parks);
+    this.markPlatforms();
     this.indexRoads(island.roads);
     progress('Shaping the ground…', 0.15);
     this.buildSky();
@@ -168,6 +169,14 @@ export class World {
     const dx = (H[j * NF + i1] - H[j * NF + i0]) / ((i1 - i0) * T.step);
     const dz = (H[j1 * NF + i] - H[j0 * NF + i]) / ((j1 - j0) * T.step);
     return out.set(-dx, 1, -dz).normalize();
+  }
+  // boxes with a floor on top (the helipad, decks) are platforms: you can step, roll or drive up onto them
+  markPlatforms() {
+    for (const b of this.boxes) {
+      const top = b.y + b.hy;
+      const g = this.groundAt(b.x, b.z, top + 0.5);
+      if (g.kind !== 'terrain' && Math.abs(g.y - top) < 0.45 && b.hy < 1.5) b.platform = true;
+    }
   }
   // flatten the ground under park floors that sit on it (plaza, helipad pad), so nothing pokes through
   flattenUnder(tris) {
@@ -310,6 +319,7 @@ export class World {
       if (!c.on) continue;
       if (c.kind === 'box') {
         if (y1 < c.y - c.hy || y0 > c.y + c.hy) continue;
+        if (c.platform && y0 + 0.8 > c.y + c.hy) continue;     // low enough to step up onto it
         const dx = px - c.x, dz = pz - c.z;
         const lx = dx * c.ax + dz * c.az, lz = dx * c.bx + dz * c.bz;
         const cx = clamp(lx, -c.hx, c.hx), cz = clamp(lz, -c.hz, c.hz);
@@ -641,6 +651,7 @@ export class World {
           #include <fog_fragment>
         }`,
       transparent: true, fog: true, depthWrite: true,
+      side: THREE.DoubleSide,     // some river pieces were modelled upside down: show them from both sides
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
     });
     Object.assign(mat.uniforms, { uTime: u.uTime, uNoise: u.uNoise, uSunDir: u.uSunDir, uHorizon: u.uHorizon, uZenith: u.uZenith, uTint: { value: new THREE.Color(0.05, 0.3, 0.27) } });

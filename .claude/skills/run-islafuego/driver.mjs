@@ -6,8 +6,8 @@
 // - Serves the repo at http://isla.test/ (three.js r169 is in islafuego/vendor/); Google Fonts are blocked.
 // - SwiftShader software WebGL: frames are slow, so the page's own loop is paused (?test=1) and
 //   every screenshot is rendered on demand (isla.step + isla.render).
-// - Env: IF_Q=low|medium|high (default low), IF_VIEWPORT=1280x720, IF_MOBILE=1, IF_LOG=1 (echo console),
-//   IF_PARAMS="&start=free" (extra query string), IF_LIVE=1 (no ?test=1: the page runs its own loop).
+// - Env: IF_Q=low|medium|high (default low), IF_VIEWPORT=1280x720, IF_DSF=2 (sharper screenshots), IF_MOBILE=1, IF_LOG=1 (echo console),
+//   IF_PARAMS="&..." (extra query string), IF_LIVE=1 (no ?test=1: the page runs its own loop).
 //
 // Step fields (processed in this order): click, key, wait, eval, frames, shot
 //   {"click": "css"}     click an element
@@ -35,7 +35,7 @@ const q = process.env.IF_Q || 'low';
 const t0 = Date.now();
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const mobile = !!process.env.IF_MOBILE;
-const page = await (await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: 1, ...(mobile ? { isMobile: true, hasTouch: true } : {}) })).newPage();
+const page = await (await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: +(process.env.IF_DSF || 1), ...(mobile ? { isMobile: true, hasTouch: true } : {}) })).newPage();
 const errors = [];
 page.on('pageerror', e => errors.push('PAGEERROR: ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 5).join('\n')));
 page.on('console', m => {
