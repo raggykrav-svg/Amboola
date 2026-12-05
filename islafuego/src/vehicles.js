@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { loadGLB } from './world.js';
 import { clamp, lerp, damp, dampAngle, wrapAngle, angleDiff, segDist } from './util.js';
 
-const G = 12.5;                     // a little more than real gravity: snappier, less floaty jumps
+const G0 = 12.5;                    // a little more than real gravity: snappier, less floaty jumps
 const UP = new THREE.Vector3(0, 1, 0);
 
 export const KINDS = {
@@ -157,7 +157,7 @@ export class Vehicle {
     const S = this.spec;
     const w = S.freq || 8;                            // natural frequency (rad/s) of the bounce
     this.K = w * w / n; this.C = 2 * (S.zeta || 0.5) * w / n;
-    this.droop = G / (n * this.K);                     // how far a wheel can hang before it loses all force
+    this.droop = G0 / (n * this.K);                     // how far a wheel can hang before it loses all force
     this.Ip = this.wheels.reduce((a, w) => a + w.z * w.z, 0) / n * 1.3;
     this.Ir = this.wheels.reduce((a, w) => a + w.x * w.x, 0) / n * 1.6;
     const fz = this.wheels.filter(w => w.front).map(w => w.z), rz = this.wheels.filter(w => !w.front).map(w => w.z);
@@ -220,6 +220,7 @@ export class Vehicle {
   // ------------------------------------------------------------ physics
   step(h, ctl) {
     const S = this.spec, W = this.world, p = this.p, v = this.v;
+    const G = G0 * (this.mgr.game.glitch?.grav || 1);   // FUEGO-9000 sometimes forgets which planet this is
     const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
     const fx = sy, fz = cy, lx = cy, lz = -sy;
     const sP = Math.sin(this.pitch), sR = Math.sin(this.roll);
@@ -513,6 +514,7 @@ export class Orb extends Vehicle {
   }
   step(h, ctl) {
     const S = this.spec, W = this.world, p = this.p, v = this.v, R = this.R;
+    const G = G0 * (this.mgr.game.glitch?.grav || 1);
     // steer turns the heading at any speed; the pedal pushes along it
     this.yawRate = damp(this.yawRate, -ctl.steer * S.steer, 8, h);
     this.yaw = wrapAngle(this.yaw + this.yawRate * h);

@@ -77,8 +77,9 @@ export async function boot() {
       camera.position.set(Math.cos(o.a) * o.r, o.h, Math.sin(o.a) * o.r);
       camera.lookAt(-200, 120, -150);
     }
-    game.update(dt);
-    world.update(dt, camera);
+    const gdt = dt * (game.glitch?.timeScale || 1);
+    game.update(gdt);
+    world.update(gdt, camera);
     world.followShadow(game.state === 'play' ? game.player.p : camera.position);
   };
   const render = () => renderer.render(scene, camera);
@@ -95,7 +96,9 @@ export async function boot() {
     render() { frame(0); render(); return renderer.info.render; },
     look(px, py, pz, tx, ty, tz) { game.state = game.state === 'title' ? 'look' : game.state; game.cam.shot([px, py, pz], [px, py, pz], [tx, ty, tz], 1e9); camera.position.set(px, py, pz); camera.lookAt(tx, ty, tz); world.updateVegetation(camera, true); },
     unlook() { game.cam.cine = null; if (game.state === 'look') game.state = 'title'; },
-    play(where) { $('#title').classList.add('hidden'); $('#hud').classList.remove('hidden'); game.start(where); },
+    // tests: start playing at a spot without the tutorial
+    play(where = 'dock') { $('#title').classList.add('hidden'); $('#hud').classList.remove('hidden'); game.progress.d.intro = true; game.begin(); game.spawnAt(where); },
+    challenge(id) { $('#title').classList.add('hidden'); $('#hud').classList.remove('hidden'); game.challenges.start(id); },
     bot(b) { input.bot = b ? { tap: new Set(), hold: new Set(), ...b } : null; },
   };
 }
@@ -108,7 +111,7 @@ function showTitle(game) {
     if (b.dataset.a === 'play' || b.dataset.a === 'free') {
       $('#title').classList.add('hidden');
       $('#hud').classList.remove('hidden');
-      game.start('dock');
+      game.start(b.dataset.a);
     }
   });
 }

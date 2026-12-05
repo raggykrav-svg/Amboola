@@ -23,7 +23,7 @@ export const HATS = {
   glitch: { name: 'Glitch Halo', desc: 'Made of pure FUEGO-9000 bugs. Do not lick.' },
 };
 
-function buildHat(id) {
+export function buildHat(id) {
   const g = new THREE.Group();
   if (id === 'ranger') {
     const m = mat(HAT), band = mat(SCARF);
@@ -289,7 +289,7 @@ export class Player {
   stepPhysics(h) {
     const W = this.world, p = this.p, v = this.v;
     const wasGround = this.onGround;
-    if (this.state !== 'swim') v.y -= 22 * h;
+    if (this.state !== 'swim') v.y -= 22 * h * (this.game.glitch?.grav || 1);
     p.x += v.x * h; p.z += v.z * h; p.y += v.y * h;
     // walls, buildings, fences and tree trunks
     const c = W.collide(p.x, p.z, this.radius, p.y + 0.25, p.y + this.height, this._col || (this._col = {}));

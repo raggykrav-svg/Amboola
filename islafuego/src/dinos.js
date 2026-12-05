@@ -76,9 +76,11 @@ export class Dino {
     const T = this.sp.temper;
     if (this.state === 'knocked' || this.state === 'flying' || this.sneeze > 0) return;
     if (this.sp.fly) return this.thinkFly(d);
-    // the player is dancing nearby: everybody dances!
-    if (M.danceAt && Math.hypot(M.danceAt.x - this.p.x, M.danceAt.z - this.p.z) < 32 && T !== 'grumpy') { this.setState('dance', 2); return; }
-    if (this.state === 'dance' && !M.danceAt) this.setState('idle', 1);
+    // a challenge can take over this dinosaur's brain
+    if (this.ctl && this.ctl(this, d, pp)) return;
+    // the player is dancing nearby (or FUEGO-9000 started a disco): everybody dances!
+    if ((M.discoAll || (M.danceAt && Math.hypot(M.danceAt.x - this.p.x, M.danceAt.z - this.p.z) < M.danceR)) && T !== 'grumpy') { this.setState('dance', 2); return; }
+    if (this.state === 'dance' && !M.danceAt && !M.discoAll) this.setState('idle', 1);
     if (this.hat) { // got your hat: run away, but not too far
       if (d < 18) this.flee(pp, 2.5, 1); else if (this.state !== 'flee') this.setState('idle', 1.5);
       return;
@@ -152,9 +154,45 @@ export class Dino {
     this.setState('idle', 2);
   }
   flee(from, t = 3, mul = 1) {
+    // run away, but stay inside the paddock (or the challenge area) when there is one
     const a = Math.atan2(this.p.x - from.x, this.p.z - from.z) + (R() - 0.5) * 0.8;
-    this.target = { x: this.p.x + Math.sin(a) * 40, z: this.p.z + Math.cos(a) * 40 };
+    const L = this.home.fence ? 24 : 40;
+    let tx = this.p.x + Math.sin(a) * L, tz = this.p.z + Math.cos(a) * L;
+    for (let k = 0; k < 9; k++) {
+      const aa = a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.45;
+      const x = this.p.x + Math.sin(aa) * L, z = this.p.z + Math.cos(aa) * L;
+      if (this.home.fence && !this.escaped && !this.mgr.inFence(this.home.fence, x, z)) continue;
+      if (this.leash && Math.hypot(x - this.leash.x, z - this.leash.z) > this.leash.r) continue;
+      if (!this.mgr.okGround(x, z)) continue;
+      tx = x; tz = z; break;
+    }
+    this.target = { x: tx, z: tz };
     this.setState('flee', t); this.want = this.runV * mul;
+  }
+  // glitches can shrink or grow a dinosaur for a while
+  setSize(k) {
+    this.gs = k;
+    this.mesh.scale.setScalar(this.scale * k);
+    this.radius = this.sp.radius * this.scale * k; this.height = this.sp.height * this.scale * k;
+    this.stride = this.sp.stride * this.scale * k;
+  }
+  // FUEGO-9000's teleporter: put a dinosaur back somewhere safe at home
+  beamHome() {
+    const h = this.home, M = this.mgr;
+    let x = h.x, z = h.z;
+    for (let k = 0; k < 20; k++) {
+      let tx, tz;
+      if (h.fence) { const f = M.fenceBox[h.fence]; tx = lerp(f.x0, f.x1, R()); tz = lerp(f.z0, f.z1, R()); }
+      else { const a = R() * Math.PI * 2, r = Math.sqrt(R()) * Math.min(40, h.r || 40); tx = h.x + Math.cos(a) * r; tz = h.z + Math.sin(a) * r; }
+      if (!M.okGround(tx, tz) || (h.fence && !M.inFence(h.fence, tx, tz))) continue;
+      x = tx; z = tz; break;
+    }
+    this.game.fx?.glitch(this.p.x, this.p.y + this.height * 0.5, this.p.z);
+    this.p.set(x, this.world.groundAt(x, z).y, z);
+    this.vel.set(0, 0, 0); this.vy = 0; this.spin = 0; this.speed = 0;
+    this.target = null; this.setState('idle', 2);
+    this.escaped = false; this.outT = 0;
+    this.game.fx?.glitch(this.p.x, this.p.y + this.height * 0.5, this.p.z);
   }
   roarNow() {
     this.roar = 1.6;
@@ -386,6 +424,7 @@ export class Dino {
   sync() {
     const m = this.mesh;
     m.position.copy(this.p);
+    if (this.mgr.bouncy && !this.sp.fly) m.position.y += Math.abs(Math.sin(this.t * 5 + this.phase)) * this.height * 0.18;
     if (this.sp.fly) m.rotation.set(-(this.climb || 0) * 0.05, this.yaw, this.bank || 0, 'YXZ');
     else {
       // pitch the body along the slope under it
@@ -406,7 +445,8 @@ export class Dinos {
     this.protos = {};
     this.fences = {}; this.fenceBox = {};
     this.herds = {};
-    this.danceAt = null;
+    this.danceAt = null; this.danceR = 32; this.discoAll = false;
+    this.noSteal = false;
     this.frame = 0;
     this.photoBook = new Set();
   }
@@ -495,6 +535,20 @@ export class Dinos {
     }
     // the player dancing?
     this.danceAt = P.emote === 'dance' && !P.vehicle ? P.p : null;
+    // escaped from a paddock (pushed out, or slipped through a gate)? after a while FUEGO-9000 beams it home
+    if (this.frame % 30 === 0) {
+      for (const d of this.list) {
+        if (!d.home.fence || d.ctl || d.state === 'flying') continue;
+        if (this.inFence(d.home.fence, d.p.x, d.p.z)) { d.outT = 0; d.escaped = false; continue; }
+        d.outT = (d.outT || 0) + 0.5;
+        if (d.outT > 2) d.escaped = true;          // let it walk back in through an open gate first
+        if (d.outT > 20) {
+          const seen = d.camD < 120;
+          d.beamHome();
+          if (seen && g.state === 'play') g.ui.toast(`FUEGO-9000 beamed an escaped ${d.name} back home. Bzzzt!`, 'glitch', 3, 'beam', 8);
+        }
+      }
+    }
     const q = this.game.ctx.quality;
     const vis = 380 + (q.vegRange || 0.8) * 400;
     // nearest first
@@ -544,7 +598,7 @@ export class Dinos {
           if (d.sp.temper === 'grumpy') d.roarNow();
         }
         // cheeky dinos steal hats
-        if ((d.sp.temper === 'cheeky' || d.sp.temper === 'thief') && !d.hat && P.hatId && !P.hatGone && (d.state === 'curious' || d.state === 'follow' || d.state === 'pounce') && Math.random() < dt * 1.5) this.stealHat(d);
+        if (!this.noSteal && !d.ctl && (d.sp.temper === 'cheeky' || d.sp.temper === 'thief') && !d.hat && P.hatId && !P.hatGone && (d.state === 'curious' || d.state === 'follow' || d.state === 'pounce') && Math.random() < dt * 1.5) this.stealHat(d);
       }
     }
     // cars
@@ -665,10 +719,11 @@ export class Dinos {
     for (const d of this.list) {
       if (!d.mesh.visible || d.sp.fly || d.state === 'flying') continue;
       const dd = Math.hypot(d.p.x - P.p.x, d.p.z - P.p.z) - d.radius;
-      if (dd < 2.2 && dd < bd) { bd = dd; best = d; }
+      if (dd < (d.onTag ? 2.8 : 2.2) && dd < bd) { bd = dd; best = d; }
     }
     if (!best) return null;
     const d = best;
+    if (d.onTag) return { prompt: `${ui.key('use')} ${d.tagPrompt || 'Tag the <b>' + d.name + '</b>!'}`, act: () => d.onTag(d) };
     if (d.hat) return { prompt: `${ui.key('use')} Grab your hat back from the <b>${d.name}</b>!`, act: () => this.returnHat(d) };
     if (d.sp.temper === 'grumpy' && !d.baby) return { prompt: `${ui.key('use')} Pet <b>${d.name}</b>?! (are you sure?)`, act: () => this.pet(d) };
     return { prompt: `${ui.key('use')} Pet the <b>${d.name}</b> 💚`, act: () => this.pet(d) };
@@ -734,6 +789,20 @@ export class Dinos {
     out.sort((a, b) => b.size - a.size);
     return out;
   }
+  // extra dinosaurs for challenges
+  spawn(key, x, z, o = {}) {
+    const d = new Dino(this, key, this.protos[key], this.mat, x, z, o);
+    this.list.push(d); this.sortBuf = null;
+    return d;
+  }
+  remove(d) {
+    const i = this.list.indexOf(d);
+    if (i >= 0) this.list.splice(i, 1);
+    this.sortBuf = null;
+    this.game.scene.remove(d.mesh);
+    if (d.hat) this.returnHat(d, 'bump');
+  }
+  byName(name) { return this.list.find(d => d.name === name); }
   nearest(x, z, filter = () => true) {
     let best = null, bd = 1e9;
     for (const d of this.list) { if (!filter(d)) continue; const dd = Math.hypot(d.p.x - x, d.p.z - z); if (dd < bd) { bd = dd; best = d; } }

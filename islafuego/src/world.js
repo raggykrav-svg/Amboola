@@ -113,6 +113,7 @@ export class World {
     progress('Building the park…', 0.45);
     const park = await loadGLB(ASSET + 'parks/parks.glb');
     this.setupPark(park.scene);
+    this.cutRoadGaps(park.scene);
     progress('Growing the jungle…', 0.6);
     const [vegGlb, vegBuf] = await Promise.all([loadGLB(ASSET + 'island/veg.glb'), loadBin(ASSET + 'island/veg.bin')]);
     this.setupVegetation(vegGlb.scene, vegBuf);
@@ -815,6 +816,67 @@ export class World {
     }
     this.scene.add(root);
   }
+  // The tour road runs through the raptor pen and along a corner of the valley fence. Where a road crosses a fence,
+  // open a drive-through gap: switch off the fence colliders there and remove the fence pieces that stand on the road.
+  cutRoadGaps(root) {
+    const cross = (a, b, c, d) => {
+      const r = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0]);
+      if (Math.abs(r) < 1e-9) return false;
+      const t = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / r;
+      const u = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / r;
+      return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+    };
+    const pairs = new Map();     // fence name -> roads that cross it
+    for (const w of this.walls) {
+      const m = w.name.match(/^COL_fence_(\w+)/);
+      if (!m) continue;
+      for (const rd of this.roads) {
+        for (const sg of rd.segs) {
+          if (cross([sg.ax, sg.az], [sg.bx, sg.bz], [w.ax, w.az], [w.bx, w.bz])) {
+            if (!pairs.has(m[1])) pairs.set(m[1], new Set());
+            pairs.get(m[1]).add(rd);
+            break;
+          }
+        }
+      }
+    }
+    if (!pairs.size) return;
+    const near = (roads, x, z, extra) => {
+      for (const rd of roads) for (const sg of rd.segs) {
+        if (Math.abs((sg.ax + sg.bx) / 2 - x) > 30 || Math.abs((sg.az + sg.bz) / 2 - z) > 30) continue;
+        if (segDist(x, z, sg.ax, sg.az, sg.bx, sg.bz).d < sg.hw + extra) return true;
+      }
+      return false;
+    };
+    this.roadGaps = [];
+    for (const [fence, roads] of pairs) {
+      // colliders: any fence piece that comes close to the road is switched off
+      for (const w of this.walls) {
+        if (!w.name.startsWith('COL_fence_' + fence)) continue;
+        let hit = false;
+        for (let k = 0; k <= 6 && !hit; k++) { const f = k / 6; hit = near(roads, lerp(w.ax, w.bx, f), lerp(w.az, w.bz, f), 1.6); }
+        if (hit) { w.on = false; w.gap = true; this.roadGaps.push({ fence, x: (w.ax + w.bx) / 2, z: (w.az + w.bz) / 2 }); }
+      }
+      // the visible fence: drop the triangles standing on the road
+      root.traverse(o => {
+        if (!o.isMesh || !o.name.startsWith('FENCE_' + fence)) return;
+        o.updateMatrixWorld(true);
+        const g = o.geometry, P = g.attributes.position;
+        if (!g.index) return;
+        const I = g.index.array, keep = [];
+        const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+        for (let k = 0; k < I.length; k += 3) {
+          A.fromBufferAttribute(P, I[k]).applyMatrix4(o.matrixWorld);
+          B.fromBufferAttribute(P, I[k + 1]).applyMatrix4(o.matrixWorld);
+          C.fromBufferAttribute(P, I[k + 2]).applyMatrix4(o.matrixWorld);
+          const cx = (A.x + B.x + C.x) / 3, cz = (A.z + B.z + C.z) / 3;
+          if (near(roads, cx, cz, 1.2)) continue;
+          keep.push(I[k], I[k + 1], I[k + 2]);
+        }
+        if (keep.length < I.length) { g.setIndex(keep); g.computeBoundingSphere(); }
+      });
+    }
+  }
   setGate(name, open) {
     const g = this.gates[name];
     if (g) g.target = open ? 1 : 0;
@@ -976,6 +1038,21 @@ export class World {
       };
     }
     return m;
+  }
+  // take the plants out of a circle (the stunt park); the caller switches their colliders off
+  hideVegetation(cx, cz, r) {
+    for (const v of this.veg) {
+      for (const c of v.cells) {
+        if (Math.abs(c.cx - cx) > 64 + r || Math.abs(c.cz - cz) > 64 + r) continue;
+        const keep = [];
+        for (let i = 0; i < c.m.length; i += 16) {
+          if (Math.hypot(c.m[i + 12] - cx, c.m[i + 14] - cz) < r) continue;
+          for (let k = 0; k < 16; k++) keep.push(c.m[i + k]);
+        }
+        if (keep.length !== c.m.length) c.m = new Float32Array(keep);
+      }
+    }
+    this._vegAt = null;
   }
   updateVegetation(cam, force = false) {
     const p = cam.position;

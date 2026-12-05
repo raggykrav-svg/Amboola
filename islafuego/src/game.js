@@ -7,6 +7,9 @@ import { CameraRig } from './camera.js';
 import { UI } from './ui.js';
 import { Dinos } from './dinos.js';
 import { FX } from './fx.js';
+import { Challenges } from './challenges.js';
+import { Glitch } from './glitch.js';
+import { Progress } from './progress.js';
 import { clamp, lerp, wrapAngle, angleDiff, R } from './util.js';
 
 const CRASH_JOKES = {
@@ -31,6 +34,10 @@ export class Game {
     this.stats = { drive: 0, walk: 0, air: 0, crashes: 0, honks: 0, swims: 0, maxSpeed: 0 };
     this.resetHold = 0;
     this.events = [];          // listeners: fn(type, data)
+    this.progress = new Progress();
+    this.glitch = new Glitch(this);
+    this.mode = 'play';
+    this.saveT = 0;
   }
 
   async load(progress) {
@@ -55,16 +62,36 @@ export class Game {
     this.dinos = new Dinos(this);
     await this.dinos.load();
     this.on((type, data) => this.dinos.onEvent(type, data));
+    progress && progress('Hiding the golden eggs…', 0.86);
+    this.challenges = new Challenges(this);
+    this.challenges.load();
+    this.on((type, data) => this.track(type, data));
+    this.player.setHat(this.progress.d.hat);
   }
 
   emit(type, data) { for (const f of this.events) f(type, data); }
   on(f) { this.events.push(f); }
 
   // ---------------------------------------------------------------- starting
-  start(where = 'dock') {
-    const W = this.world, M = W.markers, P = this.player;
+  // PLAY: the first time the tutorial starts at the ferry dock; after that you carry on at the visitor centre.
+  // FREE ROAM: start at the visitor centre with the whole island open.
+  start(mode = 'play') {
+    this.mode = mode;
+    this.begin();
+    if (mode === 'play' && !this.progress.d.intro) { this.challenges.start('welcome'); return; }
+    this.spawnAt('vc');
+    if (mode === 'free') this.ui.say('Chief Ranger Lola', '👒', 'Free roam! Drive anywhere, look for golden eggs 🥚 and the glowing challenge beacons. And keep an eye on FUEGO-9000…');
+    else this.ui.say('Chief Ranger Lola', '👒', `Welcome back, Ranger! ${this.progress.medalCount()}/45 medals so far. The glowing beacons are challenges: walk or drive into one and press ${this.ui.key('use')}.`);
+    if (!this.progress.d.intro) { this.progress.d.intro = true; this.progress.save(); }
+  }
+  begin() {
     this.state = 'play';
-    P.root.visible = true;
+    this.player.root.visible = true;
+    this.input.wantLock = true;
+    this.cam.cine = null;
+  }
+  spawnAt(where = 'dock') {
+    const W = this.world, M = W.markers, P = this.player;
     let m = M.SPAWN_PLAYER_dock || M.SPAWN_PLAYER;
     let yaw = Math.PI;
     if (where === 'vc') { m = M.SPAWN_PLAYER_visitor_centre; yaw = Math.PI; }
@@ -72,7 +99,6 @@ export class Game {
     if (P.vehicle) this.exitVehicle(true);
     P.teleport(m.p[0], m.p[1], m.p[2], yaw);
     this.cam.mode = 'foot'; this.cam.cine = null; this.cam.yaw = yaw; this.cam.pitch = 0.25; this.cam.snap();
-    this.input.wantLock = true;
   }
 
   // ---------------------------------------------------------------- frame
@@ -80,9 +106,11 @@ export class Game {
     this.t += dt;
     const input = this.input, P = this.player, W = this.world;
     const playing = this.state === 'play';
+    if (this.glitch.reverse) { input.move.x = -input.move.x; input.steer = -input.steer; }
     if (playing) {
       if (!P.vehicle) P.update(dt, input, this.cam.yaw);
       this.interact(dt);
+      this.parkGates(dt);
     }
     this.vehicles.update(dt, playing ? input : null);
     if (P.vehicle) { P.animate(dt); this.player.p.copy(P.vehicle.p); }
@@ -97,9 +125,59 @@ export class Game {
     const v = P.vehicle;
     this.ui.speedo(playing && v ? v : null);
     if (playing) {
-      if (v) { this.stats.drive += v.speedKmh / 3.6 * dt; this.stats.maxSpeed = Math.max(this.stats.maxSpeed, v.speedKmh); }
+      if (v) { this.stats.drive += v.speedKmh / 3.6 * dt; this.stats.maxSpeed = Math.max(this.stats.maxSpeed, v.speedKmh); this.progress.d.stats.km += v.speedKmh / 3.6 * dt / 1000; }
       else this.stats.walk += P.speed * dt;
+      this.saveT += dt;
+      if (this.saveT > 15) { this.saveT = 0; this.progress.save(); }
     }
+    this.menus?.update(dt);
+  }
+
+  // things worth remembering (and unlocking hats for)
+  track(type, data) {
+    const S = this.progress;
+    const k = { pet: 'pets', hatback: 'hatsBack', sneezed: 'sneezed', tackled: 'tackled', dance: 'dances', unstuck: 'towed' }[type];
+    if (k) S.stat(k);
+    if (type === 'crash' && data && data.speed > 6) S.stat('crashes');
+    if (type === 'horn' && data === this.player.vehicle) S.stat('honks');
+    if (type === 'land' && data) S.d.stats.air = Math.max(S.d.stats.air || 0, data.air);
+    if (type === 'crash' || type === 'horn') {
+      for (const u of S.newUnlocks()) this.ui.toast(`🎁 Unlocked: <b>${this.menus?.itemName?.(u.type, u.id) || u.id}</b>! (Ranger Locker)`, 'good', 4);
+    }
+  }
+
+  // ---------------------------------------------------------------- park gates
+  // The main gate opens by itself for rangers. Paddock gates open when you honk at them (or press a button on
+  // foot) and close again once you have left; they never close while you are inside.
+  parkGates(dt) {
+    const W = this.world, P = this.player, p = P.vehicle ? P.vehicle.p : P.p, ch = this.challenges, D = this.dinos;
+    this.gateNear = null;
+    for (const [name, gt] of Object.entries(W.gates)) {
+      const d = Math.hypot(p.x - gt.mid.x, p.z - gt.mid.z);
+      if (name === 'entrance') {
+        if (ch?.gateHold) continue;
+        if (d < 50) W.setGate(name, true); else if (d > 110 && gt.target > 0) W.setGate(name, false);
+        continue;
+      }
+      if (gt.target === 0 && d < (P.vehicle ? 30 : 14)) this.gateNear = { name, gt, d };
+      if (gt.target > 0 && !ch?.run && !ch?.gateTimers[name]) {
+        const inside = D.inFence(name, p.x, p.z);
+        gt.awayT = !inside && d > 40 ? (gt.awayT || 0) + dt : 0;
+        if (gt.awayT > 5) { W.setGate(name, false); gt.awayT = 0; }
+      }
+    }
+  }
+  autoGate(name) {
+    const W = this.world, gt = W.gates[name], P = this.player, p = P.vehicle ? P.vehicle.p : P.p;
+    if (!gt) return;
+    if (!this.dinos.inFence(name, p.x, p.z) && Math.hypot(p.x - gt.mid.x, p.z - gt.mid.z) > 30) W.setGate(name, false);
+  }
+  openGate(name) {
+    const W = this.world;
+    W.setGate(name, true);
+    this.audio?.sfx('gate');
+    const who = { raptor: 'Raptor Pen: hold on to your hat!', predator: 'Predator Paddock. Big Rex lives here. Good luck! 😬', herbivore: 'Herbivore Valley: mind the Longneck sneezes!' }[name];
+    if (who) this.ui.toast(`🚧 ${who}`, '', 3, 'gate_' + name, 20);
   }
 
   // ---------------------------------------------------------------- getting in and out, horn, lights, reset
@@ -113,7 +191,9 @@ export class Game {
         ui.prompt(`${ui.key('use')} Drive the <b>${near.spec.name}</b> ${near.spec.icon}`);
         if (input.pressed('use')) this.enterVehicle(near);
       } else {
-        const it = this.interactable || this.dinos?.interactable();
+        const gn = this.gateNear;
+        const gate = gn && gn.d < 14 ? { prompt: `${ui.key('use')} Open the gate`, act: () => this.openGate(gn.name) } : null;
+        const it = this.challenges?.interactable() || this.dinos?.interactable() || gate;
         if (it) {
           ui.prompt(it.prompt);
           if (input.pressed('use')) it.act();
@@ -123,9 +203,14 @@ export class Game {
       if (input.pressed('wave')) { P.doEmote('wave', 2); this.audio?.sfx('hey'); this.emit('wave', P.p); }
       if (input.pressed('emote')) { P.doEmote(P.emote === 'dance' ? null : 'dance', 8); this.emit('dance', P.p); }
     } else {
-      ui.prompt(null);
+      const gn = this.gateNear, beacon = this.challenges?.interactable();
+      ui.prompt(beacon ? beacon.prompt : gn ? `${ui.key('horn')} Honk to open the gate` : null);
+      if (beacon && input.pressed('use')) { beacon.act(); return; }
       if (input.pressed('use')) { this.exitVehicle(); return; }
-      if (input.pressed('horn')) { this.audio?.horn(v.spec.horn); this.stats.honks++; this.emit('horn', v); }
+      if (input.pressed('horn')) {
+        this.audio?.horn(v.spec.horn); this.stats.honks++; this.emit('horn', v);
+        if (gn && !this.challenges?.run) this.openGate(gn.name);
+      }
       if (input.pressed('lights')) { v.lights = !v.lights; this.audio?.sfx('click'); }
       if (input.pressed('camera')) { this.cam.carView = (this.cam.carView + 1) % 3; this.cam.snap(); }
       if (input.pressed('wave')) P.doEmote('wave', 2);
@@ -146,6 +231,7 @@ export class Game {
 
   toggleTour(v) {
     if (v.auto) { v.auto = null; this.ui.toast('Autopilot off', '', 1.5); return; }
+    if (this.challenges?.run?.noTour) { this.ui.toast('No autopilot! The tourists want a real ranger.', 'bad', 2.5); return; }
     const rail = this.world.island.rail;
     let bi = 0, bd = 1e9;
     for (let i = 0; i < rail.length; i++) { const d = Math.hypot(rail[i][0] - v.p.x, rail[i][2] - v.p.z); if (d < bd) { bd = d; bi = i; } }
@@ -163,6 +249,8 @@ export class Game {
     const P = this.player;
     if (v.driver) return;
     v.driver = P; v.sleep = false; v.driverControl = false;
+    const paint = this.progress.d.paint;
+    if (paint && paint !== 'stock' && v.paint !== paint && !this.glitch.paints) v.setPaint(paint);
     v.openDoors('driver', 0.7);
     P.sitIn(v, v.seats[0]);
     this.cam.mode = 'car'; this.cam.chaseYaw = v.yaw; this.cam.lookYaw = 0; this.cam.snap();
