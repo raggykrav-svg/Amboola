@@ -3,6 +3,22 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-05 · build 0.8.1 · Sandline: a driving app with police on the map
+
+- `src/ui/sandline.js`: a new phone app (an original name and look, not a copy of a real app). It lists police near
+  you and across the city, opens the full map in a Sandline view (`MapView.open({ sandline: true })`: police only,
+  live items pulse) and toggles driving alerts (saved in the 'sandline' save section with report points).
+- Police the app knows: live patrol and pursuit cars, officers on foot, the helicopter, roadblocks and spike strips
+  (from `PoliceSystem`), plus 14-19 drivers' reports (patrols and speed traps) placed on big roads each game hour.
+  A report comes true when you drive within 260 m: `PoliceSystem.spawnCar(true, at)` puts a patrol car on the road
+  there (not while you are wanted), so the usual speeding traffic stop can follow.
+- Alerts: driving at over 6 m/s, police within 400 m ahead (in a 57 degree cone) give one HUD toast per car or
+  report per minute. The minimap shows reports and live police as lettered badges while alerts are on.
+- The map's old "Police" filter (stations and clinics) is now "Stations"; the new "Police (Sandline)" filter shows
+  the app's police on the full map too.
+- Tests: the app and its map open; a report 300 m ahead gives an alert at about 290 m and turns into a patrol car
+  7 m from the report; autopilot 18/18; driving.js 0 hops; free roam passes.
+
 ## 2026-12-05 · build 0.8.0 · doors, rooms and the Burj Khalifa inside
 
 - `src/world/interiors.js` (data in `data/world/interiors_data.js`): every one of the city's ~24,600 building

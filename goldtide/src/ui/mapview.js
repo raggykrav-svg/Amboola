@@ -4,13 +4,14 @@ import { t } from '../core/i18n.js';
 import { WORLD } from '../../data/world/layout.js';
 import { SCALE, districtLabels } from './map_image.js';
 import { findRoute } from '../world/pathfind.js';
+import { SANDLINE_KIND } from './sandline.js';
 
 const ICON = {
   safehouse: ['#4fbf7a', 'H'], clinic: ['#f4efe6', '+'], police: ['#5ab4e6', 'P'], food: ['#f29a3f', 'F'], market: ['#7cc142', 'M'], guns: ['#e5533d', 'G'],
   clothes: ['#d6427e', 'C'], dealer: ['#f2c14e', '$'], paint: ['#9b8cff', 'R'], impound: ['#b9ad92', 'I'], store: ['#e9e1cf', 'S'], metro: ['#1d8a8a', 'M'],
   ferry: ['#1d8a8a', '⛴'], dock: ['#5ab4e6', 'B'], helipad: ['#c9c4b8', 'H'], story: ['#f2c14e', '★'],
 };
-const FILTER = { story: ['story'], activities: ['activity'], shops: ['market', 'food', 'guns', 'clothes', 'dealer', 'paint', 'store', 'impound'], property: ['safehouse'], agencies: ['police', 'clinic'], places: ['landmark', 'metro', 'ferry', 'dock', 'helipad'] };
+const FILTER = { police: ['sl'], story: ['story'], activities: ['activity'], shops: ['market', 'food', 'guns', 'clothes', 'dealer', 'paint', 'store', 'impound'], property: ['safehouse'], agencies: ['police', 'clinic'], places: ['landmark', 'metro', 'ferry', 'dock', 'helipad'] };
 
 export class MapView {
   constructor(game, mapImg) {
@@ -19,14 +20,17 @@ export class MapView {
     this.labels = districtLabels();
   }
   get isOpen() { return !!this.el; }
-  open() {
+  // opts.sandline: the Sandline app's view (police only, with its own title)
+  open(opts = {}) {
     if (this.el) return;
     const g = this.g;
+    this.sandline = !!opts.sandline;
+    if (this.sandline) { this.savedFilters = this.filters; this.filters = new Set(['police']); this.zoom = Math.max(this.zoom, 1.1); }
     g.setBlock('map', true); g.input.releaseLock();
     const p = g.player.char.pos; this.cx = p.x; this.cz = p.z;
     const el = document.createElement('div'); el.className = 'screen'; el.id = 'mapview';
     el.innerHTML = `<canvas id="mapcanvas"></canvas>
-      <div class="map-legend"><h2>${t('map.title')}</h2><div class="num" id="map-tide"></div><div class="filters">${Object.keys(FILTER).map(f => `<button data-f="${f}" class="${this.filters.has(f) ? 'on' : ''}">${t('map.f.' + f)}</button>`).join('')}</div></div>
+      <div class="map-legend"><h2>${this.sandline ? 'Sandline · live police' : t('map.title')}</h2>${this.sandline ? '<div class="num">Blue: police patrols · purple: speed traps · red: chasing you, roadblocks, spikes. Reports come from other drivers; live ones are seen right now.</div>' : ''}<div class="num" id="map-tide"></div><div class="filters">${Object.keys(FILTER).map(f => `<button data-f="${f}" class="${this.filters.has(f) ? 'on' : ''}">${t('map.f.' + f)}</button>`).join('')}</div></div>
       <div class="map-help">${t('map.help')}</div><div class="map-info hidden" id="map-info"></div>
       <button class="btn close-x" data-a="close">✕</button>`;
     document.body.appendChild(el);
@@ -72,7 +76,7 @@ export class MapView {
     this.focused = true;
   }
   update() { if (this.focused && this.el && (this.g.input.pressed('skip') || this.g.input.pressed('interact'))) { this.g.input.consume('skip'); this.g.input.consume('interact'); this.close(); } }
-  close() { this.focused = false; if (!this.el) return; this.el.remove(); this.el = null; removeEventListener('resize', this._resize); this.g.setBlock('map', false); }
+  close() { this.focused = false; if (this.sandline && this.savedFilters) { this.filters = this.savedFilters; this.savedFilters = null; } this.sandline = false; if (!this.el) return; this.el.remove(); this.el = null; removeEventListener('resize', this._resize); this.g.setBlock('map', false); }
   resize() { if (!this.cv) return; this.cv.width = innerWidth; this.cv.height = innerHeight; }
   toWorld(sx, sy) { return { x: this.cx + (sx - this.cv.width / 2) * SCALE / this.zoom, z: this.cz + (sy - this.cv.height / 2) * SCALE / this.zoom }; }
   toScreen(x, z) { return [(x - this.cx) / SCALE * this.zoom + this.cv.width / 2, (z - this.cz) / SCALE * this.zoom + this.cv.height / 2]; }
@@ -87,6 +91,7 @@ export class MapView {
     for (const b of g.missions?.mapItems?.() || []) out.push(b);
     for (const b of g.activities?.mapItems?.() || []) out.push(b);
     for (const b of g.challenges?.mapItems?.() || []) out.push(b);
+    for (const it of g.sandline?.items() || []) { const K = SANDLINE_KIND[it.kind] || SANDLINE_KIND.patrol; out.push({ x: it.x, z: it.z, kind: 'sl', color: K.color, label: K.glyph, name: K.name, desc: g.sandline.describe(it), live: it.live }); }
     return out;
   }
   draw() {
@@ -119,7 +124,8 @@ export class MapView {
       if (!active.has(it.kind)) continue;
       const [sx, sy] = this.toScreen(it.x, it.z);
       if (sx < -20 || sy < -20 || sx > W + 20 || sy > H + 20) continue;
-      const [color, glyph] = it.kind === 'landmark' ? ['#c9a227', '◆'] : it.kind === 'activity' ? [it.color || '#9b8cff', it.glyph || 'A'] : ICON[it.kind] || ['#fff', '?'];
+      const [color, glyph] = it.kind === 'landmark' ? ['#c9a227', '◆'] : it.kind === 'activity' || it.kind === 'sl' ? [it.color || '#9b8cff', it.glyph || 'A'] : ICON[it.kind] || ['#fff', '?'];
+      if (it.kind === 'sl' && it.live) { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, 13 + 3 * Math.sin(performance.now() / 200), 0, Math.PI * 2); ctx.stroke(); }
       const r = it.kind === 'landmark' ? 5 : 9;
       ctx.globalAlpha = it.kind === 'landmark' && !it.known ? 0.45 : it.closed ? 0.4 : 1;
       ctx.fillStyle = color; ctx.strokeStyle = '#12110f'; ctx.lineWidth = 2;

@@ -109,10 +109,11 @@ export class PoliceSystem {
     }
   }
   agencyFor(x, z) { return this.g.wanted.level > 0 ? this.g.wanted.agency : this.g.wanted.agencyAt(x, z); }
-  spawnCar(patrol) {
+  // at: put the car on a road near this point instead (a Sandline police report coming true as you drive up)
+  spawnCar(patrol, at = null) {
     const g = this.g, p = g.player.char, pos = p.vehicle ? p.vehicle.pos : p.pos;
-    const spot = g.traffic.findLaneSpot(pos, patrol ? g.quality.simRadius : 220, patrol ? 120 : 150);
-    if (!spot) return;
+    const spot = at ? g.traffic.findLaneSpot(at, 60, 0) : g.traffic.findLaneSpot(pos, patrol ? g.quality.simRadius : 220, patrol ? 120 : 150);
+    if (!spot) return null;
     let agency = this.agencyFor(spot.x, spot.z);
     if (agency === 'coast') agency = 'trooper';
     const A = AGENCIES[agency] || AGENCIES.cbpd;
@@ -124,6 +125,7 @@ export class PoliceSystem {
     for (let k = 0; k < (patrol ? 1 : 2); k++) u.officers.push(this.makeOfficer(agency, v.pos.x, v.pos.z, v, k));
     v.driver = u.officers[0];
     this.units.add(u);
+    return u;
   }
   makeOfficer(agency, x, z, vehicle = null, seat = 0) {
     const g = this.g, U = UNIFORM[agency] || UNIFORM.cbpd;

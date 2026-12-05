@@ -7,7 +7,7 @@ import { STORY_INDEX } from '../../data/catalog/story_index.js';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const APPS = [
   ['messages', '#2f9e6b', '✉'], ['contacts', '#3d7fd0', '☎'], ['missions', '#e8a33a', '★'], ['evidence', '#7a5a3c', '⌗'], ['challenges', '#9b59b6', '✓'],
-  ['map', '#1d8a8a', '◎'], ['weather', '#5ab4e6', '☁'], ['tide', '#226a7c', '≈'], ['wallet', '#4f6b35', '$'], ['garage', '#5b6570', '⚙'],
+  ['map', '#1d8a8a', '◎'], ['sandline', '#20b2a0', '➤'], ['weather', '#5ab4e6', '☁'], ['tide', '#226a7c', '≈'], ['wallet', '#4f6b35', '$'], ['garage', '#5b6570', '⚙'],
   ['properties', '#a5583f', '⌂'], ['nightline', '#d6427e', '☾'], ['radio', '#f29a3f', '♫'], ['camera', '#2c3e50', '◉'], ['settings', '#555', '≡'],
 ];
 
@@ -61,6 +61,7 @@ export class Phone {
       case 'photo': this.close(); return g.photo?.open();
       case 'race': this.close(); return g.activities?.startRace(v);
       case 'ch': return g.challenges?.action(v, this);
+      case 'sl': return g.sandline?.action(v, this);
     }
   }
   render() {
@@ -106,6 +107,7 @@ export class Phone {
         if (!g.flags.get('evidence_board')) return `<p>Inez will set this up once you have something worth pinning.</p>`;
         return `<div class="board">${g.flags.evidence.map((e, i) => `<div class="pin" style="--r:${((i * 37) % 5) - 2}deg"><b>${esc(e.title)}</b>${esc(e.text)}</div>`).join('') || '<p>Empty corkboard.</p>'}</div>`;
       }
+      case 'sandline': return g.sandline?.html() || '';
       case 'challenges': return g.challenges?.html(this.sub) || g.activities?.challengesHtml?.() || '<p>Nothing yet.</p>';
       case 'weather': {
         const W = g.weather;

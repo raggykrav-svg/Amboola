@@ -37,6 +37,7 @@ import { Radio } from './audio/radio.js';
 import { Activities } from './activities/activities.js';
 import { Challenges } from './activities/challenges.js';
 import { Interiors } from './world/interiors.js';
+import { Sandline } from './ui/sandline.js';
 import { t } from './core/i18n.js';
 
 class FlyCamera {
@@ -122,6 +123,7 @@ export async function installSystems(game, params) {
   game.activities = new Activities(game);
   game.challenges = new Challenges(game);
   game.interiors = new Interiors(game);
+  game.sandline = new Sandline(game);
 
   // small per-tick helpers: radio keys, photo key
   const keys = {
@@ -158,6 +160,7 @@ export async function installSystems(game, params) {
     game.activities,
     game.challenges,
     game.interiors,
+    game.sandline,
     game.discovery,
     game.stats,
     game.gps,

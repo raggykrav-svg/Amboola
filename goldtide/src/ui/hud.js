@@ -1,5 +1,6 @@
 // HUD (doc 6.13): health/armor, wanted agency and level, minimap or compass, weapon and ammo, cash, objective line,
 // partner status, interaction prompt, vehicle speed, subtitles, toasts. Every element can be hidden in settings.
+import { SANDLINE_KIND } from './sandline.js';
 import { t } from '../core/i18n.js';
 import { fmtMoney, fmtClock, clamp, wrapAngle } from '../core/math.js';
 import { SCALE } from './map_image.js';
@@ -236,6 +237,8 @@ export class Hud {
     const g = this.g, out = [];
     for (const b of this.blips) out.push(b);
     if (g.waypoint) out.push({ x: g.waypoint.x, z: g.waypoint.z, color: '#d6427e', shape: 'diamond', edge: true });
+    // Sandline: reported and live police (alerts on), shown as lettered badges
+    if (g.sandline?.alerts && !g.wanted.level) for (const it of g.sandline.items()) { const K = SANDLINE_KIND[it.kind]; if (K) out.push({ x: it.x, z: it.z, color: K.color, label: K.glyph }); }
     // police
     for (const u of g.police.units) if (u.vehicle && !u.vehicle.destroyed && (g.wanted.level > 0 || u.state === 'stop')) out.push({ x: u.vehicle.pos.x, z: u.vehicle.pos.z, color: Math.sin(g.simTime * 10) > 0 ? '#e5533d' : '#5ab4e6', shape: 'dot', r: 4 });
     for (const o of g.police.officers) if (o.alive && !o.vehicle && g.wanted.level > 0) out.push({ x: o.pos.x, z: o.pos.z, color: '#5ab4e6', shape: 'dot', r: 2.5 });

@@ -24,7 +24,7 @@ The story was first written for an invented city called Solara; its places now s
 Keyboard and mouse, a standard gamepad, and touch screens all work. Pick **Low** graphics in Settings on older
 laptops and phones.
 
-## What is in this build (0.8.0)
+## What is in this build (0.8.1)
 
 - **Dubai, from your Blender file:** about 18 × 8.5 km of city between the Gulf and the desert — the Burj Khalifa
   and Downtown, the Dubai Mall and the lake, Business Bay and its canal, Sheikh Zayed Road with its towers and the
@@ -53,6 +53,12 @@ laptops and phones.
   building is a hotel (marble lobby, reception, sofas, a chandelier; book a room to sleep and heal), a restaurant
   (tables of people eating, a waiter, a chef at the pass; order from its menu) or someone's home (living room with the
   TV on, kitchen, bedroom, and the people who live there). The same door always opens onto the same place.
+- **Sandline, the phone's driving app** (an original app made for the game): a live map with your route and the
+  police: police cars and officers around you right now, plus patrols and speed traps reported by other drivers all
+  over the city (with who reported them and how long ago). The app shows how many reports are on your route, lets
+  you report police yourself (points when there really is police nearby) and, with alerts on, warns you on the HUD
+  ("Police patrol ahead, 300 m") and shows police badges on the minimap. Reports are real: drive up to one and the
+  patrol car is there, so speeding past it can still get you pulled over.
 - **Inside the Burj Khalifa:** the entrance is on the tower's podium at the end of Burj Khalifa Road. The lobby has
   wood and stone walls, a pool with 196 brass cymbals on stems, the tower drawn in gold on the feature wall, and the
   elevators to At the Top. Ride up to the At.mosphere restaurant (level 122, 442 m), At the Top (level 124, 452 m,
