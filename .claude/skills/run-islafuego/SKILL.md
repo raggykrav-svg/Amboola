@@ -68,7 +68,8 @@ near 368, -563), Volcano Lookout (-330, -980), Stunt Park (720, 160), Lagoon (83
 ## Play the challenges with the bots
 
 `bots.js` (next to this file) plays every challenge: `botWelcome`, `botRoute(id, speed, opts)` (lagoon, volcano,
-beach, grand), `botFoot(id, getList)` (hats, raptors), `botPoints(id, getPts, speed, opts)` (eggs, storm), `botTour`,
+beach, grand), `botFoot(id, getList)` (hats, raptors; it runs around buildings with a grid path-finder,
+`footPath`), `botPoints(id, getPts, speed, opts)` (eggs, storm), `botTour`,
 `botFeed`, `botBowl`, `botAir`, `botDisco`, `botSafari`. Three ready suites (the game runs without drawing between
 shots, so a whole suite takes about 10 s):
 
@@ -76,11 +77,10 @@ shots, so a whole suite takes about 10 s):
 for s in races foot fun; do node .claude/skills/run-islafuego/driver.mjs /tmp/isla-$s "$(cat .claude/skills/run-islafuego/suite-$s.json)" > /tmp/isla-$s.log 2>&1 & done; wait; grep -h '^eval' /tmp/isla-*.log
 ```
 
-Typical results (0.4.0): welcome 45 s gold, lagoon 33 s gold, volcano 18 s gold, beach 75 s gold, grand 124 s gold,
-raptors 15 to 100 s, eggs 71 s gold, storm 140 to 170 s (the bot drives straight lines and bumps into buildings),
-tour 84 % happy silver, feed 41 to 67 s, bowling 6 to 8 pins, air 6 to 8 s, disco 6 to 9 dancers, safari gold.
-The hats bot finds 3 of the 4 thieves (one runs onto a building the bot cannot path around). A medal change should
-leave gold reachable for a good human driver and bronze for a kid.
+Typical results (0.4.1): welcome 45 s gold, lagoon 33 s gold, volcano 18 s gold, beach 75 s gold, grand 124 s gold,
+hats 25 s gold, raptors 15 to 100 s, eggs 71 s gold, storm 140 to 170 s (the bot drives straight lines and bumps into
+buildings), tour 84 % happy silver, feed 41 to 67 s, bowling 6 to 8 pins, air 6 to 8 s, disco 6 to 9 dancers,
+safari gold. A medal change should leave gold reachable for a good human driver and bronze for a kid.
 
 ## Gotchas
 
@@ -92,3 +92,5 @@ leave gold reachable for a good human driver and bronze for a kid.
 - Dinosaurs far from the camera are hidden (`d.mesh.visible` false) until you get near.
 - A `place()`/`teleport` must go through `v.place()` (it resets the suspension); moving `v.p` directly and stepping
   makes the dampers see a jump.
+- Colliders are boxes and fence walls from `parks.json`, plus `world.polys`: the real six-sided outlines of the
+  Visitor Centre hall and fountain (`OUTLINES` in `world.js`, used while their boxes keep the measured size).

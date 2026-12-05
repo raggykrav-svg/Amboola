@@ -502,6 +502,10 @@ export class Menus {
       m.fillRect(-bx.hx * k, -bx.hz * k, bx.hx * 2 * k, bx.hz * 2 * k); m.strokeRect(-bx.hx * k, -bx.hz * k, bx.hx * 2 * k, bx.hz * 2 * k);
       m.restore();
     }
+    for (const pl of W.polys) {
+      if (pl.r < 2) continue;
+      m.beginPath(); pl.pts.forEach(([x, z], i) => { const [a, b] = P(x, z); i ? m.lineTo(a, b) : m.moveTo(a, b); }); m.closePath(); m.fill(); m.stroke();
+    }
     // stunt park ramps
     m.fillStyle = '#ff7a1f';
     for (const r of this.game.challenges.stunt.ramps) { const [a, b] = P(r.x, r.z); m.beginPath(); m.arc(a, b, 3, 0, TAU); m.fill(); }

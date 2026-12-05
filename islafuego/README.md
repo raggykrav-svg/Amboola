@@ -27,7 +27,7 @@ put together, the sun and sky, and the Rhino Truck and the Bubble Orb), `jeep_ra
 Keyboard and mouse, a standard gamepad and touch screens all work. Your medals, eggs, photos and unlocks are saved
 in the browser.
 
-## What is in this build (0.4.0)
+## What is in this build (0.4.1)
 
 ![Driving the valley, Rex's Lunch, the Dino Disco and BIG HEAD MODE](../media/islafuego-play.jpg)
 
@@ -81,7 +81,7 @@ Walk or drive into a glowing beacon, or pick one on the map or in the Challenges
 | | Challenge | What you do | 🥇 / 🥈 / 🥉 |
 |---|---|---|---|
 | 🛻 | Welcome Aboard | first day: jeep from the ferry dock to the park gate, honk it open | 1:02 / 1:25 / 2:50 |
-| 🎩 | Hat Snatchers | on foot: catch the four Compies who stole the gift-shop hats | 0:50 / 1:20 / 2:40 |
+| 🎩 | Hat Snatchers | on foot: catch the four Compies who ran off with the gift-shop hats, two of them behind the Visitor Centre | 0:40 / 1:10 / 2:30 |
 | 🥚 | Runaway Eggs | collect 8 dino eggs in the valley before they hatch | 1:20 / 1:55 / 2:55 |
 | 📸 | Photo Safari | photograph 4 different kinds of dinosaur | 1:10 / 1:50 / 3:40 |
 | 🏁 | Lagoon Rally | checkpoints along the lagoon road | 0:38 / 0:46 / 1:10 |
@@ -155,6 +155,10 @@ steps and takes screenshots, and `bots.js`, which plays all 15 challenges by its
 
 ## Changes
 
+- **0.4.1** The Visitor Centre's glass hall and its fountain collide along their real six-sided outlines (their boxes
+  made invisible walls and left only a 1 m slit beside each wing), the entrance canopy's columns are solid, the hat
+  thieves hide at the four corners of the Visitor Centre instead of spawning inside the hall, and fleeing dinosaurs
+  no longer run into walls. The test bots run around buildings and play all of Hat Snatchers.
 - **0.4.0** Rex's Lunch can be finished (the feeding crane stands in a steep river pool no truck could climb: the
   drop spot is now on dry ground beside it), the rivers are drawn from both sides (parts were invisible), dinosaurs come
   over to the Dino Disco, photos count the dinosaur in the middle of the picture, a quick Retry no longer shuts the

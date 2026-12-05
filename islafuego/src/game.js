@@ -327,7 +327,7 @@ export class Game {
     if (!mine) return;
     this.cam.shake(clamp(speed / 18, 0.2, 1));
     this.stats.crashes++;
-    const kind = what?.spec ? 'car' : what?.dino ? 'dino' : what?.kind === 'wall' ? 'wall' : what?.kind === 'box' ? 'box' : 'tree';
+    const kind = what?.spec ? 'car' : what?.dino ? 'dino' : what?.kind === 'wall' ? 'wall' : what?.kind === 'box' || what?.kind === 'poly' ? 'box' : 'tree';
     if (speed > 9) this.ui.toast(R.pick(CRASH_JOKES[kind]), 'bad', 2.2, 'crash', 4);
     this.emit('crash', { v, speed, kind });
   }

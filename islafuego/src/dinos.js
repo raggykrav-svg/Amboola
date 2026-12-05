@@ -165,7 +165,9 @@ export class Dino {
   flee(from, t = 3, mul = 1) {
     // run away, but stay inside the paddock (or the challenge area) when there is one
     const a = Math.atan2(this.p.x - from.x, this.p.z - from.z) + (R() - 0.5) * 0.8;
-    const L = this.home.fence ? 24 : 40;
+    const L = this.home.fence ? 24 : 40, W = this.world, col = this._fc || (this._fc = {});
+    // not into a building, and not straight at one: a dinosaur pinned against a wall is no chase at all
+    const open = (x, z) => { const y = W.groundAt(x, z, this.p.y + 4).y; return !W.collide(x, z, this.radius + 0.3, y + 0.4, y + this.height, col).hit; };
     let tx = this.p.x + Math.sin(a) * L, tz = this.p.z + Math.cos(a) * L;
     for (let k = 0; k < 9; k++) {
       const aa = a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.45;
@@ -173,6 +175,7 @@ export class Dino {
       if (this.home.fence && !this.escaped && !this.mgr.inFence(this.home.fence, x, z)) continue;
       if (this.leash && Math.hypot(x - this.leash.x, z - this.leash.z) > this.leash.r) continue;
       if (!this.mgr.okGround(x, z)) continue;
+      if (!open(x, z) || !open((this.p.x + x) / 2, (this.p.z + z) / 2)) continue;
       tx = x; tz = z; break;
     }
     this.target = { x: tx, z: tz };

@@ -22,6 +22,20 @@ export const loadGLB = url => new Promise((res, rej) => loader().load(url, g => 
 const loadBin = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer(); };
 const loadJSON = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); };
 
+// parks.blend gives every building a box collider, but the Visitor Centre's glass hall and its fountain are
+// six-sided: their boxes stuck out past the slanted sides (invisible walls, and only a 1 m slit beside each
+// wing) and fell short at the hall's two points. These are their real outlines, measured from the meshes, in
+// the box's own frame (x across, z along, metres from its centre); 'cols' are the entrance canopy's columns
+// (x, z, half-width, height). They are used only while the box keeps the size it had when they were measured
+// ('h'); a box that was changed in Blender stays a box.
+const OUTLINES = {
+  COL_vc_hall: {
+    h: [26, 23], pts: [[0, -26], [22.5, -13], [22.5, 13], [0, 26], [-22.5, 13], [-22.5, -13]],
+    cols: [[-10, 29, 0.5, 9], [10, 29, 0.5, 9], [-10, 37, 0.5, 9], [10, 37, 0.5, 9]],
+  },
+  COL_vc_fountain: { h: [9, 9], pts: [[0, -9], [7.8, -4.5], [7.8, 4.5], [0, 9], [-7.8, 4.5], [-7.8, -4.5]] },
+};
+
 // ------------------------------------------------------------------ shared textures
 function noiseTexture(size = 256, seed = 7) {
   const data = new Uint8Array(size * size * 4);
@@ -66,7 +80,7 @@ export class World {
     this.scene = ctx.scene;
     this.time = 0;
     this.groundCache = { y: 0, nx: 0, ny: 1, nz: 0, kind: 'terrain', onRoad: false };
-    this.boxes = []; this.walls = []; this.trunks = new SpatialHash(24);
+    this.boxes = []; this.walls = []; this.polys = []; this.trunks = new SpatialHash(24);
     this.colHash = new SpatialHash(32);
     this.surfHash = new SpatialHash(16);
     this.waterHash = new SpatialHash(24);
@@ -202,6 +216,14 @@ export class World {
       // game yaw: blender rotates x toward y (north); in game, north is -z, so the box's local x axis is (c, -s)
       const box = { name: b.name, x: b.c[0], y: b.c[1], z: b.c[2], hx: b.h[0], hy: b.h[1], hz: b.h[2], ax: c, az: -s, bx: s, bz: c, on: true, kind: 'box' };
       box.r = Math.hypot(box.hx, box.hz);
+      const o = OUTLINES[b.name];
+      if (o && Math.abs(box.hx - o.h[0]) < 0.6 && Math.abs(box.hz - o.h[1]) < 0.6) {
+        const W = (lx, lz) => [box.x + lx * box.ax + lz * box.bx, box.z + lx * box.az + lz * box.bz];
+        const y0 = box.y - box.hy;
+        this.addPoly(b.name, o.pts.map(([lx, lz]) => W(lx, lz)), y0, box.y + box.hy);
+        for (const [lx, lz, w, h] of o.cols || []) this.addPoly(b.name + '_column', [[-w, -w], [w, -w], [w, w], [-w, w]].map(([u, v]) => W(lx + u, lz + v)), y0, y0 + h);
+        continue;
+      }
       this.boxes.push(box);
       this.colHash.insert(box, box.x, box.z, box.r);
     }
@@ -211,6 +233,15 @@ export class World {
       const mx = (wall.ax + wall.bx) / 2, mz = (wall.az + wall.bz) / 2;
       this.colHash.insert(wall, mx, mz, Math.hypot(wall.bx - wall.ax, wall.bz - wall.az) / 2 + 1);
     }
+  }
+  // a solid convex outline [[x, z], …] from y0 to y1: walls all round, and anything inside is pushed out
+  addPoly(name, pts, y0, y1) {
+    let x = 0, z = 0, area = 0;
+    pts.forEach(([px, pz], i) => { const [qx, qz] = pts[(i + 1) % pts.length]; x += px / pts.length; z += pz / pts.length; area += px * qz - qx * pz; });
+    const r = Math.max(...pts.map(([px, pz]) => Math.hypot(px - x, pz - z)));
+    const poly = { name, pts, sgn: Math.sign(area) || 1, x, z, r, y0, y1, on: true, kind: 'poly' };
+    this.polys.push(poly);
+    this.colHash.insert(poly, x, z, r + 0.5);
   }
   addSurfaces(island, parks) {
     const add = (tri, kind) => {
@@ -336,6 +367,25 @@ export class World {
         const wx = nx * c.ax + nz * c.bx, wz = nx * c.az + nz * c.bz;
         px += wx * pen; pz += wz * pen;
         out.hit = true; out.nx = wx; out.nz = wz; out.what = c;
+      } else if (c.kind === 'poly') {
+        if (y1 < c.y0 || y0 > c.y1) continue;
+        // nearest edge, and are we inside (left of every edge, for the outline's winding)?
+        const P = c.pts, n = P.length;
+        let bd = 1e9, qx = 0, qz = 0, inside = true;
+        for (let i = 0; i < n; i++) {
+          const a = P[i], b = P[(i + 1) % n];
+          if (((b[0] - a[0]) * (pz - a[1]) - (b[1] - a[1]) * (px - a[0])) * c.sgn < 0) inside = false;
+          const s = segDist(px, pz, a[0], a[1], b[0], b[1]);
+          if (s.d < bd) { bd = s.d; qx = s.qx; qz = s.qz; }
+        }
+        if (!inside && bd >= r) continue;
+        let nx = px - qx, nz = pz - qz;
+        const L = Math.hypot(nx, nz);
+        if (L > 1e-4) { nx /= L; nz /= L; if (inside) { nx = -nx; nz = -nz; } }
+        else { nx = px - c.x; nz = pz - c.z; const L2 = Math.hypot(nx, nz) || 1; nx /= L2; nz /= L2; }
+        const pen = inside ? bd + r : r - bd;
+        px += nx * pen; pz += nz * pen;
+        out.hit = true; out.nx = nx; out.nz = nz; out.what = c;
       } else {
         if (y1 < c.y0 || y0 > c.y1) continue;
         const s = segDist(px, pz, c.ax, c.az, c.bx, c.bz);

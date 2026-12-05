@@ -47,21 +47,90 @@ window.botRoute = (id, speed, opts = {}) => {
   isla.menus.closeAll();
   return res;
 };
-// on foot: run at a moving target, press use when close
+// on foot, can the ranger run straight from (x0, z0) to (x1, z1) without bumping into a building, fence or tree?
+window.clearLine = (x0, z0, y, x1, z1, stopShort = 1.5) => {
+  const W = isla.game.world, L = Math.hypot(x1 - x0, z1 - z0), out = {};
+  for (let s = 0.8; s < L - stopShort; s += 0.8) {
+    const x = x0 + (x1 - x0) * s / L, z = z0 + (z1 - z0) * s / L, gy = W.groundAt(x, z, y + 3).y;
+    if (W.collide(x, z, 0.42, gy + 0.25, gy + 1.7, out).hit) return false;
+  }
+  return true;
+};
+// A* on a 1.5 m grid around the ranger and the target: cells are blocked where the ranger would bump into
+// something or stand in deep water. Returns [{x, z}, …] to the target, or null.
+window.footPath = (sx, sz, sy, tx, tz) => {
+  const W = isla.game.world, cell = 1.5, pad = 30, out = {};
+  const x0 = Math.min(sx, tx) - pad, z0 = Math.min(sz, tz) - pad;
+  const nx = Math.ceil((Math.abs(tx - sx) + 2 * pad) / cell), nz = Math.ceil((Math.abs(tz - sz) + 2 * pad) / cell), N = nx * nz;
+  if (N > 150000) return null;
+  const ci = (x) => Math.min(nx - 1, Math.max(0, Math.floor((x - x0) / cell))), cj = (z) => Math.min(nz - 1, Math.max(0, Math.floor((z - z0) / cell)));
+  const sk = cj(sz) * nx + ci(sx), tk = cj(tz) * nx + ci(tx), ti = tk % nx, tj = (tk / nx) | 0;
+  const st = new Uint8Array(N); st[sk] = 1; st[tk] = 1;
+  const ok = (i, j) => {
+    if (i < 0 || j < 0 || i >= nx || j >= nz) return false;
+    const k = j * nx + i;
+    if (!st[k]) {
+      const x = x0 + (i + 0.5) * cell, z = z0 + (j + 0.5) * cell, gy = W.groundAt(x, z, sy + 4).y;
+      st[k] = W.collide(x, z, 0.55, gy + 0.25, gy + 1.7, out).hit || W.waterAt(x, z) > gy + 1 ? 2 : 1;
+    }
+    return st[k] === 1;
+  };
+  const gS = new Float32Array(N).fill(Infinity), from = new Int32Array(N).fill(-1), closed = new Uint8Array(N), heap = [];
+  const push = (f, k) => { heap.push([f, k]); for (let i = heap.length - 1; i > 0;) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => {
+    const top = heap[0], last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      for (let i = 0; ;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; }
+    }
+    return top;
+  };
+  const h = (i, j) => Math.hypot(i - ti, j - tj);
+  gS[sk] = 0; push(h(sk % nx, (sk / nx) | 0), sk);
+  for (let it = 0; heap.length && it < 80000; it++) {
+    const k = pop()[1];
+    if (closed[k]) continue;
+    closed[k] = 1;
+    if (k === tk) break;
+    const i = k % nx, j = (k / nx) | 0;
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+      if (!di && !dj) continue;
+      const a = i + di, b = j + dj, kk = b * nx + a;
+      if (!ok(a, b) || closed[kk]) continue;
+      if (di && dj && (!ok(i + di, j) || !ok(i, j + dj))) continue;   // no cutting corners
+      const ng = gS[k] + (di && dj ? Math.SQRT2 : 1);
+      if (ng < gS[kk]) { gS[kk] = ng; from[kk] = k; push(ng + h(a, b), kk); }
+    }
+  }
+  if (from[tk] < 0) return null;
+  const pts = [];
+  for (let k = tk; k >= 0 && k !== sk; k = from[k]) pts.push({ x: x0 + (k % nx + 0.5) * cell, z: z0 + (((k / nx) | 0) + 0.5) * cell });
+  return pts.reverse();
+};
+// on foot: run at a moving target (around buildings when one is in the way), press use when close
 window.footChase = (R, list, maxT = 200) => {
   const C = isla.game.challenges, g = isla.game, P = g.player;
-  let steps = 0;
+  let steps = 0, path = null, goal = null, planT = 0;
+  const F = { x: P.p.x, z: P.p.z, t: 0, side: 0, dt: 0 };
   while (C.run === R && R.phase === 'go' && steps < maxT * 60) {
     const left = list().filter(d => !d.tagged);
     if (!left.length) { isla.step(1 / 60, 6); steps += 6; continue; }
     let best = null, bd = 1e9;
     for (const d of left) { const dd = Math.hypot(d.p.x - P.p.x, d.p.z - P.p.z); if (dd < bd) { bd = dd; best = d; } }
-    g.cam.yaw = Math.atan2(best.p.x - P.p.x, best.p.z - P.p.z);
-    // blocked by a wall? side-step for a moment
-    window._fc = window._fc || { x: P.p.x, z: P.p.z, t: 0, side: 0, dt: 0 };
-    const F = window._fc;
+    // straight at it when nothing is in the way, else along a path, re-planned twice a second or when it moves
+    let aim = best.p;
+    planT -= 3;
+    if (bd > 3 && !clearLine(P.p.x, P.p.z, P.p.y, best.p.x, best.p.z)) {
+      if (planT <= 0 || !goal || Math.hypot(goal.x - best.p.x, goal.z - best.p.z) > 4) {
+        path = footPath(P.p.x, P.p.z, P.p.y, best.p.x, best.p.z); goal = { x: best.p.x, z: best.p.z }; planT = 30;
+      }
+      while (path && path.length > 1 && Math.hypot(path[0].x - P.p.x, path[0].z - P.p.z) < 1.6) path.shift();
+      if (path && path.length) aim = path[Math.min(1, path.length - 1)];
+    } else path = null;
+    g.cam.yaw = Math.atan2(aim.x - P.p.x, aim.z - P.p.z);
+    // still stuck (on a tree, a rock)? side-step for a moment
     F.t += 3;
-    if (F.t >= 60) { if (F.side === 0 && Math.hypot(P.p.x - F.x, P.p.z - F.z) < 2.5 && bd > 3) { F.side = Math.random() < 0.5 ? -1 : 1; F.dt = 75; } F.x = P.p.x; F.z = P.p.z; F.t = 0; }
+    if (F.t >= 60) { if (F.side === 0 && Math.hypot(P.p.x - F.x, P.p.z - F.z) < 2.5 && bd > 3) { F.side = Math.random() < 0.5 ? -1 : 1; F.dt = 75; planT = 0; } F.x = P.p.x; F.z = P.p.z; F.t = 0; }
     if (F.dt > 0) { F.dt -= 3; if (F.dt <= 0) F.side = 0; }
     isla.input.bot = { move: { x: F.side, y: F.side ? 0.25 : (bd < 1.2 ? 0 : 1) }, hold: new Set(['sprint']), tap: new Set(bd < 2.6 ? ['use'] : []) };
     isla.step(1 / 60, 3); steps += 3;

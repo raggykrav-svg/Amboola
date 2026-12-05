@@ -67,18 +67,21 @@ const DEFS = [
     id: 'hats', icon: '🎩', name: 'Hat Snatchers', tags: ['kid'],
     blurb: 'Four cheeky Compies raided the gift shop and ran off wearing the hats! Catch them and grab the hats back.',
     start: (W) => { const m = W.markers.SPAWN_PLAYER_visitor_centre; return { x: m.p[0], y: m.p[1], z: m.p[2] - 4, yaw: Math.PI }; },
-    medal: { kind: 'time', g: 50, s: 80, b: 160 }, limit: 180, foot: true,
+    medal: { kind: 'time', g: 40, s: 70, b: 150 }, limit: 180, foot: true,
     intro: [['lola', 'Uh oh. The Compies raided the gift shop again!'], ['lola', `Catch each thief and press ${'{use}'} to grab the hat. They get tired after running, so keep chasing!`]],
     setup(R, C) {
-      const D = C.game.dinos, st = R.st, rnd = rng(42);
+      const D = C.game.dinos, W = C.game.world, st = R.st, rnd = rng(42);
+      const free = (x, z) => { const y = W.groundAt(x, z).y; return D.okGround(x, z) && !W.collide(x, z, 1.2, y + 0.2, y + 1.5, {}).hit; };
       D.noSteal = true;
       R.thieves = [];
       const hats = ['party', 'cowboy', 'chef', 'crown'];
+      // one thief at each corner of the Visitor Centre: two out front, two hiding behind it
+      const cx = st.x, cz = st.z - 40;
       for (let i = 0; i < 4; i++) {
         let x = st.x, z = st.z;
-        for (let k = 0; k < 20; k++) { const a = rnd() * TAU, r = 12 + rnd() * 22; x = st.x + Math.cos(a) * r; z = st.z - 22 + Math.sin(a) * r; if (D.okGround(x, z)) break; }
+        for (let k = 0; k < 30; k++) { const a = (i + 0.5) / 4 * TAU + (rnd() - 0.5) * 1.2, r = 34 + rnd() * 26; x = cx + Math.cos(a) * r; z = cz + Math.sin(a) * r; if (free(x, z)) break; }
         const d = D.spawn('compy', x, z, { radius: 50, scale: 1.25 });
-        d.name = 'Compy thief'; d.leash = { x: st.x, z: st.z - 20, r: 55 };
+        d.name = 'Compy thief'; d.leash = { x: cx, z: cz, r: 75 };
         const hat = buildHat(hats[i]); hat.scale.setScalar(0.8); hat.position.set(0, 0.18, 0.02);
         d.b.head.add(hat); d.giftHat = hat; d.hatName = hats[i];
         d.ctl = thiefBrain;
