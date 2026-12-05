@@ -93,11 +93,13 @@ export class Game {
   spawnAt(where = 'dock') {
     const W = this.world, M = W.markers, P = this.player;
     let m = M.SPAWN_PLAYER_dock || M.SPAWN_PLAYER;
-    let yaw = Math.PI;
-    if (where === 'vc') { m = M.SPAWN_PLAYER_visitor_centre; yaw = Math.PI; }
+    let yaw = Math.PI, dz = 0;
+    // the visitor centre spawn: a few steps back from the Hat Snatchers beacon, looking at it
+    if (where === 'vc') { m = M.SPAWN_PLAYER_visitor_centre; yaw = Math.PI; dz = 16; }
     else if (where === 'gate') { m = M.SPAWN_PLAYER_entrance; yaw = Math.PI; }
     if (P.vehicle) this.exitVehicle(true);
-    P.teleport(m.p[0], m.p[1], m.p[2], yaw);
+    const y = W.groundAt(m.p[0], m.p[2] + dz, m.p[1] + 3).y;
+    P.teleport(m.p[0], Math.max(y, m.p[1] - 3) + 0.1, m.p[2] + dz, yaw);
     this.cam.mode = 'foot'; this.cam.cine = null; this.cam.yaw = yaw; this.cam.pitch = 0.25; this.cam.snap();
   }
 

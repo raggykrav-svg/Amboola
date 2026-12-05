@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { World } from './world.js';
 import { Input } from './input.js';
 import { Game } from './game.js';
+import { Menus } from './menus.js';
+import { Sound } from './audio.js';
 import { clamp, $, R } from './util.js';
 
 const params = new URLSearchParams(location.search);
@@ -56,6 +58,7 @@ export async function boot() {
   await world.load(progress);
   const game = new Game(ctx);
   ctx.game = game;
+  game.audio = new Sound(game);
   await game.load(progress);
   progress('Waking up the dinosaurs…', 0.9);
 
@@ -66,7 +69,8 @@ export async function boot() {
   progress('Ready', 1);
   $('#loading').classList.add('fade');
   setTimeout(() => $('#loading').classList.add('hidden'), 700);
-  showTitle(game);
+  const menus = game.menus = new Menus(game, ctx);
+  menus.showTitle();
 
   let last = performance.now();
   game.paused = TEST;
@@ -85,35 +89,24 @@ export async function boot() {
   const render = () => renderer.render(scene, camera);
   const loop = (now) => {
     const dt = clamp((now - last) / 1000, 0, 0.1); last = now;
-    if (!game.paused) { frame(dt); render(); }
+    menus.poll(dt);
+    // menus hold the game while you play (the title keeps turning behind them)
+    if (!game.paused && !(game.hold && game.state === 'play')) { frame(dt); render(); }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
 
   window.isla = {
-    game, world, THREE, camera, scene, renderer, input,
+    game, world, THREE, camera, scene, renderer, input, menus,
     step(dt = 1 / 60, n = 1) { for (let i = 0; i < n; i++) frame(dt); },
     render() { frame(0); render(); return renderer.info.render; },
     look(px, py, pz, tx, ty, tz) { game.state = game.state === 'title' ? 'look' : game.state; game.cam.shot([px, py, pz], [px, py, pz], [tx, ty, tz], 1e9); camera.position.set(px, py, pz); camera.lookAt(tx, ty, tz); world.updateVegetation(camera, true); },
     unlook() { game.cam.cine = null; if (game.state === 'look') game.state = 'title'; },
     // tests: start playing at a spot without the tutorial
-    play(where = 'dock') { $('#title').classList.add('hidden'); $('#hud').classList.remove('hidden'); game.progress.d.intro = true; game.begin(); game.spawnAt(where); },
-    challenge(id) { $('#title').classList.add('hidden'); $('#hud').classList.remove('hidden'); game.challenges.start(id); },
+    play(where = 'dock') { $('#title').classList.add('hidden'); $('#hud').classList.remove('hidden'); game.progress.d.intro = true; game.begin(); game.spawnAt(where); menus.refreshTouch(); },
+    challenge(id) { menus.startChallenge(id); },
     bot(b) { input.bot = b ? { tap: new Set(), hold: new Set(), ...b } : null; },
   };
-}
-
-function showTitle(game) {
-  $('#title').classList.remove('hidden');
-  $('#title-menu').addEventListener('click', e => {
-    const b = e.target.closest('button[data-a]');
-    if (!b) return;
-    if (b.dataset.a === 'play' || b.dataset.a === 'free') {
-      $('#title').classList.add('hidden');
-      $('#hud').classList.remove('hidden');
-      game.start(b.dataset.a);
-    }
-  });
 }
 
 function loadSettings() {

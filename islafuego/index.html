@@ -103,6 +103,7 @@ kbd { font: 900 12px/1 var(--f-ui); background: var(--ink); color: var(--cream);
 .locker button .big-emoji { display: block; font-size: 32px; margin-bottom: 2px; }
 .locker button.on { background: var(--amber); border-color: var(--orange); }
 .locker button.locked { opacity: .45; filter: grayscale(1); }
+.locker button.paint.locked { opacity: .7; filter: none; }
 
 /* ---------- HUD */
 #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
@@ -165,6 +166,31 @@ kbd { font: 900 12px/1 var(--f-ui); background: var(--ink); color: var(--cream);
 .polaroid img { width: 100%; display: block; }
 .polaroid div { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; color: var(--ink); font: 400 16px/1.1 var(--f-disp); }
 
+/* ---------- menus: extras */
+.goal { margin-top: 6px; font: 900 12px/1.2 var(--f-ui); color: var(--amber); }
+.panel { touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+.panel header h2 small { font: 800 14px/1 var(--f-ui); color: var(--amber); margin-left: 8px; letter-spacing: 0; }
+button.card { width: 100%; cursor: pointer; }
+.card.locked { opacity: .6; filter: grayscale(.85); }
+.card .tag.funny { background: var(--orange); } .card .tag.best { background: #3a3f3c; }
+.card .nomedal { opacity: .3; color: var(--teal); }
+.card h3 { padding-right: 30px; }
+.locker button { cursor: pointer; }
+.locker button small { display: block; font-size: 11px; font-weight: 800; opacity: .75; margin-top: 4px; line-height: 1.2; }
+.locker .swatch { display: block; height: 34px; width: 80%; margin: 0 auto 6px; border-radius: 8px; border: 2px solid rgba(0,0,0,.25); }
+.chip { cursor: pointer; }
+.chip.danger { border-color: var(--red); color: var(--red); }
+.chip:focus-visible, .locker button:focus-visible, .card:focus-visible, .panel header .x:focus-visible, input[type=range]:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+.opts.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.tip { font-size: 13px; color: #4a4f4c; margin: 14px 0 0; }
+.row label small { display: block; font-size: 12px; font-weight: 700; opacity: .7; }
+.btnrow.col { flex-direction: column; align-items: stretch; max-width: 440px; margin: 4px auto 0; }
+#results { text-align: center; }
+#results .res-head { font: 400 34px/1 var(--f-disp); color: var(--orange); margin: 4px 0 0; }
+#results .newbest { display: inline-block; font: 400 20px/1 var(--f-disp); color: #d14b00; margin: 12px 0 2px; animation: pulse 1s ease-in-out infinite; }
+#results .sub { font-size: 14px; color: #3a3f3c; margin-top: 6px; }
+#hud .tokens span { background: rgba(9,52,49,.72); padding: 4px 9px; border-radius: 9px; border: 2px solid rgba(246,231,200,.5); }
+
 /* ---------- touch */
 #touch { position: fixed; inset: 0; z-index: 11; pointer-events: none; }
 #touch .stick { position: absolute; left: 24px; bottom: 24px; width: 150px; height: 150px; border-radius: 50%; background: rgba(255,255,255,.12); border: 3px solid rgba(255,255,255,.4); pointer-events: auto; touch-action: none; }
@@ -180,6 +206,53 @@ kbd { font: 900 12px/1 var(--f-ui); background: var(--ink); color: var(--cream);
   #speedo .v { font-size: 40px; }
   #title .menu { gap: 8px; }
   .big { padding: 10px 14px; }
+}
+#title { overflow-y: auto; }
+/* short screens: phones held sideways */
+@media (max-height: 520px) {
+  #minimap { width: 112px; height: 112px; top: 10px; right: 10px; }
+  #hud .tokens { top: 128px; right: 10px; flex-direction: row; font-size: 12px; }
+  #hud .obj { top: 10px; left: 10px; max-width: 38vw; padding: 7px 10px; }
+  #hud .obj .t, #hud .obj .d { font-size: 13px; }
+  #hud .timer { font-size: 26px; top: 10px; }
+  #toasts { top: 96px; }
+  .toast { font-size: 15px; padding: 6px 12px; }
+  #title .top { padding-top: 10px; }
+  #title .emblem { width: 70px; }
+  #title .word { font-size: 44px; }
+  #title .sub { font-size: 13px; margin-top: 4px; }
+  #title .splash { margin-top: 4px; font-size: 12px; }
+  #title .menu { display: grid; grid-template-columns: 1fr 1fr; width: min(660px, 94vw); gap: 8px; margin-top: 10px; }
+  #title .menu .big { padding: 8px 12px; font-size: 16px; }
+  #title .menu .big small { font-size: 10px; }
+  #title .foot, #title .walker { display: none; }
+  #banner .b1 { font-size: 34px; }
+  .panel { max-height: 94vh; }
+  .panel header { padding: 8px 14px; } .panel header h2 { font-size: 20px; }
+  .panel header .x { width: 34px; height: 34px; }
+  #touch .btns { grid-template-columns: repeat(3, 56px); gap: 8px; }
+  #touch .btns button { width: 56px; height: 56px; font-size: 11px; }
+  #touch .stick { width: 130px; height: 130px; }
+}
+/* touch screens: keep the talk box, prompts and speedometer clear of the thumbs */
+body.touch #hint { display: none; }
+body.touch #talk { left: 186px; right: 244px; width: auto; transform: none; bottom: 10px; padding: 8px 10px; gap: 8px; }
+body.touch #talk .face { font-size: 28px; width: 38px; height: 38px; }
+body.touch #talk .say { font-size: 14px; }
+body.touch #talk .who { font-size: 12px; }
+body.touch #prompt { bottom: 100px; font-size: 15px; }
+body.touch #speedo { top: 54px; left: 50%; right: auto; bottom: auto; transform: translateX(-50%); text-align: center; }
+body.touch #speedo .v { font-size: 34px; }
+body.touch #touch .top { left: auto; right: 210px; transform: none; }
+@media (max-height: 520px) {
+  body.touch #talk { left: 166px; right: 214px; }
+  body.touch #touch .top { right: 134px; top: 10px; }
+  body.touch #speedo { top: 44px; }
+}
+@media (orientation: portrait) {
+  body.touch #talk { left: 8px; right: 8px; bottom: 196px; }
+  body.touch #prompt { bottom: 290px; }
+  body.touch #touch .top { right: 10px; top: 236px; flex-direction: column; }
 }
 </style>
 </head>
