@@ -11,15 +11,16 @@ amberwild/
     dinos.glb       the seven dinosaurs, skinned, with light versions, saddles and hats     (2.4 MB)
     world.glb       trees, plants, rocks, amber, giant bones, the outpost, build pieces,
                     a cloud and the lava lake                                             (0.5 MB)
-    terrain.bin     the island's heights and ground colours                               (0.3 MB)
+    terrain.glb     the island's heights and ground colours                               (0.3 MB)
   tools/
     make_dinos.py   Blender script that builds dinos.glb
-    make_world.py   Blender script that builds world.glb and terrain.bin
+    make_world.py   Blender script that builds world.glb and terrain.glb
 ```
 
 All the dinosaurs and the world are modelled in Blender by these two scripts. The page loads the three files at start
-(`loadAssets()` in `index.html`); if one of them cannot be fetched, that part of the game uses its original
-procedural models, so `index.html` also works on its own.
+(`loadAssets()` in `index.html`) from `assets/`, and where there is no such folder, as on claude.ai, from the artifact's
+own assets at `/_blob/<id>` (the `BLOB` table in `index.html`). If a file cannot be fetched either way, that part of
+the game uses its original procedural models, so `index.html` also works on its own.
 
 ## Building the assets
 
@@ -58,12 +59,14 @@ About 45 s and 10 s. `--renders DIR` adds Cycles pictures of every model; `make_
 - `world.glb`: `conifer jungle palm fern bush berries boulder stone stick reed amber bones log gate hut totem plat
   banner floor wall door roof fire bed torch spikes cloud lava`, plus `conifer_lo jungle_lo palm_lo bush_lo
   boulder_lo` for far copies. Each sits where the game places it (origin on the ground).
-- `terrain.bin`: `AWT1`, uint32 points per side (257), then int16 heights in centimetres row by row (z then x, 3 m
-  apart, from -384 m), padded to 4 bytes, then sRGB bytes (r, g, b) per point.
+- `terrain.glb`: a GLB with no meshes (claude.ai takes 3D models as assets, not `.bin` files) whose binary chunk is
+  `AWT1`: the 4 bytes `AWT1`, uint32 points per side (257), then int16 heights in centimetres row by row (z then x,
+  3 m apart, from -384 m), padded to 4 bytes, then sRGB bytes (r, g, b) per point. Its JSON names the two parts as
+  buffer views.
 
 ## How the page uses them
 
-- `buildTerrain()` takes heights and colours from `terrain.bin`; everything that reads the ground (`hAt`, biomes,
+- `buildTerrain()` takes heights and colours from `terrain.glb`; everything that reads the ground (`hAt`, biomes,
   grass, the map, where trees grow) follows from it.
 - Trees, palms, bushes and boulders are instanced with two models: the full one near the camera and the `_lo` one
   beyond the detail distance of the graphics preset (55 / 75 / 105 m). Ferns, berries, stones, sticks and reeds are
@@ -73,3 +76,10 @@ About 45 s and 10 s. `--renders DIR` adds Cycles pictures of every model; `make_
   where the procedural one drew 660 and 1.5 M.
 
 Run and check it with the `run-amberwild` skill (`.claude/skills/run-amberwild/`).
+
+## Updating the claude.ai artifact
+
+claude.ai serves no `.glb` files beside a page, so the three files are uploaded to the artifact as assets (the
+artifact declares the `assets` capability). After rebuilding one, upload it again as an asset of the artifact, put its
+new id in `BLOB` in `index.html`, and publish `index.html`. `AW_BLOB=1` in the run skill serves the files the way
+claude.ai does, to check the table.

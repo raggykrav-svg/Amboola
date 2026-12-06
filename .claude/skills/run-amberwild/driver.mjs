@@ -9,7 +9,8 @@
 //   amberwild.tick() without drawing, and a shot draws one frame.
 // - Env: AW_VIEWPORT=1280x720, AW_DSF=1 (2 for pictures people see), AW_LOG=1 (echo the console),
 //   AW_Q=low|med|high (graphics preset written to the save before boot), AW_FRESH=1 (wipe the save first),
-//   AW_NOASSETS=1 (answer assets/* with 404, to see the procedural fallback).
+//   AW_NOASSETS=1 (answer assets/* with 404, to see the procedural fallback), AW_BLOB=1 (as on claude.ai: no assets/
+//   folder, the files answer at /_blob/<id> as the page's BLOB table maps them).
 //
 // Steps (JSON array), each processed in this order: eval, frames, snap, shot
 //   {"eval": "js"} or {"eval": "@file.js"}   run JS in the page (awaited, result printed, 4000 chars max)
@@ -51,8 +52,16 @@ await page.route('http://amber.test/**', r => {
   const p = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname));
   fs.existsSync(p) && fs.statSync(p).isFile() ? r.fulfill({ path: p, contentType: MIME[path.extname(p)] || 'application/octet-stream' }) : r.fulfill({ status: 404, body: 'not found' });
 });
-// registered last so it wins over the route above
-if (process.env.AW_NOASSETS) await page.route('http://amber.test/amberwild/assets/**', r => r.fulfill({ status: 404, body: 'not found' }));
+// registered last so they win over the route above
+if (process.env.AW_NOASSETS || process.env.AW_BLOB) await page.route('http://amber.test/amberwild/assets/**', r => r.fulfill({ status: 404, body: 'not found' }));
+if (process.env.AW_BLOB) {
+  const m = fs.readFileSync(path.join(ROOT, 'amberwild/index.html'), 'utf8').match(/const BLOB = (\{[^}]*\})/);
+  const file = Object.fromEntries(Object.entries(JSON.parse(m[1].replace(/'/g, '"'))).map(([f, id]) => [id, f]));
+  await page.route('http://amber.test/_blob/**', r => {
+    const f = file[new URL(r.request().url()).pathname.split('/').pop()];
+    f ? r.fulfill({ path: path.join(ROOT, 'amberwild/assets', f), contentType: 'model/gltf-binary' }) : r.fulfill({ status: 404, body: 'not found' });
+  });
+}
 if (process.env.AW_Q || process.env.AW_FRESH) await page.addInitScript(([q, fresh]) => {
   try {
     if (fresh) localStorage.removeItem('amberwild.save.v1');

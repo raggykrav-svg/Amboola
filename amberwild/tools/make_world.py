@@ -3,8 +3,8 @@
 #   blender -b --factory-startup -noaudio --python amberwild/tools/make_world.py -- amberwild/assets [--renders DIR]
 #
 # Writes two files the game loads:
-#   terrain.bin  the height grid the game walks on (257 x 257 points, 3 m apart) and the colour of the ground at each
-#                point. The shape is the game's own island formula (ported here exactly) with Blender noise added:
+#   terrain.glb  the height grid the game walks on (257 x 257 points, 3 m apart) and the colour of the ground at each
+#                point, packed as AWT1 in the binary chunk of a GLB. The shape is the game's own island formula (ported here exactly) with Blender noise added:
 #                ridged rock on the hills, gullies down the volcano, a lip on the crater. Colours come from the
 #                biomes (sea floor, wet and dry sand, grass, jungle floor, layered rock, ash and basalt, the hot
 #                crater) and Cycles ambient occlusion baked from the terrain itself. Flat places the game needs
@@ -14,7 +14,7 @@
 #                gate, hut, totem, watch platform, banner), the eight build pieces, a cloud and the lava lake.
 #                Trees, palms and bushes also come as <name>_lo, a quarter of the triangles, for far away.
 # Everything is written in game space (x, y up, z) and converted for Blender by the kit in make_dinos.py.
-import bpy, math, sys, os, time, struct
+import bpy, math, sys, os, time, struct, json
 import numpy as np
 from mathutils import Vector, noise
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -294,16 +294,27 @@ def terrain():
     return X, Z, H, C, ob
 
 def write_terrain(path, H, C):
-    """AWT1, uint32 points per side, int16 heights in centimetres, then sRGB bytes per point."""
+    """A GLB whose binary chunk is AWT1: uint32 points per side, int16 heights in centimetres (padded to 4 bytes),
+    then sRGB bytes per point. GLB rather than a bare .bin so that hosts that take 3D models take it too."""
     n = H.shape[0]
     q = np.clip(np.round(H * 100), -32768, 32767).astype('<i2')
     srgb = np.where(C <= .0031308, C * 12.92, 1.055 * np.power(np.clip(C, 0, 1), 1 / 2.4) - .055)
     cb = np.clip(np.round(srgb * 255), 0, 255).astype(np.uint8)
+    hpad = b'\0' * (-q.nbytes % 4)
+    awt = b'AWT1' + struct.pack('<I', n) + q.tobytes() + hpad + cb.reshape(-1, 3).tobytes()
+    awt += b'\0' * (-len(awt) % 4)
+    coff = 8 + q.nbytes + len(hpad)
+    J = {'asset': {'version': '2.0', 'generator': 'Amberwild make_world.py'},
+         'buffers': [{'byteLength': len(awt)}],
+         'bufferViews': [{'buffer': 0, 'byteOffset': 8, 'byteLength': q.nbytes, 'name': 'heights_cm_int16'},
+                         {'buffer': 0, 'byteOffset': coff, 'byteLength': cb.size, 'name': 'ground_srgb_u8'}],
+         'extras': {'format': 'AWT1', 'points': n, 'spacing_m': 3, 'origin_m': -384}}
+    js = json.dumps(J, separators=(',', ':')).encode()
+    js += b' ' * (-len(js) % 4)
     with open(path, 'wb') as f:
-        f.write(b'AWT1'); f.write(struct.pack('<I', n))
-        f.write(q.tobytes())
-        if q.nbytes % 4: f.write(b'\0' * (4 - q.nbytes % 4))
-        f.write(cb.reshape(-1, 3).tobytes())
+        f.write(struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(awt)))
+        f.write(struct.pack('<II', len(js), 0x4E4F534A)); f.write(js)
+        f.write(struct.pack('<II', len(awt), 0x004E4942)); f.write(awt)
     log('wrote', path, os.path.getsize(path) // 1024, 'KB')
 
 # ============================================================== trees and plants
@@ -932,7 +943,7 @@ def main():
     K.reset_scene()
     os.makedirs(OUTDIR, exist_ok=True)
     X, Z, H, C, tob = terrain()
-    write_terrain(os.path.join(OUTDIR, 'terrain.bin'), H, C)
+    write_terrain(os.path.join(OUTDIR, 'terrain.glb'), H, C)
     if RENDERS:
         os.makedirs(RENDERS, exist_ok=True)
         np.save(os.path.join(RENDERS, 'terrain_C.npy'), C); np.save(os.path.join(RENDERS, 'terrain_H.npy'), H)

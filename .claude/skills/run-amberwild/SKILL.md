@@ -4,9 +4,10 @@ description: Run, screenshot, play-test or check AMBERWILD (amberwild/index.html
 ---
 
 AMBERWILD lives in `amberwild/`: `index.html` (the whole game, one module script; three.js r169 is imported from
-jsDelivr), the Blender assets in `assets/` (`dinos.glb`, `world.glb`, `terrain.bin`) and the Blender scripts that
-make them in `tools/`. It is also a claude.ai artifact. Read `amberwild/README.md` for the asset formats and how the
-page uses them. If an asset fails to load the game falls back to its original procedural models.
+jsDelivr), the Blender assets in `assets/` (`dinos.glb`, `world.glb`, `terrain.glb`) and the Blender scripts that
+make them in `tools/`. It is also a claude.ai artifact, where the three files are the artifact's assets (`BLOB` in
+`index.html`). Read `amberwild/README.md` for the asset formats, how the page uses them and how to update the
+artifact. If an asset fails to load the game falls back to its original procedural models.
 
 ## Run and screenshot
 
@@ -31,7 +32,8 @@ Steps (JSON array, 2nd argument), each processed in the order eval â†’ frames â†
 
 Env: `AW_VIEWPORT=1280x720`, `AW_DSF=2` (sharper pictures for people), `AW_Q=low|med|high` (graphics preset written
 to the save before boot), `AW_FRESH=1` (wipe the save first), `AW_NOASSETS=1` (answer `assets/*` with 404 to see
-the procedural fallback), `AW_LOG=1` (echo the page console).
+the procedural fallback), `AW_BLOB=1` (as on claude.ai: `assets/*` answers 404 and the files are served at
+`/_blob/<id>` as the page's `BLOB` table maps them), `AW_LOG=1` (echo the page console).
 
 The page's own loop is stopped once the title is up (`window.__manual`); frames only advance through steps.
 

@@ -239,9 +239,11 @@ function merge(parts) {
   return out;
 }
 
-// ---------- models made in Blender: assets/dinos.glb, assets/world.glb and the island's heights in assets/terrain.bin
+// ---------- models made in Blender: assets/dinos.glb, assets/world.glb and the island's heights in assets/terrain.glb
 // (built by tools/make_dinos.py and tools/make_world.py). Whatever fails to load falls back to the procedural models.
+// Next to this page (the repository) they are in assets/; on claude.ai they are the artifact's assets, at BLOB.
 const ASSET = { terrain: null, world: null, dinos: null };
+const BLOB = { 'dinos.glb': '67e82a3df39a651911997d2da40c87be', 'world.glb': '5ebf7bd97910c7803a2622363576372e', 'terrain.glb': '56de756d527713c87528905fc63e9e5c' };
 function parseGLB(buf) {
   const dv = new DataView(buf); if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not a GLB');
   const jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), base = 28 + jl;
@@ -263,15 +265,22 @@ function parseGLB(buf) {
   }
   return { J, meshes };
 }
-function parseTerrain(buf) {
-  const dv = new DataView(buf); if (dv.getUint32(0, true) !== 0x31545741) throw new Error('not AWT1');
-  const n = dv.getUint32(4, true), h = new Int16Array(buf, 8, n * n), off = 8 + ((n * n * 2 + 3) & ~3);
+function parseTerrain(buf) {   // AWT1, bare or as the binary chunk of a GLB (terrain.glb)
+  const dv = new DataView(buf), o = dv.getUint32(0, true) === 0x46546C67 ? 28 + dv.getUint32(12, true) : 0;
+  if (dv.getUint32(o, true) !== 0x31545741) throw new Error('not AWT1');
+  const n = dv.getUint32(o + 4, true), h = new Int16Array(buf, o + 8, n * n), off = o + 8 + ((n * n * 2 + 3) & ~3);
   return { n, h, c: new Uint8Array(buf, off, n * n * 3) };
 }
 async function loadAssets() {
-  const get = async (file, parse) => { try { const r = await fetch('assets/' + file); if (!r.ok) throw new Error(r.status); return parse(await r.arrayBuffer()); } catch (e) { console.warn('Amberwild: ' + file + ' not loaded, using the procedural version', e); return null; } };
+  const get = async (file, parse) => {
+    let err;
+    for (const url of ['assets/' + file, '/_blob/' + BLOB[file]]) {
+      try { const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status); return parse(await r.arrayBuffer()); } catch (e) { err = e; }
+    }
+    console.warn('Amberwild: ' + file + ' not loaded, using the procedural version', err); return null;
+  };
   let n = 0; const done = () => { $('#loadT').textContent = ['Raising the island…', 'Growing the forest…', 'Waking the animals…', 'Almost there…'][++n] || 'Almost there…'; };
-  [ASSET.terrain, ASSET.world, ASSET.dinos] = await Promise.all([get('terrain.bin', parseTerrain).finally(done), get('world.glb', parseGLB).finally(done), get('dinos.glb', parseGLB).finally(done)]);
+  [ASSET.terrain, ASSET.world, ASSET.dinos] = await Promise.all([get('terrain.glb', parseTerrain).finally(done), get('world.glb', parseGLB).finally(done), get('dinos.glb', parseGLB).finally(done)]);
   if (ASSET.terrain && ASSET.terrain.n !== GN + 1) ASSET.terrain = null;
 }
 const wgeo = n => ASSET.world && ASSET.world.meshes[n] ? ASSET.world.meshes[n].g : null;
