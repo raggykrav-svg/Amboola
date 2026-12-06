@@ -18,7 +18,7 @@ node .claude/skills/run-amberwild/driver.mjs /tmp/amber-shots '[{"frames":2,"sho
 ```
 
 It serves the repository at `http://amber.test/`, answers the three.js import with the copy in
-`islafuego/vendor/three` (same r169), blocks Google Fonts, uses SwiftShader WebGL and prints `loaded in N s`, one line
+`islafuego/vendor/three` (same r169), blocks Google Fonts (unless `AW_FONTS=1`), uses SwiftShader WebGL and prints `loaded in N s`, one line
 per step and `no page errors` (exit code 1 on page errors). Loading takes about 3 s.
 
 Steps (JSON array, 2nd argument), each processed in the order eval → frames → snap → shot:
@@ -33,9 +33,26 @@ Steps (JSON array, 2nd argument), each processed in the order eval → frames �
 Env: `AW_VIEWPORT=1280x720`, `AW_DSF=2` (sharper pictures for people), `AW_Q=low|med|high` (graphics preset written
 to the save before boot), `AW_FRESH=1` (wipe the save first), `AW_NOASSETS=1` (answer `assets/*` with 404 to see
 the procedural fallback), `AW_BLOB=1` (as on claude.ai: `assets/*` answers 404 and the files are served at
-`/_blob/<id>` as the page's `BLOB` table maps them), `AW_LOG=1` (echo the page console).
+`/_blob/<id>` as the page's `BLOB` table maps them), `AW_LOG=1` (echo the page console), `AW_FONTS=1` (let the page
+load its Google Fonts, as on claude.ai; needed to judge the title lockup, whose fallback font is much wider),
+`AW_SAVE=save.json` (start from that save, e.g. `JSON.stringify(amberwild.S)` of a game in progress, to see Continue),
+`AW_REDUCED=1` (prefers-reduced-motion).
 
 The page's own loop is stopped once the title is up (`window.__manual`); frames only advance through steps.
+
+## The title film
+
+The title screen plays five shots of the island at golden hour (`SHOTS` in `index.html`: the shore, the lake rim, the
+high meadow, the volcano, the ash basin), each with its own cast of scripted animals and a camera that frames its
+subject right of the logo on a wide screen and above it on a tall one. `amberwild.film` holds its state (`i` shot,
+`t` time in the shot, `cast`, `shot.cam(t)`); `amberwild.filmShot(i)` cuts to a shot. To look at a moment of a shot:
+
+```bash
+node .claude/skills/run-amberwild/driver.mjs /tmp/amber-shots '[{"eval":"document.fonts.ready.then(() => new Promise(r => setTimeout(() => r(1), 2500)))"},
+ {"eval":"const f = amberwild.film; amberwild.filmShot(4); f.first = false; window.__skipRender = true; while (f.t < 6) amberwild.tick(1 / 30); window.__skipRender = false","shot":"rex-roar"}]'
+```
+
+Wait about 2.5 s first (the letterbox bars and the logo animate in on real time), and run with `AW_FONTS=1`.
 
 ## Pictures of the dinosaurs
 

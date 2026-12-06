@@ -65,9 +65,49 @@ kbd{font-family:var(--display);font-weight:800;background:var(--amber);color:var
 
 /* ---- full-screen layers */
 .layer{position:fixed;inset:0;display:flex}
-#title{flex-direction:column;justify-content:flex-end;gap:18px;background:linear-gradient(180deg,rgba(18,16,13,0) 35%,rgba(18,16,13,.9));padding-block:max(28px,env(safe-area-inset-top,0px)) max(34px,env(safe-area-inset-bottom,0px));padding-left:max(28px,env(safe-area-inset-left,0px));padding-right:max(28px,env(safe-area-inset-right,0px))}
-#title h1{font-family:var(--display);font-weight:800;font-size:clamp(58px,13vw,150px);line-height:.82;letter-spacing:.01em;margin:0;text-transform:uppercase}
-#title h1 span{color:var(--amber)} #title p{margin:0;max-width:46ch;color:var(--bone);opacity:.9;line-height:1.45;font-size:15px}
+/* title: a film of the island at golden hour runs full-bleed between letterbox bars that open on start; an amber
+   stone with a feather caught in it and the name sit in the lower left, the place of each shot in the top bar */
+#title{--lb:min(8vh,64px);flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:22px;overflow:hidden;padding-top:max(28px,env(safe-area-inset-top,0px));padding-bottom:max(calc(var(--lb) + 26px),env(safe-area-inset-bottom,0px));padding-left:max(5vw,24px,env(safe-area-inset-left,0px));padding-right:max(5vw,24px,env(safe-area-inset-right,0px));background:radial-gradient(140% 110% at 65% 30%,rgba(0,0,0,0) 48%,rgba(6,4,2,.62)),linear-gradient(180deg,rgba(0,0,0,0) 42%,rgba(10,7,4,.8))}
+#title::before,#title::after{content:'';position:absolute;left:0;right:0;height:var(--lb);background:#000;z-index:3;animation:lb 1.6s .15s cubic-bezier(.65,0,.25,1) both}
+#title::before{top:0} #title::after{bottom:0}
+#title>*{position:relative;z-index:2}
+#title>#filmFade,#title>#embers{position:absolute;inset:0;z-index:1;pointer-events:none}
+#title>#embers{width:100%;height:100%}
+#filmFade{background:#000}
+.tl{display:flex;align-items:center;gap:clamp(10px,1.8vw,24px)}
+.gemlogo{width:clamp(56px,6.6vw,100px);height:auto;flex:none;overflow:visible;animation:gem 1.2s .45s cubic-bezier(.2,.9,.3,1.25) both}
+#title h1{font-family:var(--display);font-weight:800;font-size:clamp(60px,8.8vw,140px);line-height:.8;letter-spacing:.005em;margin:0 0 .04em;text-transform:uppercase;display:flex;flex-wrap:wrap}
+#title h1 span{display:block;animation:rise 1.1s .55s cubic-bezier(.2,.8,.2,1) both}
+#title h1 .am{color:var(--amber);background:linear-gradient(100deg,#ffc84a 0%,#ff9b1c 26%,#ffe6a8 38%,#ffab2c 50%,#d8600b 76%,#ffb33a 100%) 0 0/260% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:rise 1.1s .55s cubic-bezier(.2,.8,.2,1) both,shine 7s 2s ease-in-out infinite}
+#title h1 .wi{color:var(--bone);text-shadow:0 2px 18px rgba(0,0,0,.45);animation-delay:.7s}
+#title p{margin:0;max-width:46ch;color:var(--bone);line-height:1.45;font-size:16px;text-shadow:0 1px 10px rgba(0,0,0,.75);animation:up 1s 1.1s both}
+.tm{align-items:center;gap:12px;animation:up 1s 1.3s both}
+#title .btn{font-size:20px;padding:12px 26px} #title .btn:not(.pri){background:rgba(12,9,6,.45)}
+#tPlay{min-width:200px;text-align:left;box-shadow:0 0 0 0 rgba(255,176,46,.5);animation:glow 2.8s 2.6s ease-in-out infinite}
+#tPlay small{display:block;font-family:var(--text);font-weight:500;font-size:12.5px;letter-spacing:0;text-transform:none;opacity:.8;margin-top:1px}
+.tkey{font-size:13px;color:var(--bone);opacity:.75;display:flex;gap:7px;align-items:center} body.touch .tkey{display:none}
+#tcap{position:absolute;z-index:4;top:0;right:max(5vw,24px,env(safe-area-inset-right,0px));height:var(--lb);display:flex;align-items:center;gap:14px;opacity:0;max-width:calc(100vw - 48px)}
+#capT{font-family:var(--display);font-weight:800;font-size:17px;letter-spacing:.09em;text-transform:uppercase;color:var(--amber);white-space:nowrap}
+#capS{font-size:14px;color:var(--bone);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#reel{display:flex;gap:4px;flex:none} #reel i{width:20px;height:3px;background:rgba(240,230,210,.22)} #reel b{display:block;height:100%;width:0;background:var(--bone)}
+#title.go .tl,#title.go .tm,#title.go #tcap{transition:opacity .55s,transform .7s cubic-bezier(.5,0,.75,0);opacity:0;transform:translateY(-16px)}
+@keyframes lb{from{height:50.5%}}
+@keyframes rise{from{transform:translateY(.38em);opacity:0}}
+@keyframes up{from{transform:translateY(14px);opacity:0}}
+@keyframes gem{from{transform:scale(.3) rotate(-24deg);opacity:0}}
+@keyframes shine{0%,100%{background-position:0 0}50%{background-position:100% 0}}
+@keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(255,176,46,0)}50%{box-shadow:0 0 0 7px rgba(255,176,46,.22)}}
+@media (max-width:600px){
+  #title{--lb:0px;gap:18px;padding-bottom:max(26px,env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,rgba(6,4,2,.55),rgba(0,0,0,0) 26%,rgba(0,0,0,0) 40%,rgba(10,7,4,.85))}
+  .tl{flex-direction:column;align-items:flex-start}
+  #title h1{font-size:clamp(56px,18vw,110px)}
+  #title p{font-size:15px}
+  .tm{width:100%} .tm .btn{flex:1}
+  #tcap{top:max(16px,env(safe-area-inset-top,0px));left:max(20px,env(safe-area-inset-left,0px));right:auto;height:auto;flex-direction:column;align-items:flex-start;gap:4px}
+  #capS{font-size:13px;white-space:normal}
+}
+@media (max-height:520px) and (min-width:601px){#title{--lb:min(6vh,30px);gap:12px} #title h1{font-size:clamp(52px,9vw,96px)} #title p{display:none} .gemlogo{width:60px}}
+@media (prefers-reduced-motion:reduce){#title *,#title::before,#title::after{animation:none!important}}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 .btn{font-family:var(--display);font-weight:800;text-transform:uppercase;letter-spacing:.08em;font-size:18px;padding:11px 22px;border:1.5px solid var(--bone);pointer-events:auto}
 .btn.pri{background:var(--amber);border-color:var(--amber);color:var(--ink)} .btn:hover{background:var(--bone);color:var(--ink)} .btn.sm{font-size:14px;padding:6px 12px} .btn[disabled]{opacity:.35;pointer-events:none}
@@ -170,9 +210,27 @@ body.touch #toasts{right:auto;left:max(16px,env(safe-area-inset-left,0px));top:4
 <div id="dead" class="layer" hidden><b>KNOCKED OUT</b><span>The island keeps what it takes. You keep your gear.</span><button class="btn pri" id="deadGo">Wake at camp</button></div>
 
 <div id="title" class="layer" hidden>
-  <h1>Amber<span>wild</span></h1>
+  <div id="filmFade"></div><canvas id="embers"></canvas>
+  <div class="tl">
+    <svg class="gemlogo" viewBox="0 0 120 150" aria-hidden="true">
+      <defs>
+        <radialGradient id="gGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ff9a2a" stop-opacity=".6"/><stop offset=".55" stop-color="#ff8a1e" stop-opacity=".18"/><stop offset="1" stop-color="#ff8a1e" stop-opacity="0"/></radialGradient>
+        <radialGradient id="gBody" cx="36%" cy="30%" r="82%"><stop offset="0" stop-color="#fff2b8"/><stop offset=".18" stop-color="#ffcd55"/><stop offset=".48" stop-color="#f7951b"/><stop offset=".8" stop-color="#c3560a"/><stop offset="1" stop-color="#6e2c03"/></radialGradient>
+        <linearGradient id="gDeep" x1="0" y1="0" x2="0" y2="1"><stop offset=".3" stop-color="#6a2400" stop-opacity="0"/><stop offset="1" stop-color="#4a1800" stop-opacity=".55"/></linearGradient>
+        <clipPath id="gClip"><path d="M60 10C89 23 106 57 104 91C102 123 84 142 60 142C35 142 16 123 16 92C16 58 31 24 60 10Z"/></clipPath>
+      </defs>
+      <circle cx="60" cy="80" r="70" fill="url(#gGlow)"/>
+      <path d="M60 10C89 23 106 57 104 91C102 123 84 142 60 142C35 142 16 123 16 92C16 58 31 24 60 10Z" fill="url(#gBody)"/>
+      <g clip-path="url(#gClip)"><g id="gFeather" stroke="#5a2104" stroke-opacity=".62" stroke-linecap="round" fill="none"></g><rect width="120" height="150" fill="url(#gDeep)"/>
+        <circle cx="78" cy="112" r="2.6" fill="none" stroke="#fff3c9" stroke-opacity=".55"/><circle cx="84" cy="104" r="1.5" fill="none" stroke="#fff3c9" stroke-opacity=".45"/><circle cx="40" cy="104" r="1.8" fill="none" stroke="#fff3c9" stroke-opacity=".4"/></g>
+      <path d="M60 10C89 23 106 57 104 91C102 123 84 142 60 142C35 142 16 123 16 92C16 58 31 24 60 10Z" fill="none" stroke="#4a1a02" stroke-opacity=".6" stroke-width="2"/>
+      <path d="M31 62C33 44 43 29 57 19" fill="none" stroke="#fff8dc" stroke-width="5" stroke-linecap="round" opacity=".78"/><circle cx="31" cy="74" r="2.8" fill="#fff8dc" opacity=".6"/>
+    </svg>
+    <h1><span class="am">Amber</span><span class="wi">wild</span></h1>
+  </div>
   <p>A lost island, a stone axe, and animals that should not exist. Gather, build, tame a pack, break the rival tribe and face the Tyrant.</p>
-  <div class="row"><button class="btn pri" id="tPlay">Play</button><button class="btn" id="tNew" hidden>New game</button></div>
+  <div class="row tm"><button class="btn pri" id="tPlay">Play</button><button class="btn" id="tNew" hidden>New game</button><span class="tkey"><kbd>Enter</kbd>to play</span></div>
+  <div id="tcap"><b id="capT"></b><span id="capS"></span><div id="reel"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div></div>
 </div>
 
 <div id="loading" class="layer"><b class="lbl">AMBERWILD</b><span id="loadT">Raising the island…</span></div>
@@ -1330,7 +1388,8 @@ function removeFacing() { const x = player.x + fwdX() * 2.5, z = player.z + fwdZ
 const fireLights = [];
 function updateFires(dt) {
   if (!fireLights.length) for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xff9a3a, 0, 22, 1.6); scene.add(l); fireLights.push(l); }
-  for (const f of fires) { f.d = dist2(f.x, f.z, player.x, player.z); if (f.d < 90) { const k = 1 + Math.sin(now * 13 + f.x) * .16 + Math.sin(now * 7.3 + f.z) * .1; f.f.scale.set(f.s, f.s * k, f.s); f.f.rotation.y += dt * 3; if (f.d < 40 && Math.random() < dt * 5) puff(f.x, f.y, f.z, 0xffb040, 1, .5, 1.6, .7); } }
+  const ox = mode === 'title' ? camera.position.x : player.x, oz = mode === 'title' ? camera.position.z : player.z;
+  for (const f of fires) { f.d = dist2(f.x, f.z, ox, oz); if (f.d < 90) { const k = 1 + Math.sin(now * 13 + f.x) * .16 + Math.sin(now * 7.3 + f.z) * .1; f.f.scale.set(f.s, f.s * k, f.s); f.f.rotation.y += dt * 3; if (f.d < 40 && Math.random() < dt * 5) puff(f.x, f.y, f.z, 0xffb040, 1, .5, 1.6, .7); } }
   const near = fires.filter(f => f.d < 70).sort((a, b) => a.d - b.d);
   fireLights.forEach((l, i) => { const f = near[i]; if (f) { l.position.set(f.x, f.y + .3, f.z); l.intensity = (26 + Math.sin(now * 11 + i) * 5) * f.s * lerp(1, .45, dayF); } else l.intensity = 0; });
   // spikes hurt wild animals that push into them
@@ -1603,6 +1662,7 @@ function initInput() {
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') return; if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (e.repeat) return; keys[e.code] = true; initAudio();
     if (mode === 'panel') { if (e.code === 'Escape' || e.code === 'Tab' || e.code === 'KeyI') closePanel(); return; }
+    if (mode === 'title' && (e.code === 'Enter' || e.code === 'NumpadEnter')) { $('#tPlay').click(); return; }
     if (mode !== 'play') return;
     const p = player, dg = e.code.startsWith('Digit') ? +e.code[5] : 0;
     if (wheelOpen) { if (e.code === 'KeyG' || e.code === 'Escape') { closeWheel(); grab(); } return; }
@@ -1637,7 +1697,7 @@ function initInput() {
     else if (d.act === 'close') closePanel(); else if (d.act === 'look') openCreator(); else if (d.act === 'crate') openCrate();
     else if (d.act === 'title') { save(); location.reload(); }
     else if (d.act === 'reset') { if (t.dataset.sure) { try { localStorage.removeItem(SAVE_KEY); } catch { } location.reload(); } else { t.dataset.sure = 1; t.textContent = 'Really erase everything?'; } }
-    else if (t.id === 'tPlay') { if (S.created) startPlay(); else openCreator(); }
+    else if (t.id === 'tPlay') titleGo(() => S.created ? startPlay() : openCreator());
     else if (t.id === 'tNew') { if (t.dataset.sure) { const o = S.opt; S = fresh(); S.opt = o; save(); location.reload(); } else { t.dataset.sure = 1; t.textContent = 'Erase the old save?'; } }
     else if (t.id === 'crGo') closeCreator();
     else if (t.id === 'crRand') { const r = n => Math.random() * n | 0; Object.assign(S.look, { body: r(BODY.length), skin: r(SKIN.length), hair: r(HAIR.length), hairCol: r(HAIRCOL.length), beard: r(BEARD.length), paint: r(PAINT.length) }); rebuildPlayer(); renderCreator(); sfx('click'); }
@@ -1657,6 +1717,159 @@ function initInput() {
   hold('#tAtk', () => { inp.lmb = true; inp.lmbHit = true; }, () => inp.lmb = false); hold('#tJump', () => keys.Space = true, () => keys.Space = false);
   hold('#tUse', () => { inp.useHold = true; if (player.near && mode === 'play') player.near.go(); }, () => inp.useHold = false); hold('#tFeed', () => { if (player.nearF && mode === 'play') player.nearF.go(); });
   hold('#tBag', () => openPanel('bag')); hold('#tBuild', () => { if (mode === 'play' && !player.mount) setBuild(!player.build); }); hold('#tEmo', () => openWheel());
+}
+
+// ===== 08b-title.js =====
+// ---------- title film: five shots of the island at golden hour, cut on a fade. Each shot puts down its own cast
+// (animals whose AI is replaced by a short script) and moves the camera; the top bar names the place.
+const film = { on: false, i: -1, t: 0, cast: [], props: [], fire: null, shot: null, time: .71, y: 2, shake: 0, roared: false, first: true, mx: 0, my: 0, sx: 0, sy: 0, motes: [] };
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const yawTo = (x, z, tx, tz) => Math.atan2(tx - x, tz - z);
+const gy = (x, z, dy) => hAt(x, z) + dy;
+function actor(key, x, z, yaw, script, o = {}) {
+  const d = new Dino(key, x, z, { tamed: !!o.tamed, saddle: !!o.saddle });
+  Object.assign(d, { film: true, noRespawn: true, rider: true, yaw, state: 'film', sc: o.scale || 1 });
+  if (o.scale) d.root.scale.setScalar(o.scale);
+  d.update = function (dt) { this.root.visible = true; if (this.lods) this.setLod(0); script(this, dt, film.t); };
+  film.cast.push(d); return d;
+}
+// on foot along its heading; a scaled-down animal steps faster so its feet keep up
+function stride(d, dt, v) { d.x += Math.sin(d.yaw) * v * dt; d.z += Math.cos(d.yaw) * v * dt; d.y = hAt(d.x, d.z); d.v = v / d.sc; d.animate(dt); }
+// turn the camera so the point s lands at (fx, fy) on screen (-1..1, up is +): on a wide screen the subject sits right of
+// the name in the lower left, on a tall one above it
+function aim(c, s, fx, fy) {
+  const p = c.position, dx = s[0] - p.x, dy = s[1] - p.y, dz = s[2] - p.z, ty = Math.tan(c.fov * PI / 360);
+  const Y = Math.atan2(dx, dz) + Math.atan(fx * ty * c.aspect), P = Math.atan2(dy, Math.hypot(dx, dz)) - Math.atan(fy * ty);
+  c.lookAt(p.x + Math.sin(Y) * Math.cos(P), p.y + Math.sin(P), p.z + Math.cos(Y) * Math.cos(P));
+}
+function glide(d, bank, t) {
+  const r = d.rig, f = t % 3.4 < 1.2 ? Math.sin(t * 7) * .42 : .1 + Math.sin(t * 1.3) * .04;
+  d.root.position.set(d.x, d.y, d.z); d.root.rotation.set(0, d.yaw, bank); r.wingL.rotation.z = f; r.wingR.rotation.z = -f; if (r.wtipL) { r.wtipL.rotation.z = f * .5; r.wtipR.rotation.z = -f * .5; }
+}
+const SHOTS = [
+  { name: 'The shore', line: 'Every story here starts with a fire.', time: .724, dur: 9, motes: .6, set() {
+    const fx = POI.spawn[0] + 2.5, fz = POI.spawn[1] - 3;
+    let f = builds.find(b => b.t === 'fire' && dist2(b.x, b.z, fx, fz) < 5);
+    if (!f) { f = film.fire = { t: 'fire', x: fx, y: hAt(fx, fz), z: fz, r: 0, fixed: true }; addBuild(f); }
+    const X = f.x, Z = f.z;   // looking west along the beach into the low sun, the sea on the left
+    actor('raptor', X - 2.9, Z - 2.3, yawTo(X - 2.9, Z - 2.3, X + 2, Z), (d, dt) => { d.v = 0; d.animate(dt); }, { tamed: true, saddle: true });
+    return { sit: [X - 1.2, Z - .9, PI / 2 + .25], cam: t => { const k = smooth(0, 9, t), x = X + lerp(9.8, 6.3, k), z = Z + lerp(-2.6, .2, k); return { p: [x, gy(x, z, lerp(1.6, 1.2, k)), z], s: [X - 1.2, gy(X, Z, .8), Z - .9], fov: 40, at: [.36, .02] }; } };
+  } },
+  { name: 'The lake rim', line: 'Brachiosaurs browse the treetops.', time: .705, dur: 9, motes: .4, set() {
+    const [LX, LZ] = POI.lake, CX = LX - 49.5, CZ = LZ - 49.5, fx = .643, fz = .766, rx = -.766, rz = .643;   // open grass south-west of the lake, looking north-east
+    for (const [f, r, w, s] of [[25, -3, .42, 1], [30, 5, .5, .55], [41, -7, .38, .95]]) actor('bronto', CX + fx * f + rx * r, CZ + fz * f + rz * r, Math.atan2(rx, rz) + .12, (d, dt) => stride(d, dt, d.sp.spd * w), { scale: s });
+    const a = film.cast[0];   // framed on the head end of the big one, walking out to the right
+    return { cam: t => { const k = smooth(0, 9, t), x = CX + fx * 3 * k, z = CZ + fz * 3 * k; return { p: [x, gy(x, z, 1.5 + .3 * k), z], s: [a.x + Math.sin(a.yaw) * 5, a.y + 9, a.z + Math.cos(a.yaw) * 5], fov: 50, at: [.24, .14] }; } };
+  } },
+  { name: 'The high meadow', line: 'Raptors hunt in threes.', time: .71, dur: 7, motes: .3, set() {
+    const X = -14, Z = -60, run = (d, dt) => stride(d, dt, d.sp.spd);   // east along an open strip, the volcano behind
+    for (const [dx, dz] of [[0, 0], [-3.4, 2.2], [-5, -2.4]]) actor('raptor', X + dx, Z + dz, PI / 2, run);
+    const lead = film.cast[0];
+    return { cam: t => { const x = X + 9 + 7.8 * t, z = Z + 10; return { p: [x, gy(x, z, 1.3), z], s: [lead.x - 1.5, lead.y + 1, lead.z], fov: 46, at: [.22, .02] }; } };
+  } },
+  { name: 'The volcano', line: 'Pteranodons ride the heat off the crater.', time: .733, dur: 9, motes: 1, set() {
+    const [VX, VZ] = POI.volcano, OX = VX + 100, OZ = VZ - 45;   // from the east, the sun going down behind the cone
+    for (const [r, w, a0, dy] of [[15, .5, 0, 0], [23, .37, 2.3, 4], [10, -.62, 4.1, -3]]) actor('ptero', OX, OZ, 0, (d, dt, t) => {
+      const a = a0 + w * t; d.x = OX + Math.sin(a) * r; d.z = OZ + Math.cos(a) * r; d.y = 97 + dy + Math.sin(t * .7 + a0) * 1.5;
+      d.yaw = Math.atan2(Math.cos(a) * w, -Math.sin(a) * w); glide(d, -Math.sign(w) * .4, t + a0 * 2);
+    });
+    return { cam: t => { const k = smooth(-2, 11, t); return { p: [lerp(VX + 175, VX + 140, k), lerp(96, 90, k), lerp(VZ - 80, VZ - 62, k)], s: [VX, 72, VZ], fov: 46, at: [.18, .12] }; } };
+  } },
+  { name: 'The ash basin', line: 'Something huge rules the west.', time: .714, dur: 10, motes: .9, set() {
+    const [RX, RZ] = POI.rex, cx = RX - 30 * .87, cz = RZ + 30 * .5;   // the sun behind the camera, full on its face
+    actor('rex', RX, RZ, 0, (d, dt, t) => {
+      d.yaw = yawTo(d.x, d.z, camera.position.x, camera.position.z);
+      if (t < 4.2) stride(d, dt, 1.3 * smooth(0, .8, t) * (1 - smooth(3.4, 4.2, t))); else { d.v = 0; d.animate(dt); }
+      const k = smooth(4.9, 5.5, t) * (1 - smooth(7.4, 8.3, t)), r = d.rig;   // the roar: head up, jaw wide
+      if (k > 0) { r.head.rotation.x -= .5 * k; r.neck0.rotation.x -= .2 * k; r.body.rotation.x -= .06 * k; r.jaw.rotation.x = Math.max(r.jaw.rotation.x, .8 * k); }
+      if (t > 5.1 && !film.roared) { film.roared = true; film.shake = REDUCED ? 0 : .5; sfx('roar', .9); }
+    });
+    const rex = film.cast[0];
+    return { cam: t => { const k = smooth(0, 7, t), x = lerp(cx, RX - 18 * .87, k), z = lerp(cz, RZ + 18 * .5, k); return { p: [x, gy(x, z, lerp(1.5, .8, k)), z], s: [rex.x, rex.y + lerp(3.2, 3.8, k), rex.z], fov: 44, at: [.26, -.05] }; } };
+  } },
+];
+// smoke rising off the crater, lit orange from below, for as long as the film runs
+function plume() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, '#fff'); r.addColorStop(.45, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c), [X, Z] = POI.volcano, Y = hAt(X, Z), sp = (col, o) => { const m = new THREE.Sprite(new THREE.SpriteMaterial(Object.assign({ map: tex, color: col, depthWrite: false }, o))); scene.add(m); film.props.push(m); return m; };
+  const glow = sp(0xff5a10, { blending: THREE.AdditiveBlending, fog: false }); glow.position.set(X, Y + 27, Z); glow.scale.setScalar(56);
+  const puffs = []; for (let i = 0; i < 14; i++) puffs.push(sp(0x2b2421, {}));
+  film.plume = t => {
+    glow.material.opacity = .5 + Math.sin(t * 2.3) * .08;
+    puffs.forEach((m, i) => { const k = (t * .045 + i / puffs.length) % 1; m.position.set(X + k * 34 + Math.sin(i * 2.4) * 7, Y + 26 + k * 95, Z + Math.cos(i * 1.7) * 7); m.scale.setScalar(20 + k * 62); m.material.opacity = .66 * Math.min(1, k * 6) * Math.pow(1 - k, .8); m.material.color.setHex(0x2b2421).lerp(_c.set(0xff7a30), Math.pow(1 - k, 4) * .7); });
+  };
+}
+function dropFilmFire() { const f = film.fire; if (!f) return; scene.remove(f.m); scene.remove(f.f); builds.splice(builds.indexOf(f), 1); fires.splice(fires.indexOf(f.fire), 1); film.fire = null; }
+function filmShot(i) {
+  for (const d of film.cast) d.remove(); film.cast.length = 0; dropFilmFire();
+  film.i = (i + SHOTS.length) % SHOTS.length; film.t = 0; film.roared = false; film.shake = 0;
+  const sh = SHOTS[film.i]; film.time = sh.time; film.shot = Object.assign({ dur: sh.dur, motes: sh.motes }, sh.set());
+  $('#capT').textContent = sh.name; $('#capS').textContent = sh.line;
+  $('#reel').querySelectorAll('b').forEach((b, j) => b.style.width = j < film.i ? '100%' : '0');
+}
+function featherInAmber() {
+  const g = $('#gFeather'); if (!g || g.childElementCount) return; let d = '';
+  const P = t => [lerp(lerp(46, 63, t), lerp(63, 74, t), t), lerp(lerp(126, 88, t), lerp(88, 40, t), t)];
+  for (let i = 1; i < 30; i++) { const t = i / 30, [x, y] = P(t), [x2, y2] = P(t + .01), l = Math.hypot(x2 - x, y2 - y), ux = (x2 - x) / l, uy = (y2 - y) / l, L = 3 + Math.pow(Math.sin(PI * Math.min(1, t * 1.15)), .7) * 13;
+    for (const sd of [1, -1]) d += `M${x.toFixed(1)} ${y.toFixed(1)}l${((-uy * sd * .8 - ux * .55) * L).toFixed(1)} ${((ux * sd * .8 - uy * .55) * L).toFixed(1)}`; }
+  g.innerHTML = `<path d="M44 132Q63 88 74 40" stroke-width="2.2"/><path d="${d}" stroke-width=".9"/>`;
+}
+function startFilm() {
+  film.on = true; film.first = true; filmShot(0); if (!film.props.length) plume();
+  if (!film.wired) { film.wired = true; addEventListener('pointermove', e => { film.mx = e.clientX / innerWidth * 2 - 1; film.my = e.clientY / innerHeight * 2 - 1; }); $('#title').addEventListener('pointerdown', () => initAudio()); }
+}
+function endFilm() {
+  for (const d of film.cast) d.remove(); film.cast.length = 0; dropFilmFire();
+  for (const m of film.props) { scene.remove(m); m.material.map.dispose(); m.material.dispose(); } film.props.length = 0; film.plume = null;
+  film.on = false; camera.fov = 62; camera.updateProjectionMatrix(); player.human.root.rotation.set(0, 0, 0);
+  const p = player; camera.position.set(p.x + .9, p.y + 1.3, p.z + 3.5); camera.lookAt(p.x + .35, p.y + 1, p.z);   // where the creator looks from
+}
+function filmTick(dt) {
+  if (!film.on) startFilm();
+  film.t += dt; if (film.t > film.shot.dur) { film.first = false; filmShot(film.i + 1); }
+  const s = film.shot.cam(film.t), c = camera, T = film.t, D = film.shot.dur;
+  // a hand on the camera, the roar's shake and a little parallax from the pointer
+  film.shake = Math.max(0, film.shake - dt * .4); const q = film.shake * film.shake, hx = Math.sin(now * .53) * .05 + Math.sin(now * 1.31) * .02, hy = Math.sin(now * .71 + 1) * .04;
+  c.position.set(s.p[0] + hx + (Math.random() - .5) * q, s.p[1] + hy + (Math.random() - .5) * q, s.p[2] + (Math.random() - .5) * q);
+  c.fov = c.aspect < 1.15 ? Math.min(74, 2 * Math.atan(Math.tan(s.fov * PI / 360) * Math.pow(1.15 / c.aspect, .8)) * 180 / PI) : s.fov; c.updateProjectionMatrix();
+  const at = c.aspect < 1.15 ? [0, .3] : s.at || [.3, .06]; aim(c, s.s, at[0], at[1]);
+  const ease = Math.min(1, dt * 2.5); film.sx += (film.mx - film.sx) * ease; film.sy += (film.my - film.sy) * ease;
+  if (!REDUCED) { c.rotateY(-film.sx * .035); c.rotateX(-film.sy * .02); }
+  film.y = s.s[1]; if (film.plume) film.plume(now);
+  // the player sits by the fire in the first shot and is out of the picture elsewhere
+  const h = player.human, st = film.shot.sit; h.root.visible = !!st;
+  if (st) { h.root.position.set(st[0], hAt(st[0], st[1]), st[1]); h.root.rotation.set(0, st[2], 0); h.setHeld(null); h.pose(dt, { move: 0, emote: 'sit' }); }
+  // cut through black; the very first shot comes up slowly behind the opening bars
+  $('#filmFade').style.opacity = clamp(Math.max(1 - T / (film.first ? 2.2 : .5), (T - D + .5) / .5), 0, 1);
+  $('#tcap').style.opacity = clamp(Math.min((T - (film.first ? 1.8 : .5)) / .7, (D - .45 - T) / .5), 0, 1);
+  $('#reel').querySelectorAll('b')[film.i].style.width = (T / D * 100).toFixed(1) + '%';
+  motes(dt);
+}
+// warm motes and embers drifting up through the light, drawn on a canvas over the film
+let moteImg = null;
+function motes(dt) {
+  const cv = $('#embers'), dpr = Math.min(devicePixelRatio || 1, 1.5), W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const x = cv.getContext('2d'); x.clearRect(0, 0, W, H); if (REDUCED || !W) return;
+  if (!moteImg) { moteImg = document.createElement('canvas'); moteImg.width = moteImg.height = 32; const g = moteImg.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,236,170,1)'); r.addColorStop(.25, 'rgba(255,170,60,.8)'); r.addColorStop(1, 'rgba(255,120,20,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); }
+  const M = film.motes, want = Math.round(70 * film.shot.motes);
+  if (M.length < want && Math.random() < dt * 30) M.push({ x: Math.random(), y: 1.05, vx: (Math.random() - .5) * .02, vy: -(.025 + Math.random() * .05), s: .6 + Math.random() * 1.6, life: 0, max: 5 + Math.random() * 6, ph: Math.random() * 9 });
+  x.globalCompositeOperation = 'lighter';
+  for (let i = M.length - 1; i >= 0; i--) {
+    const m = M[i]; m.life += dt; m.x += (m.vx + Math.sin(now * .9 + m.ph) * .008) * dt; m.y += m.vy * dt;
+    if (m.life > m.max || m.y < -.05) { M.splice(i, 1); continue; }
+    const a = Math.min(1, m.life / 1.2, (m.max - m.life) / 1.5) * (.55 + Math.sin(now * 6 + m.ph) * .25), r = m.s * 7 * dpr;
+    x.globalAlpha = Math.max(0, a); x.drawImage(moteImg, m.x * W - r, m.y * H - r, r * 2, r * 2);
+  }
+  x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+}
+// Play: the logo lifts away, the screen goes to black, the game takes over
+let titleBusy = false;
+function titleGo(act) {
+  if (titleBusy || mode !== 'title') return; titleBusy = true; initAudio(); sfx('roar', .45);
+  $('#title').classList.add('go'); const f = $('#fade'); f.style.opacity = 1;
+  setTimeout(() => { endFilm(); $('#title').classList.remove('go'); act(); f.style.opacity = 0; titleBusy = false; }, 700);
 }
 
 // ===== 09-main.js =====
@@ -1687,12 +1900,13 @@ function tick(dt) {
     p.deadT += dt; p.human.root.rotation.x = lerp(p.human.root.rotation.x, -PI / 2, clamp(6 * dt, 0, 1)); p.human.root.position.y = p.y + .15; updateDinos(dt); updateOutpost(dt); updateArrows(dt); updateCamera(dt);
   } else if (mode === 'title' || mode === 'creator') {
     p.y = groundAt(p.x, p.z, 99); const h = p.human; h.root.visible = true; h.root.position.set(p.x, p.y, p.z);
-    if (mode === 'title') { h.root.rotation.y = 0; h.setHeld(null); h.pose(dt, { move: 0, emote: null }); const a = now * .035 + 2.4; camera.position.set(40 + Math.sin(a) * 250, 62, 40 + Math.cos(a) * 250); camera.lookAt(0, 22, 0); }
+    if (mode === 'title') filmTick(dt);
     else { h.root.rotation.y = crYaw; h.setHeld(null); h.pose(dt, { move: 0, emote: crCat === 6 ? 'flex' : null }); const face = crCat >= 2 && crCat <= 5, d = face ? 1.15 : 3.5, ty = p.y + (face ? 1.62 : 1.02) * h.root.scale.y; camera.fov = 40; camera.updateProjectionMatrix(); camera.position.lerp(_v.set(p.x + (face ? .12 : .9), ty + (face ? .02 : .25), p.z + d), clamp(6 * dt, 0, 1)); camera.lookAt(p.x + (face ? 0 : .35), ty, p.z); }
-    updateDinos(dt); updateFires(dt);
+    updateDinos(dt); if (mode === 'title') for (const d of dinos) if (!d.film) d.root.visible = false;
+    updateFires(dt);
   }
-  const keep = S.time; if (mode === 'title' || mode === 'creator') S.time = .43;
-  updateParticles(dt); updateSky(dt, camera.position.x, p.y, camera.position.z); updateGrass(); updateLOD(); S.time = keep;
+  const keep = S.time; if (mode === 'title') S.time = film.time; else if (mode === 'creator') S.time = .43;
+  updateParticles(dt); updateSky(dt, camera.position.x, mode === 'title' ? film.y : p.y, camera.position.z); updateGrass(); updateLOD(); S.time = keep;
   if (!window.__skipRender) renderer.render(scene, camera);
 }
 let last = 0;
@@ -1719,8 +1933,10 @@ async function boot() {
   buildOutpost(); rebuildPlayer(); spawnDinos(); applyQuality(); resize(); addEventListener('resize', resize); initInput(); refreshHot();
   // a first camp so the shore does not feel empty
   if (!S.builds.some(b => b.t === 'fire')) { const x = POI.spawn[0] + 2.5, z = POI.spawn[1] - 3; addBuild({ t: 'fire', x, y: hAt(x, z), z, r: 0, fixed: true }); }
-  $('#loading').hidden = true; $('#title').hidden = false; $('#tPlay').textContent = S.created ? 'Continue' : 'Play'; $('#tNew').hidden = !S.created; mode = 'title';
-  window.amberwild = { get S() { return S; }, player, dinos, npcs, outpost, tick, startPlay, openCreator, closeCreator, openPanel, closePanel, setBuild, Dino, hAt, POI, camera, get mode() { return mode; }, keys, inp, setSlot, eat, shoot, findNear, SPECIES, QUESTS, openWheel, respawn, craft, gain, addAmber, builds, renderer, scene, ASSET, DG, I };
+  const tp = $('#tPlay'); tp.textContent = S.created ? 'Continue' : 'Play'; $('#tNew').hidden = !S.created;
+  if (S.created) { const sm = document.createElement('small'), n = S.tames.length; sm.textContent = `Day ${S.day} · ${n ? n + ' tamed' : 'no pack yet'}`; tp.append(sm); }
+  featherInAmber(); $('#loading').hidden = true; $('#title').hidden = false; mode = 'title';
+  window.amberwild = { film, filmShot, get S() { return S; }, player, dinos, npcs, outpost, tick, startPlay, openCreator, closeCreator, openPanel, closePanel, setBuild, Dino, hAt, POI, camera, get mode() { return mode; }, keys, inp, setSlot, eat, shoot, findNear, SPECIES, QUESTS, openWheel, respawn, craft, gain, addAmber, builds, renderer, scene, ASSET, DG, I };
   requestAnimationFrame(frame);
 }
 cv_ready();
