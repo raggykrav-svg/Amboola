@@ -12,6 +12,18 @@ Free, in your browser: no download, no install, no account. It works on computer
 
 Everything is in one file, `index.html`: the city, the cars, the physics and the sound. No build step and no install.
 
+## 🌊 New: LIMASSOL HEAT, an open-world crime game in Cyprus
+
+A separate game in this repo (the racing game is unchanged): an original open-world crime game set in **Limassol**, built from the real shape of the city — the medieval castle and the old town, the Molos promenade, the marina, the old and new ports, Germasogeia, the Amathus ruins, Kourion and the Akrotiri salt lake.
+
+**▶ Play: [raggykrav-svg.github.io/Amboola/limassol/](https://raggykrav-svg.github.io/Amboola/limassol/)** · the code is in [`limassol/`](limassol/) ([README](limassol/README.md))
+
+- **Steal anything with wheels, a hull or wings** with `F`. If a driver is inside, they get pulled out — press `X` to kick them onto the road, or off a ship into the sea.
+- **Rob the shops on the seafront:** walk in through the door, rob the till, and get away before the police arrive.
+- **Ships, planes and tanks:** a speedboat, a fast RIB, yachts with captains, a cargo ship with a plane on its deck, and tanks and a jet in the container port.
+- **Eight challenges**, including the Amathus Air Raid (planes strafing the coast) and Tank Trouble (tanks rolling down the avenue), a wanted level with police, and a sunset / day / night cycle.
+- Everything is made in code, and `limassol/tools/make_assets.py` rebuilds the same cars, people, buildings, guns and ships in Blender.
+
 ## 🦖 New: ISLA FUEGO, a dinosaur park on a volcano island
 
 A separate game in this repo (the racing game is unchanged): you are the new park ranger on Isla Fuego, a volcano island full of funny dinosaurs and a very nervous park computer. The island, the park and the cars come from your Blender files (`world.blend`, `island.blend`, `parks.blend`, `jeep_ranger.blend` and `suv_tour.blend`).
