@@ -24,7 +24,7 @@ The story was first written for an invented city called Solara; its places now s
 Keyboard and mouse, a standard gamepad, and touch screens all work. Pick **Low** graphics in Settings on older
 laptops and phones.
 
-## What is in this build (0.8.1)
+## What is in this build (0.8.2)
 
 - **Dubai, from your Blender file:** about 18 × 8.5 km of city between the Gulf and the desert — the Burj Khalifa
   and Downtown, the Dubai Mall and the lake, Business Bay and its canal, Sheikh Zayed Road with its towers and the
@@ -53,6 +53,11 @@ laptops and phones.
   building is a hotel (marble lobby, reception, sofas, a chandelier; book a room to sleep and heal), a restaurant
   (tables of people eating, a waiter, a chef at the pass; order from its menu) or someone's home (living room with the
   TV on, kitchen, bedroom, and the people who live there). The same door always opens onto the same place.
+- **Speed limits:** every road has a posted limit in km/h (streets and desert tracks 50, city roads 60, the desert
+  road 90, highways 110). Round red-and-white signs stand on the right just past every junction and again every
+  400 m, and a sign beside the speedometer shows the limit of the road you are on and the speed the police stop you
+  at: 20 km/h over the limit. It turns amber when you are over the limit and flashes red when a patrol that sees you
+  would pull you over. The speedometer now shows km/h (mph is in Settings).
 - **Sandline, the phone's driving app** (an original app made for the game): a live map with your route and the
   police: police cars and officers around you right now, plus patrols and speed traps reported by other drivers all
   over the city (with who reported them and how long ago). The app shows how many reports are on your route, lets

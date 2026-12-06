@@ -33,7 +33,7 @@ export const SETTINGS_SCHEMA = [
   { key: 'hudWeapon', cat: 'hud', type: 'bool', def: true },
   { key: 'hudWanted', cat: 'hud', type: 'bool', def: true },
   { key: 'hudObjective', cat: 'hud', type: 'bool', def: true },
-  { key: 'speedometer', cat: 'hud', type: 'enum', def: 'mph', opts: ['off', 'mph', 'kmh'] },
+  { key: 'speedometer', cat: 'hud', type: 'enum', def: 'kmh', opts: ['off', 'mph', 'kmh'] },
   { key: 'reticle', cat: 'hud', type: 'enum', def: 'dot', opts: ['dot', 'cross', 'circle'] },
   // audio
   { key: 'volMaster', cat: 'audio', type: 'range', def: 0.8, min: 0, max: 1, step: 0.05 },

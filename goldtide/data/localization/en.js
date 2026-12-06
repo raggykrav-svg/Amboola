@@ -11,7 +11,7 @@ export const STRINGS_EN = {
   'pick.back': 'Back', 'pick.keys': 'Click a picture, or use the arrow keys and Enter',
   'first.title': 'Before we start', 'first.lede': 'Set the things that matter now. Everything is in Settings later (Esc).',
   'first.go': 'Start',
-  'hud.objective': 'Objective', 'hud.cash': 'Cash', 'hud.mph': 'mph', 'hud.kmh': 'km/h', 'hud.search': 'Searching', 'hud.chase': 'In pursuit',
+  'hud.objective': 'Objective', 'hud.cash': 'Cash', 'hud.mph': 'mph', 'hud.kmh': 'km/h', 'hud.limit': 'Speed limit', 'hud.policeOver': 'Police stop over {n} {u}', 'hud.search': 'Searching', 'hud.chase': 'In pursuit',
   'hud.lost': 'Heat lost', 'hud.partner': 'Partner', 'hud.partnerDown': '{name} is down — hold {key} to revive',
   'hud.wanted.none': '',
   'prompt.enter': 'Get in', 'prompt.enterPassenger': 'Get in as passenger', 'prompt.steal': 'Steal the car', 'prompt.talk': 'Talk to {name}',

@@ -2,6 +2,7 @@
 // partner status, interaction prompt, vehicle speed, subtitles, toasts. Every element can be hidden in settings.
 import { SANDLINE_KIND } from './sandline.js';
 import { t } from '../core/i18n.js';
+import { speedLimitKmh, POLICE_MARGIN_KMH, limitEdgeFor } from '../world/speed_signs.js';
 import { fmtMoney, fmtClock, clamp, wrapAngle } from '../core/math.js';
 import { SCALE } from './map_image.js';
 import { WORLD } from '../../data/world/layout.js';
@@ -30,7 +31,7 @@ export class Hud {
       <div class="hud-br">
         <div class="radio-toast hidden" id="h-radio"><div class="st"></div><div class="tr"></div></div>
         <div class="weapon hidden" id="h-weapon"><div class="name"></div><div class="ammo"></div></div>
-        <div id="h-veh" class="hidden"><div class="vehicle-name"></div><div class="speed"></div><div class="vhealth"><i></i></div></div>
+        <div id="h-veh" class="hidden"><div class="vehicle-name"></div><div class="veh-row"><div class="limit hidden"><div class="ls"><b></b></div><div class="lt"></div></div><div class="speed"></div></div><div class="vhealth"><i></i></div></div>
       </div>
       <div id="crosshair" class="hidden"><i></i><i></i><i></i><i></i><i></i></div>
       <div class="prompt hidden" id="h-prompt"></div>
@@ -156,6 +157,7 @@ export class Hud {
       this.el.veh.querySelector('.vehicle-name').textContent = v.spec.name;
       this.el.veh.querySelector('.speed').innerHTML = unit === 'off' ? '' : `${Math.round(unit === 'kmh' ? Math.abs(v.speedSigned) * 3.6 : v.mph)}<small>${t(unit === 'kmh' ? 'hud.kmh' : 'hud.mph')}</small>`;
       this.el.veh.querySelector('.vhealth i').style.width = (v.health / v.maxHealth * 100) + '%';
+      this.speedLimit(v, unit);
     }
     // crosshair
     const aiming = c.intent.aim || (v && c.aimBlend > 0.5);
@@ -249,5 +251,27 @@ export class Hud {
     const pc = g.partner?.char;
     if (pc && pc !== g.player.char && g.flags.get('partner_unlocked')) out.push({ x: pc.pos.x, z: pc.pos.z, color: '#4fbf7a', shape: 'dot', r: 4, edge: true });
     return out;
+  }
+  // speed limit sign beside the speedometer: the posted limit of the road you are on and the speed the police stop you
+  // at (limit + POLICE_MARGIN_KMH, see src/world/speed_signs.js); amber over the limit, red over the police line
+  speedLimit(v, unit) {
+    const el = this.el.veh.querySelector('.limit'), g = this.g;
+    const ground = v.kind !== 'boat' && v.kind !== 'heli' && v.kind !== 'plane';
+    if (!ground) { el.classList.add('hidden'); this.limitEdge = null; return; }
+    const e0 = limitEdgeFor(g.world.roads, v);
+    if (e0 !== this.limitEdge) {
+      const was = this.limitEdge ? speedLimitKmh(this.limitEdge) : null;
+      this.limitEdge = e0;
+      if (e0 && was !== null && speedLimitKmh(e0) !== was) { el.classList.remove('changed'); void el.offsetWidth; el.classList.add('changed'); }
+    }
+    const e = this.limitEdge;
+    el.classList.toggle('hidden', !e);
+    if (!e) return;
+    const lim = speedLimitKmh(e), stop = lim + POLICE_MARGIN_KMH, kmh = Math.abs(v.speedSigned) * 3.6;
+    const mph = unit === 'mph', show = x => mph ? Math.round(x / 1.609 / 5) * 5 : x;
+    el.querySelector('b').textContent = show(lim);
+    el.querySelector('.lt').innerHTML = `${t('hud.limit')}<br><span>${t('hud.policeOver', { n: show(stop), u: t(mph ? 'hud.mph' : 'hud.kmh') })}</span>`;
+    el.classList.toggle('over', kmh > lim + 2 && kmh <= stop);
+    el.classList.toggle('danger', kmh > stop);
   }
 }

@@ -48,6 +48,9 @@ goes in (`.burjDoor` is the Burj Khalifa), `.leave()` comes out, `.ride('l122' |
 the Burj elevator (charges the ticket; add cash first). Rooms stand at x -12350, z -5050, y 320. A shot right after
 `enter`, `leave` or `ride` catches the fade: add `{"wait": 1}` before `{"shot"}`.
 
+Speed limits: `src/world/speed_signs.js` exports `speedLimitKmh(edge)`, `policeLimitKmh(edge)` and
+`limitEdgeFor(roads, vehicle)`; `goldtide.game.world.speedSigns` holds the roadside signs (`spots`, `count`). The HUD
+sign is `#h-veh .limit` (classes `over`, `danger`); a traffic stop emits `wanted:stop`.
 Sandline (phone app) is `goldtide.game.sandline`: `.reports` (drivers' reports; filled on the first tick of each game
 hour, so step once before reading), `.live()`, `.items()`, `.report()`, `.alerts`; events `sandline:alert` and
 `sandline:report`. `g.phone.open('sandline')` shows the app; `g.mapView.open({ sandline: true })` its map.

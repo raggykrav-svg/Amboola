@@ -3,6 +3,27 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-06 · build 0.8.2 · Speed limits on every road
+
+- `src/world/speed_signs.js`: `speedLimitKmh(edge)` (the road's traffic speed rounded to 10 km/h: street and dirt 50,
+  arterial 60, rural 90, highway 110), `POLICE_MARGIN_KMH` = 20 and `policeLimitKmh`. `limitEdgeFor(roads, v)` picks
+  the road whose limit applies to a vehicle and keeps it through a junction until the vehicle has left it, so the
+  limit does not flicker to the crossing road; it is cached on the vehicle (`v._limitEdge`).
+- Roadside signs: `buildSpeedSigns(world, scene)` puts a sign on the right-hand side 12 m into each road from both
+  ends (facing the traffic that turns in) and every 400 m along it (1,076 signs; tracks, runways, elevated roads,
+  roads under 70 m and spots under water have none). Instanced and grouped by 512 m world chunk (one mesh for posts
+  and back plates plus one per limit value with a canvas number texture), added to `World.chunkObjs` so they hide at
+  the prop draw distance. No colliders. `world.speedSigns` = { meshes, spots, count, values }.
+- Police: the zero-star traffic stop now fires when you pass a patrol (within 45 m, line of sight) faster than
+  `policeLimitKmh` of `limitEdgeFor` (was the nearest edge's speed + 9 m/s, about 32 km/h over a hidden speed).
+- HUD: `.limit` in `#h-veh` beside the speedometer: the sign, "Speed limit" and "Police stop over N km/h" (in mph,
+  rounded to 5, when the speedometer is set to mph). `.over` (amber) above the limit, `.danger` (red, pulsing) above
+  the police line, `.changed` pops the sign when the limit changes. Hidden off-road and in boats, helicopters and
+  planes. Strings 'hud.limit' and 'hud.policeOver'.
+- Settings: the speedometer defaults to km/h.
+- Tested: street 50 at 65 km/h past a patrol, no stop; at 86 km/h, traffic stop. Arterial 60 at 77, no stop; at 96,
+  stop. Autopilot 18/18, free roam, driving 0 hops in 12 runs.
+
 ## 2026-12-05 · build 0.8.1 · Sandline: a driving app with police on the map
 
 - `src/ui/sandline.js`: a new phone app (an original name and look, not a copy of a real app). It lists police near

@@ -13,6 +13,7 @@ import { RainRenderer } from './weather.js';
 import { StaticColliders } from '../core/spatial.js';
 import { setAnisotropy } from './textures.js';
 import { BATCH_CHUNK } from './batcher.js';
+import { buildSpeedSigns } from './speed_signs.js';
 import { POIS, WORLD } from '../../data/world/layout.js';
 
 export class World {
@@ -58,7 +59,8 @@ export class World {
     this.water = new Water(this.scene, this.terrain);
     this.rain = new RainRenderer(this.scene, q.rainDrops);
     this.signals = this.makeSignalLamps();
-    this.chunkObjs = [...this.cityMeshes, ...this.propMeshes, ...rm.meshes, ...this.pools.meshes];
+    this.speedSigns = t('speedSigns', () => buildSpeedSigns(this, this.scene));
+    this.chunkObjs = [...this.cityMeshes, ...this.propMeshes, ...rm.meshes, ...this.pools.meshes, ...this.speedSigns.meshes];
     for (const m of this.chunkObjs) if (m.userData.chunk) { const [ci, cj] = m.userData.chunk.split(':').map(Number); m.userData.cx = (ci + 0.5) * BATCH_CHUNK; m.userData.cz = (cj + 0.5) * BATCH_CHUNK; }
     this.pois = t('pois', () => this.placePois(POIS));
     this.doors = this.city.doors;

@@ -9,6 +9,7 @@ import { laneTarget, projectOnEdge, chooseNext } from '../vehicles/traffic.js';
 import { findRoute } from '../world/pathfind.js';
 import { clamp, wrapAngle } from '../core/math.js';
 import { t } from '../core/i18n.js';
+import { policeLimitKmh, limitEdgeFor } from '../world/speed_signs.js';
 
 const P = {}, V = new THREE.Vector3(), D = new THREE.Vector3();
 const UNIFORM = {
@@ -72,8 +73,8 @@ export class PoliceSystem {
     this.bustCheck(dt, lvl);
     // traffic stop: speeding past a patrol at zero stars
     if (lvl === 0 && !W.stop && p.vehicle && p.vehicle.driver === p) {
-      const v = p.vehicle, e = g.world.roads.nearestEdge(v.pos.x, v.pos.z, 10);
-      if (e && v.speed > e.edge.speed + 9) for (const u of this.units) if (u.patrol && u.vehicle && Math.hypot(u.vehicle.pos.x - v.pos.x, u.vehicle.pos.z - v.pos.z) < 45 && this.los(u.vehicle.pos, v.pos.x, v.pos.z)) { W.trafficStop(u.vehicle); u.state = 'stop'; break; }
+      const v = p.vehicle, e = limitEdgeFor(g.world.roads, v);
+      if (e && v.speed * 3.6 > policeLimitKmh(e)) for (const u of this.units) if (u.patrol && u.vehicle && Math.hypot(u.vehicle.pos.x - v.pos.x, u.vehicle.pos.z - v.pos.z) < 45 && this.los(u.vehicle.pos, v.pos.x, v.pos.z)) { W.trafficStop(u.vehicle); u.state = 'stop'; break; }
     }
   }
   frame(alpha) { for (const o of this.officers) o.pose(alpha); }
