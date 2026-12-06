@@ -239,6 +239,44 @@ function merge(parts) {
   return out;
 }
 
+// ---------- models made in Blender: assets/dinos.glb, assets/world.glb and the island's heights in assets/terrain.bin
+// (built by tools/make_dinos.py and tools/make_world.py). Whatever fails to load falls back to the procedural models.
+const ASSET = { terrain: null, world: null, dinos: null };
+function parseGLB(buf) {
+  const dv = new DataView(buf); if (dv.getUint32(0, true) !== 0x46546C67) throw new Error('not a GLB');
+  const jl = dv.getUint32(12, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jl))), base = 28 + jl;
+  const CT = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }, NC = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+  const acc = i => {   // an accessor as a tightly packed typed array
+    const a = J.accessors[i], v = J.bufferViews[a.bufferView], T = CT[a.componentType], n = NC[a.type], st = (v.byteStride || T.BYTES_PER_ELEMENT * n) / T.BYTES_PER_ELEMENT;
+    const src = new T(buf, base + (v.byteOffset || 0) + (a.byteOffset || 0), st * (a.count - 1) + n);
+    if (st === n) return { a: src, n, norm: !!a.normalized };
+    const out = new T(a.count * n); for (let k = 0; k < a.count; k++) for (let c = 0; c < n; c++) out[k * n + c] = src[k * st + c];
+    return { a: out, n, norm: !!a.normalized };
+  };
+  const NAME = { POSITION: 'position', NORMAL: 'normal', COLOR_0: 'color', JOINTS_0: 'skinIndex', WEIGHTS_0: 'skinWeight' }, meshes = {};
+  for (const nd of J.nodes) {
+    if (nd.mesh === undefined) continue;
+    const pr = J.meshes[nd.mesh].primitives[0], g = new THREE.BufferGeometry();
+    for (const k in pr.attributes) { const r = acc(pr.attributes[k]); if (NAME[k]) g.setAttribute(NAME[k], new THREE.BufferAttribute(r.a, r.n, r.norm)); else g.userData[k] = r.a; }
+    if (pr.indices !== undefined) g.setIndex(new THREE.BufferAttribute(acc(pr.indices).a, 1));
+    g.computeBoundingSphere(); g.name = nd.name; meshes[nd.name] = { g, skin: nd.skin };
+  }
+  return { J, meshes };
+}
+function parseTerrain(buf) {
+  const dv = new DataView(buf); if (dv.getUint32(0, true) !== 0x31545741) throw new Error('not AWT1');
+  const n = dv.getUint32(4, true), h = new Int16Array(buf, 8, n * n), off = 8 + ((n * n * 2 + 3) & ~3);
+  return { n, h, c: new Uint8Array(buf, off, n * n * 3) };
+}
+async function loadAssets() {
+  const get = async (file, parse) => { try { const r = await fetch('assets/' + file); if (!r.ok) throw new Error(r.status); return parse(await r.arrayBuffer()); } catch (e) { console.warn('Amberwild: ' + file + ' not loaded, using the procedural version', e); return null; } };
+  let n = 0; const done = () => { $('#loadT').textContent = ['Raising the island…', 'Growing the forest…', 'Waking the animals…', 'Almost there…'][++n] || 'Almost there…'; };
+  [ASSET.terrain, ASSET.world, ASSET.dinos] = await Promise.all([get('terrain.bin', parseTerrain).finally(done), get('world.glb', parseGLB).finally(done), get('dinos.glb', parseGLB).finally(done)]);
+  if (ASSET.terrain && ASSET.terrain.n !== GN + 1) ASSET.terrain = null;
+}
+const wgeo = n => ASSET.world && ASSET.world.meshes[n] ? ASSET.world.meshes[n].g : null;
+const SRGB2LIN = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); });
+
 // ---------- save
 const SAVE_KEY = 'amberwild.save.v1';
 const ITEM = { wood: 'Wood', stone: 'Stone', fibre: 'Fibre', hide: 'Hide', bone: 'Bone', feather: 'Feathers', meat: 'Raw meat', cooked: 'Cooked meat', berries: 'Berries', arrows: 'Arrows', bandage: 'Bandages', saddle: 'Saddles' };
@@ -333,7 +371,7 @@ function sfxAt(n, x, z, range = 60) { const d = dist2(x, z, player.x, player.z);
 const WORLD = 768, GN = 256, CELL = WORLD / GN, HALF = WORLD / 2;
 const POI = { spawn: [10, 262], volcano: [-50, -175], lake: [70, 40], outpost: [195, -20], rex: [-165, -40] };
 const H = new Float32Array((GN + 1) * (GN + 1));
-const QUAL = { low: { pr: 1, shadow: 0, grass: 4500, far: 430 }, med: { pr: 1.25, shadow: 1024, grass: 10000, far: 560 }, high: { pr: 1.75, shadow: 2048, grass: 18000, far: 680 } };
+const QUAL = { low: { pr: 1, shadow: 0, grass: 4500, far: 430, lod: 55 }, med: { pr: 1.25, shadow: 1024, grass: 10000, far: 560, lod: 75 }, high: { pr: 1.75, shadow: 2048, grass: 18000, far: 680, lod: 105 } };
 let sun, hemi, sky, water, terrain, grass, heightTex, lava, clouds, Q = QUAL.med;
 
 let flatY = null;
@@ -370,18 +408,21 @@ function noiseCanvas(n, lo, hi, scale) {
 }
 
 function buildTerrain() {
-  for (let iz = 0; iz <= GN; iz++) for (let ix = 0; ix <= GN; ix++) H[iz * (GN + 1) + ix] = heightGen(ix * CELL - HALF, iz * CELL - HALF);
+  const T = ASSET.terrain;   // Blender: the same island with more detail in the hills, painted and shaded in Blender
+  if (T) for (let i = 0; i < H.length; i++) H[i] = T.h[i] / 100;
+  else for (let iz = 0; iz <= GN; iz++) for (let ix = 0; ix <= GN; ix++) H[iz * (GN + 1) + ix] = heightGen(ix * CELL - HALF, iz * CELL - HALF);
   const g = new THREE.PlaneGeometry(WORLD, WORLD, GN, GN); g.rotateX(-PI / 2);
   const P = g.attributes.position, C = new Float32Array(P.count * 3), ht = new Uint16Array(P.count * 4), hf = THREE.DataUtils.toHalfFloat;
   const cs = n => new THREE.Color(n), sandW = cs(0xa8905e), sand = cs(0xdcc694), deep = cs(0x2a5560), plA = cs(0x6f9440), plB = cs(0x93a84e), juA = cs(0x3c6a2c), juB = cs(0x54813a), rock = cs(0x7b756b), vA = cs(0x4c443f), vB = cs(0x262220), hot = cs(0x8a2a12), c = new THREE.Color();
   for (let i = 0; i < P.count; i++) {
     const x = P.getX(i), z = P.getZ(i), h = H[i]; P.setY(i, h);
     const s = slopeAt(x, z), b = biome(x, z), n = fbm(x * .05, z * .05, 3); let gm = 0;
-    if (b === 'water') c.copy(sandW).lerp(deep, smooth(.3, -5, h));
+    if (T) { c.setRGB(SRGB2LIN[T.c[i * 3]], SRGB2LIN[T.c[i * 3 + 1]], SRGB2LIN[T.c[i * 3 + 2]]); if ((b === 'jungle' || b === 'plain') && s < .7) gm = b === 'jungle' ? .75 : 1; if (dist2(x, z, ...POI.outpost) < 19) gm = 0; }
+    else if (b === 'water') c.copy(sandW).lerp(deep, smooth(.3, -5, h));
     else if (b === 'sand') c.copy(sandW).lerp(sand, smooth(.3, 1.6, h));
     else if (b === 'volc') { c.copy(vA).lerp(vB, smooth(30, 85, h) * .8 + n * .2); const dv = dist2(x, z, ...POI.volcano); c.lerp(hot, smooth(30, 8, dv) * .8); }
     else { if (b === 'jungle') c.copy(juA).lerp(juB, n); else c.copy(plA).lerp(plB, n); c.lerp(rock, smooth(.55, .95, s)); if (s < .7) gm = b === 'jungle' ? .75 : 1; }
-    if (dist2(x, z, ...POI.outpost) < 19) { gm = 0; c.lerp(sandW, .6); }
+    if (!T && dist2(x, z, ...POI.outpost) < 19) { gm = 0; c.lerp(sandW, .6); }
     if (dist2(x, z, ...POI.spawn) < 6) gm = 0;
     C[i * 3] = c.r; C[i * 3 + 1] = c.g; C[i * 3 + 2] = c.b;
     ht[i * 4] = hf(h); ht[i * 4 + 1] = hf(gm); ht[i * 4 + 3] = hf(1);
@@ -403,7 +444,9 @@ function buildWater() {
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(260, 260);
   water = new THREE.Mesh(new THREE.PlaneGeometry(5000, 5000), new THREE.MeshStandardMaterial({ color: 0x1d6e7c, transparent: true, opacity: .8, roughness: .1, metalness: .25, normalMap: t, normalScale: new THREE.Vector2(.5, .5) }));
   water.rotation.x = -PI / 2; water.receiveShadow = true; scene.add(water);
-  lava = new THREE.Mesh(new THREE.CircleGeometry(15, 20), new THREE.MeshBasicMaterial({ color: 0xff5a14 })); lava.rotation.x = -PI / 2;
+  const lg = wgeo('lava');
+  if (lg) { lava = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ vertexColors: true })); lava.userData.c = 0xffffff; }
+  else { lava = new THREE.Mesh(new THREE.CircleGeometry(15, 20), new THREE.MeshBasicMaterial({ color: 0xff5a14 })); lava.rotation.x = -PI / 2; lava.userData.c = 0xff5a14; }
   lava.position.set(POI.volcano[0], hAt(...POI.volcano) + 2.5, POI.volcano[1]); scene.add(lava);
 }
 
@@ -427,7 +470,7 @@ function buildSky() {
   hemi = new THREE.HemisphereLight(0xcfe6ff, 0x6a5c44, 1); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xffffff, 2.5); scene.add(sun, sun.target);
   // a few drifting clouds
-  const cg = merge([0, 1, 2, 3, 4].map(i => part(G.ico(9 + i % 3 * 3, 1), 0xffffff, [(i - 2) * 11, (i % 2) * 2.5, (i % 3 - 1) * 6], null, [1.5, .5, 1.1], 0xc9d3de)));
+  const cg = wgeo('cloud') || merge([0, 1, 2, 3, 4].map(i => part(G.ico(9 + i % 3 * 3, 1), 0xffffff, [(i - 2) * 11, (i % 2) * 2.5, (i % 3 - 1) * 6], null, [1.5, .5, 1.1], 0xc9d3de)));
   clouds = new THREE.InstancedMesh(cg, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: .9 }), 16); clouds.frustumCulled = false;
   const r = rng(77); clouds.userData.p = [];
   for (let i = 0; i < 16; i++) clouds.userData.p.push([(r() - .5) * 1100, 150 + r() * 70, (r() - .5) * 1100, .8 + r() * 1.4]);
@@ -453,7 +496,7 @@ function updateSky(dt, fx, fy, fz) {
   sun.target.position.set(Math.round(fx / 4) * 4, fy, Math.round(fz / 4) * 4); sun.position.copy(sun.target.position).addScaledVector(sd, 120);
   water.material.normalMap.offset.x += dt * .0045; water.material.normalMap.offset.y += dt * .003;
   water.material.color.setHex(0x1d6e7c).multiplyScalar(lerp(.25, 1, d));
-  lava.material.color.setHex(0xff5a14).multiplyScalar(.85 + Math.sin(now * 2) * .15);
+  lava.material.color.setHex(lava.userData.c).multiplyScalar(.85 + Math.sin(now * 2) * .15);
   const cp = clouds.userData.p; for (let i = 0; i < cp.length; i++) { const p = cp[i]; p[0] += dt * 1.6; if (p[0] > 600) p[0] = -600; _m4.compose(_v.set(p[0], p[1], p[2]), _q.identity(), _s.set(p[3], p[3], p[3])); clouds.setMatrixAt(i, _m4); }
   clouds.instanceMatrix.needsUpdate = true;
 }
@@ -466,15 +509,37 @@ function nearNodes(x, z, r, fn) {
   const a = Math.floor((x - r) / NG), b = Math.floor((x + r) / NG), c = Math.floor((z - r) / NG), d = Math.floor((z + r) / NG);
   for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const l = ngrid.get(i * 4096 + j); if (l) for (const n of l) if (n.alive && dist2(x, z, n.x, n.z) < r + n.r) fn(n); }
 }
+// Copies near the camera use the full model. Far ones use lo, a lighter model (the Blender trees and rocks have one),
+// or, for small things with cull set, are not drawn beyond cull times the detail distance.
+const LODS = [];
 class Inst {
-  constructor(geo, mat, max, cast = true) { this.m = new THREE.InstancedMesh(geo, mat, max); this.m.count = 0; this.max = max; this.m.castShadow = cast; this.m.receiveShadow = true; this.m.frustumCulled = false; this.mats = []; scene.add(this.m); }
-  add(x, y, z, ry = 0, s = 1, sy = s, rx = 0) { if (this.m.count >= this.max) return -1; const i = this.m.count++, M = new THREE.Matrix4().compose(new V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0)), new V3(s, sy, s)); this.mats.push(M); this.m.setMatrixAt(i, M); return i; }
-  show(i, on) { this.m.setMatrixAt(i, on ? this.mats[i] : ZERO); this.m.instanceMatrix.needsUpdate = true; }
+  constructor(geo, mat, max, cast = true, lo = null, cull = 0) {
+    this.m = new THREE.InstancedMesh(geo, mat, max); this.m.count = 0; this.max = max; this.m.castShadow = cast; this.m.receiveShadow = true; this.m.frustumCulled = false; this.mats = []; this.hid = []; scene.add(this.m);
+    if (lo) { this.lo = new THREE.InstancedMesh(lo, mat, max); this.lo.count = 0; this.lo.receiveShadow = true; this.lo.frustumCulled = false; scene.add(this.lo); }
+    this.cull = cull; if (lo || cull) LODS.push(this);
+  }
+  add(x, y, z, ry = 0, s = 1, sy = s, rx = 0) {
+    if (this.mats.length >= this.max) return -1; const i = this.mats.length, M = new THREE.Matrix4().compose(new V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0)), new V3(s, sy, s)); this.mats.push(M);
+    if (this.lo || this.cull) this.dirty = true; else { this.m.count = i + 1; this.m.setMatrixAt(i, M); } return i;
+  }
+  show(i, on) { this.hid[i] = !on; if (this.lo || this.cull) { this.dirty = true; return; } this.m.setMatrixAt(i, on ? this.mats[i] : ZERO); this.m.instanceMatrix.needsUpdate = true; }
+  split(cx, cz, D) {
+    const d2 = (D * (this.cull || 1)) ** 2; let a = 0, b = 0;
+    for (let i = 0; i < this.mats.length; i++) { if (this.hid[i]) continue; const M = this.mats[i], e = M.elements, dx = e[12] - cx, dz = e[14] - cz; if (dx * dx + dz * dz < d2) this.m.setMatrixAt(a++, M); else if (this.lo) this.lo.setMatrixAt(b++, M); }
+    this.m.count = a; this.m.instanceMatrix.needsUpdate = true; if (this.lo) { this.lo.count = b; this.lo.instanceMatrix.needsUpdate = true; } this.dirty = false;
+  }
+}
+let lodAt = null;
+function updateLOD() {
+  const c = camera.position; if (lodAt && dist2(c.x, c.z, lodAt[0], lodAt[1]) < 6 && !LODS.some(l => l.dirty)) return;
+  lodAt = [c.x, c.z]; for (const l of LODS) l.split(c.x, c.z, Q.lod);
 }
 const PMAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
 const PMAT2 = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide });
 const I = {};
+const PROPS = ['conifer', 'jungle', 'palm', 'fern', 'bush', 'berries', 'boulder', 'stone', 'stick', 'reed'];
 function propGeos() {
+  if (PROPS.every(wgeo)) { const o = {}; for (const k of PROPS) o[k] = wgeo(k); return o; }
   const bark = 0x8a6a4a, bark2 = 0x6a5038;
   const conifer = [part(G.cyl(.16, .34, 7, 7), bark, [0, 3.5, 0], null, null, bark2)];
   for (let i = 0; i < 5; i++) conifer.push(part(G.cone(2.5 - i * .42, 2.3, 8), i % 2 ? 0x3a7040 : 0x316338, [0, 3.4 + i * 1.45, 0], [0, i, 0], null, 0x234a2a));
@@ -496,11 +561,12 @@ function propGeos() {
 }
 function clearOf(x, z) { return dist2(x, z, ...POI.spawn) > 11 && dist2(x, z, ...POI.outpost) > 27 && dist2(x, z, ...POI.rex) > 14; }
 function buildProps() {
-  const g = propGeos(), r = rng(20261);
-  I.conifer = new Inst(g.conifer, PMAT, 520); I.jungle = new Inst(g.jungle, PMAT, 720); I.palm = new Inst(g.palm, PMAT2, 300);
-  I.fern = new Inst(g.fern, PMAT2, 950, false); I.bush = new Inst(g.bush, PMAT, 240); I.berries = new Inst(g.berries, PMAT, 240, false);
-  I.boulder = new Inst(g.boulder, PMAT, 330); I.stone = new Inst(g.stone, PMAT, 380, false); I.stick = new Inst(g.stick, PMAT, 380, false); I.reed = new Inst(g.reed, PMAT, 300, false);
-  I.amber = new Inst(new THREE.OctahedronGeometry(.26, 0), new THREE.MeshStandardMaterial({ color: 0xffa51f, emissive: 0xff7a00, emissiveIntensity: 1.3, roughness: .25, transparent: true, opacity: .92 }), 90, false);
+  const g = propGeos(), r = rng(20261), lo = k => g[k] === wgeo(k) ? wgeo(k + '_lo') : null, ag = wgeo('amber');
+  I.conifer = new Inst(g.conifer, PMAT, 520, true, lo('conifer')); I.jungle = new Inst(g.jungle, PMAT, 720, true, lo('jungle')); I.palm = new Inst(g.palm, PMAT2, 300, true, lo('palm'));
+  I.fern = new Inst(g.fern, PMAT2, 950, false, null, 1.6); I.bush = new Inst(g.bush, PMAT, 240, true, lo('bush')); I.berries = new Inst(g.berries, PMAT, 240, false, null, 1.6);
+  I.boulder = new Inst(g.boulder, PMAT, 330, true, lo('boulder')); I.stone = new Inst(g.stone, PMAT, 380, false, null, 1.3); I.stick = new Inst(g.stick, PMAT, 380, false, null, 1.3); I.reed = new Inst(g.reed, ag ? PMAT2 : PMAT, 300, false, null, 1.6);
+  // the Blender amber is already a tall crystal, the procedural one is stretched
+  I.amber = new Inst(ag || new THREE.OctahedronGeometry(.26, 0), new THREE.MeshStandardMaterial({ color: 0xffa51f, emissive: 0xff7a00, emissiveIntensity: 1.3, roughness: .25, transparent: true, opacity: .92 }), 90, false); I.amber.sy = ag ? 1 : 1.5;
   const P = () => [(r() - .5) * 690, (r() - .5) * 690];
   for (let n = 0; n < 9000; n++) {   // trees
     const [x, z] = P(), b = biome(x, z), h = hAt(x, z); if (!clearOf(x, z)) continue;
@@ -516,15 +582,17 @@ function buildProps() {
     if (q > .86 && q <= .93 || (b === 'rock' || b === 'volc') && q < .12) { const s = .7 + r() * 1.6, i = I.boulder.add(x, h - .2, z, r() * TAU, s, s * (.7 + r() * .5)); if (i >= 0) addNode({ t: 'rock', x, z, y: h, r: s * .85, i, alive: true, hp: 6, solid: true }); continue; }
     if (q > .78 && q <= .82) { const i = I.stone.add(x, h, z, r() * TAU, .8 + r() * .8); if (i >= 0) addNode({ t: 'stone', x, z, y: h, r: 0, i, alive: true }); continue; }
     if (q > .82 && q <= .86 && b !== 'volc') { const i = I.stick.add(x, h, z, r() * TAU, .8 + r() * .5); if (i >= 0) addNode({ t: 'stick', x, z, y: h, r: 0, i, alive: true }); continue; }
-    if (q > .2 && q < .212 || (b === 'volc' && q > .3 && q < .33)) { const i = I.amber.add(x, h + .45, z, r() * TAU, .8 + r() * .5, 1.5); if (i >= 0) addNode({ t: 'amber', x, z, y: h, r: 0, i, alive: true }); }
+    if (q > .2 && q < .212 || (b === 'volc' && q > .3 && q < .33)) { const ry = r() * TAU, s = .8 + r() * .5, i = I.amber.add(x, h + .45, z, ry, s, I.amber.sy === 1 ? s : 1.5); if (i >= 0) addNode({ t: 'amber', x, z, y: h, r: 0, i, alive: true }); }
   }
   // starter supplies around the camp so the first minutes are easy
   for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, d = 5 + (i % 4) * 2.5, x = POI.spawn[0] + Math.sin(a) * d, z = POI.spawn[1] - 6 + Math.cos(a) * d * .7, h = hAt(x, z), k = ['stone', 'stick', 'fern', 'stick'][i % 4]; if (h < .4) continue; const j = I[k].add(x, h, z, a, 1); if (j >= 0) addNode({ t: k, x, z, y: h, r: 0, i: j, alive: true }); }
   for (const k in I) I[k].m.instanceMatrix.needsUpdate = true;
   // giant bones
-  const bone = []; for (let i = 0; i < 8; i++) { const s = 1 - Math.abs(i - 3.5) * .09; bone.push(part(G.tor(2.6 * s, .16, PI), 0xe9e2d0, [0, 0, i * 1.3 - 4.5], [0, 0, 0], null, 0xb8ae96)); }
-  bone.push(part(G.cyl(.24, .2, 11, 6), 0xe9e2d0, [0, 2.5, 0], [PI / 2, 0, 0]), part(G.sph(1.2, 8, 6), 0xe9e2d0, [0, 1, 7.2], null, [.8, .8, 1.5], 0xb8ae96));
-  const bg = merge(bone);
+  const bg = wgeo('bones') || (() => {
+    const bone = []; for (let i = 0; i < 8; i++) { const s = 1 - Math.abs(i - 3.5) * .09; bone.push(part(G.tor(2.6 * s, .16, PI), 0xe9e2d0, [0, 0, i * 1.3 - 4.5], [0, 0, 0], null, 0xb8ae96)); }
+    bone.push(part(G.cyl(.24, .2, 11, 6), 0xe9e2d0, [0, 2.5, 0], [PI / 2, 0, 0]), part(G.sph(1.2, 8, 6), 0xe9e2d0, [0, 1, 7.2], null, [.8, .8, 1.5], 0xb8ae96));
+    return merge(bone);
+  })();
   [[POI.rex[0] + 16, POI.rex[1] + 9, 1], [POI.rex[0] - 20, POI.rex[1] - 12, 2.6], [-40, 232, .5], [120, 120, 4]].forEach(([x, z, ry]) => { const m = new THREE.Mesh(bg, PMAT); m.position.set(x, hAt(x, z) - .5, z); m.rotation.set(.08, ry, .12); m.castShadow = m.receiveShadow = true; scene.add(m); });
 }
 const NODE_INST = { tree: n => [I[n.k]], rock: () => [I.boulder], fern: () => [I.fern], bush: () => [I.berries], stone: () => [I.stone], stick: () => [I.stick], amber: () => [I.amber] };
@@ -724,6 +792,59 @@ function skinFn(sp, skin) {
     else if (amt && ny > -.3 && Math.sin(z * f + Math.sin(x * f * .7) * 1.3) > .5) out.lerp(s, amt);
   };
 }
+// ---------- the Blender dinosaurs: one skinned model per species. Its bones carry the names and rest turns of the
+// procedural rig's parts (body, neck0.., head, jaw, tail0.., hipL, knL...), so the walk cycle below drives either.
+const DG = {}, BIND = new THREE.Matrix4(), SKGEO = {};
+function makeBones(D, root) {
+  const B = {};
+  for (const j of D.joints) { const b = new THREE.Bone(); b.name = j.n; b.position.fromArray(j.l); b.rotation.x = b.userData.rx = j.rx; (j.par ? B[j.par] : root).add(b); B[j.n] = b; }
+  B.body.userData.y = B.body.position.y; return B;
+}
+function setupDinoModels() {
+  const A = ASSET.dinos; if (!A) return;
+  for (const nd of A.J.nodes) {
+    const key = nd.name.slice(4), m = A.meshes[key];
+    if (!nd.name.startsWith('RIG_') || !nd.extras || !SPECIES[key] || !m || m.skin === undefined) continue;
+    const rx = {}, J = {}; for (const q of nd.extras.rest_rx.split(',')) { const [n, v] = q.split(':'); rx[n] = +v; }
+    const joints = nd.extras.joints.split(';').map(q => { const [n, par, p] = q.split(':'); return J[n] = { n, par, p: p.split(',').map(Number), rx: rx[n] || 0 }; });
+    // joints come as rest positions in the model; every rest turn is about x, so a joint's turn is the sum down its chain
+    for (const j of joints) { const pa = J[j.par]; j.wx = (pa ? pa.wx : 0) + j.rx; if (!pa) { j.l = j.p; continue; } const dy = j.p[1] - pa.p[1], dz = j.p[2] - pa.p[2], c = Math.cos(pa.wx), sn = Math.sin(pa.wx); j.l = [j.p[0] - pa.p[0], dy * c + dz * sn, dz * c - dy * sn]; }
+    const D = { joints, order: A.J.skins[m.skin].joints.map(i => A.J.nodes[i].name), geo: {}, seatY: nd.extras.seat_y, mat: SPECIES[key].fly ? DMAT2 : DMAT };
+    for (const [k, n] of [['body', ''], ['lod1', '_lod1'], ['saddle', '_saddle'], ['crown', '_crown'], ['helm', '_helm']]) if (A.meshes[key + n]) D.geo[k] = A.meshes[key + n].g;
+    if (!D.geo.lod1) D.geo.lod1 = D.geo.body;
+    // bind matrices from the bones themselves, at rest with the model at the origin
+    const root = new THREE.Group(), B = makeBones(D, root); root.updateMatrixWorld(true);
+    if (D.order.some(n => !B[n])) continue;
+    D.inv = D.order.map(n => B[n].matrixWorld.clone().invert());
+    D.sphere = D.geo.body.boundingSphere.clone(); D.sphere.radius *= 1.3;
+    DG[key] = D;
+  }
+}
+// a shop skin repaints the skin of a model through its mask (r back vs belly, g stripe pattern, b keep, a baked shade)
+function skinGeo(key, part, skin) {
+  const g = DG[key].geo[part], k = SKINS[skin], M = g.userData._MASK; if (!k || !M) return g;
+  const id = key + '|' + part + '|' + skin; if (SKGEO[id]) return SKGEO[id];
+  const sp = SPECIES[key], C0 = g.attributes.color, P = g.attributes.position, n = P.count, C = new Float32Array(n * 3), lum = c => c.r * .2126 + c.g * .7152 + c.b * .0722;
+  const ka = new THREE.Color(k.a), kb = new THREE.Color(k.b), ks = new THREE.Color(k.s), oa = new THREE.Color(sp.col), ob = new THREE.Color(sp.belly), od = oa.clone().multiplyScalar(.42), amt = Math.min(1, sp.stripe * 2.4);
+  const dc = k.dots && k.dc.map(h => new THREE.Color(h)), q = k.dots ? k.dots / sp.br * .45 : 0;
+  for (let i = 0; i < n; i++) {
+    const r = C0.getX(i), gr = C0.getY(i), b = C0.getZ(i);
+    if (M[i * 4 + 2] > 127) { C[i * 3] = r; C[i * 3 + 1] = gr; C[i * 3 + 2] = b; continue; }
+    const back = M[i * 4] / 255, st = M[i * 4 + 1] / 255, ao = Math.max(.05, M[i * 4 + 3] / 255);
+    // keep the light and dark of the Blender paint (mottling, the ridge, eye rings) as a ratio to the plain colours
+    const det = clamp((r * .2126 + gr * .7152 + b * .0722) / Math.max(1e-4, lum(_ca.copy(ob).lerp(oa, back).lerp(od, st * amt)) * ao), .55, 1.45);
+    _c.copy(kb).lerp(ka, back);
+    if (dc) {   // polka dots: a ball in some cells of a grid, cut by the skin
+      const x = P.getX(i) * q, y = P.getY(i) * q, z = P.getZ(i) * q, ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), h = hash2(ix * 7 + iy * 13, iz), dx = x - ix - .5, dy = y - iy - .5, dz = z - iz - .5;
+      if (h > .55 && dx * dx + dy * dy + dz * dz < .17) _c.copy(dc[(h * 977 | 0) % dc.length]);
+    }
+    else _c.lerp(ks, st * .9);
+    _c.multiplyScalar(ao * det); C[i * 3] = _c.r; C[i * 3 + 1] = _c.g; C[i * 3 + 2] = _c.b;
+  }
+  const g2 = new THREE.BufferGeometry(); for (const a in g.attributes) g2.setAttribute(a, g.attributes[a]);
+  g2.setIndex(g.index); g2.setAttribute('color', new THREE.BufferAttribute(C, 3)); g2.boundingSphere = g.boundingSphere;
+  return SKGEO[id] = g2;
+}
 const PROTO = {};
 function dinoProto(key, skin, hat, saddle) {
   const id = [key, skin, hat, saddle].join('|'); if (PROTO[id]) return PROTO[id];
@@ -802,13 +923,25 @@ class Dino {
     this.hitR = Math.max(this.sp.br * 1.2, this.sp.bl * .34); this.reach = this.sp.bl * .55 + this.sp.hl + .9; this.build(); dinos.push(this);
   }
   build() {
-    if (this.root) scene.remove(this.root);
-    const p = dinoProto(this.key, this.tamed ? S.equip.skin : null, this.tamed ? S.equip.hat : null, this.saddle);
-    this.root = p.root.clone(); this.rig = {}; this.root.traverse(o => { if (o.name) this.rig[o.name] = o; }); this.hipY = p.hipY; this.hitY = this.sp.fly ? 0 : p.hipY;
+    if (this.root) { scene.remove(this.root); if (this.skel) this.skel.dispose(); }
+    const D = DG[this.key], skin = this.tamed ? S.equip.skin : null, hat = this.tamed ? S.equip.hat : null;
+    if (D) {   // the Blender model: fresh bones and a skeleton for this animal, geometry shared by the species
+      const root = this.root = new THREE.Group(), B = this.rig = makeBones(D, root), skel = this.skel = new THREE.Skeleton(D.order.map(n => B[n]), D.inv);
+      const mk = g => { const m = new THREE.SkinnedMesh(g, D.mat); m.bind(skel, BIND); m.boundingSphere = D.sphere; m.castShadow = true; root.add(m); return m; };
+      this.lods = [mk(skinGeo(this.key, 'body', skin)), mk(skinGeo(this.key, 'lod1', skin))]; this.extra = [];
+      if (this.saddle && D.geo.saddle) this.extra.push(mk(D.geo.saddle));
+      const hg = hat === 'h_crown' ? D.geo.crown : hat === 'h_helm' ? D.geo.helm : null; if (hg) this.extra.push(mk(hg));
+      this.lod = -1; this.setLod(0); this.hipY = B.body.userData.y; this.seatY = D.seatY;
+    } else {
+      const p = dinoProto(this.key, skin, hat, this.saddle);
+      this.root = p.root.clone(); this.rig = {}; this.root.traverse(o => { if (o.name) this.rig[o.name] = o; }); this.hipY = p.hipY;
+    }
+    this.hitY = this.sp.fly ? 0 : this.hipY;
     if (this.sp.boss) this.root.scale.setScalar(1); scene.add(this.root);
   }
+  setLod(i) { if (!this.lods || i === this.lod) return; this.lod = i; this.lods[0].visible = !i; this.lods[1].visible = !!i; for (const m of this.extra) m.visible = !i; }
   headPos(out) { return this.rig.head.getWorldPosition(out); }
-  seatPos(out) { return this.rig.body.localToWorld(out.set(0, this.sp.br * 1.02, 0)); }
+  seatPos(out) { return this.rig.body.localToWorld(out.set(0, this.seatY !== undefined ? this.seatY : this.sp.br * 1.02, 0)); }
   hurt(dmg, from, head) {
     if (!this.alive) return; if (head) dmg *= 2; this.hp -= dmg; this.jawT = .5;
     floatText(this.x, this.y + this.hitY + this.sp.br + .4, this.z, Math.round(dmg), head ? 'crit' : ''); puff(this.x, this.y + this.hitY, this.z, 0xb01818, 6, 2.5, 2, .5); sfxAt('hit', this.x, this.z);
@@ -841,6 +974,7 @@ class Dino {
   update(dt) {
     const sp = this.sp, dp = dist2(this.x, this.z, player.x, player.z);
     this.root.visible = dp < 210 || this.key === 'bronto';
+    if (this.lods && this.root.visible) this.setLod(dist2(this.x, this.z, camera.position.x, camera.position.z) > Q.lod * .55 + sp.bl * 5 ? 1 : 0);
     if (!this.alive) return this.dead(dt);
     if (dp > 230 && !this.tamed) return;
     if (sp.fly) return this.flyUpdate(dt, dp);
@@ -880,6 +1014,7 @@ class Dino {
     this.fa += this.sp.spd / this.fr * dt * (this.state === 'flee' ? 1.6 : 1); const nx = this.hx + Math.sin(this.fa) * this.fr, nz = this.hz + Math.cos(this.fa) * this.fr;
     this.yaw = Math.atan2(nx - this.x, nz - this.z); this.x = nx; this.z = nz; this.y = Math.max(hAt(nx, nz) + 12, this.alt + Math.sin(now * .3 + this.seed) * 5);
     const r = this.rig, f = Math.sin(now * 4.5 + this.seed) * .5; r.wingL.rotation.z = f; r.wingR.rotation.z = -f;
+    if (r.wtipL) { const f2 = Math.sin(now * 4.5 + this.seed - .8) * .35; r.wtipL.rotation.z = f2; r.wtipR.rotation.z = -f2; }
     this.root.position.set(this.x, this.y, this.z); this.root.rotation.set(0, this.yaw, -.35, 'YXZ');
   }
   dead(dt) {
@@ -888,7 +1023,7 @@ class Dino {
     r.rotation.z = lerp(r.rotation.z, 1.5, clamp(6 * dt, 0, 1)); r.position.y = this.y + Math.min(this.deadT, .5) * this.sp.br * .9;
     const gone = this.loot ? 150 : 3; if (this.deadT > gone) { r.scale.multiplyScalar(1 - 2.5 * dt); if (r.scale.x < .05) this.remove(); }
   }
-  remove() { scene.remove(this.root); const i = dinos.indexOf(this); if (i >= 0) dinos.splice(i, 1); if (!this.tamed && !this.noRespawn) spawnLater.push([now + (this.sp.boss ? 900 : 240), this.key, this.hx, this.hz]); if (focus === this) focus = null; }
+  remove() { scene.remove(this.root); if (this.skel) this.skel.dispose(); const i = dinos.indexOf(this); if (i >= 0) dinos.splice(i, 1); if (!this.tamed && !this.noRespawn) spawnLater.push([now + (this.sp.boss ? 900 : 240), this.key, this.hx, this.hz]); if (focus === this) focus = null; }
   animate(dt) {
     const r = this.rig, sp = this.sp, t = now + this.seed, leg = sp.leg;
     this.ph += this.v * dt * 2.3 / leg; const run = this.v / sp.spd, mv = clamp(run * 1.6, 0, 1.25), s = Math.sin(this.ph), c = Math.cos(this.ph), body = r.body;
@@ -1137,6 +1272,7 @@ const GHOST_OK = new THREE.MeshBasicMaterial({ color: 0x9be36a, transparent: tru
 const FLAME = new THREE.MeshBasicMaterial({ color: 0xffa02a });
 function pieceGeo(id) {
   if (BGEO[id]) return BGEO[id];
+  if (wgeo(id)) return BGEO[id] = wgeo(id);
   const w1 = 0xa8845a, w2 = 0x8a6a48, w3 = 0xb8946a, th = 0xc2a45c, p = [];
   if (id === 'floor') { for (let i = 0; i < 6; i++) p.push(part(G.box(.48, .12, 3), i % 2 ? w1 : w3, [-1.25 + i * .5, -.06, 0])); for (const [x, z] of [[-1.35, -1.35], [1.35, -1.35], [-1.35, 1.35], [1.35, 1.35]]) p.push(part(G.cyl(.11, .13, 2.4, 6), w2, [x, -1.25, z])); p.push(part(G.box(3, .12, .14), w2, [0, -.18, -1.4]), part(G.box(3, .12, .14), w2, [0, -.18, 1.4])); }
   if (id === 'wall' || id === 'door') { for (let i = 0; i < 10; i++) { const x = -1.35 + i * .3; if (id === 'door' && i > 2 && i < 7) { p.push(part(G.cyl(.075, .075, .55, 6), i % 2 ? w1 : w3, [x, 2.5, 0])); continue; } p.push(part(G.cyl(.07, .085, 2.8 + (i % 3) * .06, 6), i % 2 ? w1 : w3, [x, 1.4, 0])); } p.push(part(G.box(3, .1, .2), w2, [0, 2.3, 0])); if (id === 'wall') p.push(part(G.box(3, .1, .2), w2, [0, .6, 0])); }
@@ -1214,23 +1350,23 @@ function ringPath(fx, fz, tx, tz) {
 }
 function buildOutpost() {
   const o = outpost, g = o.gate; o.y = hAt(o.x, o.z); const w1 = 0xa58462, w2 = 0x86684a, red = 0xc23a2e;
-  const log = merge([part(G.cyl(.25, .29, 4.4, 6), w1, [0, 2.2, 0], null, null, w2), part(G.cone(.25, .6, 6), 0xc9b78a, [0, 4.7, 0])]);
+  const log = wgeo('log') || merge([part(G.cyl(.25, .29, 4.4, 6), w1, [0, 2.2, 0], null, null, w2), part(G.cone(.25, .6, 6), 0xc9b78a, [0, 4.7, 0])]);
   const n = 190, ring = new Inst(log, PMAT, n);
   for (let i = 0; i < n; i++) { const a = i / n * TAU; if (Math.abs(angDiff(o.ga, a)) < o.gap) continue; const x = o.x + Math.sin(a) * o.R, z = o.z + Math.cos(a) * o.R; ring.add(x, hAt(x, z) - .4, z, a * 7, 1, .9 + hash2(i, 3) * .25); }
   ring.m.instanceMatrix.needsUpdate = true;
   g.x = o.x + Math.sin(o.ga) * o.R; g.z = o.z + Math.cos(o.ga) * o.R; g.y = hAt(g.x, g.z);
   const gp = []; for (let i = 0; i < 12; i++) gp.push(part(G.cyl(.2, .22, 3.8, 6), i % 2 ? w1 : 0x8a6a45, [0, 1.9, -3.1 + i * .56])); gp.push(part(G.box(.3, .3, 6.8), w2, [.2, 2.9, 0]), part(G.box(.3, .3, 6.8), w2, [.2, 1, 0]), part(G.sph(.5, 8, 6), 0xe9e2d0, [-.35, 3.2, 0], null, [.9, 1, .8]));
-  g.m = new THREE.Mesh(merge(gp), PMAT); g.m.position.set(g.x, g.y - .2, g.z); g.m.castShadow = true; scene.add(g.m);
+  g.m = new THREE.Mesh(wgeo('gate') || merge(gp), PMAT); g.m.position.set(g.x, g.y - .2, g.z); g.m.castShadow = true; scene.add(g.m);
   // huts, totem, platforms
-  const hut = merge([part(G.cyl(2.3, 2.5, 2.2, 10), 0xb89a6a, [0, 1.1, 0], null, null, 0x8a6a45), part(G.cone(3.1, 2.6, 10), 0xc2a45c, [0, 3.5, 0], null, null, 0x8a7030), part(G.box(.9, 1.6, .2), 0x2a2018, [0, .8, 2.42])]);
+  const hut = wgeo('hut') || merge([part(G.cyl(2.3, 2.5, 2.2, 10), 0xb89a6a, [0, 1.1, 0], null, null, 0x8a6a45), part(G.cone(3.1, 2.6, 10), 0xc2a45c, [0, 3.5, 0], null, null, 0x8a7030), part(G.box(.9, 1.6, .2), 0x2a2018, [0, .8, 2.42])]);
   for (const [a, d, ry] of [[1.2, 9.5, -1.9], [2.6, 10, -.5], [.1, 10.5, PI]]) { const x = o.x + Math.sin(a) * d, z = o.z + Math.cos(a) * d, m = new THREE.Mesh(hut, PMAT); m.position.set(x, hAt(x, z) - .1, z); m.rotation.y = ry; m.castShadow = m.receiveShadow = true; scene.add(m); addNode({ t: 'hut', x, z, y: o.y, r: 2.5, alive: true, solid: true }); }
   const tp = [part(G.cyl(.5, .6, 1.3, 8), red, [0, .65, 0]), part(G.box(1.1, .9, 1), 0xe9e2d0, [0, 1.7, 0]), part(G.cyl(.5, .5, 1.2, 8), 0x2a2420, [0, 2.7, 0]), part(G.box(3.2, .5, .25), red, [0, 3.2, 0]), part(G.sph(.6, 8, 6), 0xe9e2d0, [0, 3.9, 0], null, [.85, 1, 1.2]), part(G.cone(.2, 1, 5), 0xe9e2d0, [.5, 4.5, 0], [0, 0, -.5]), part(G.cone(.2, 1, 5), 0xe9e2d0, [-.5, 4.5, 0], [0, 0, .5])];
   for (const s of [-1, 1]) tp.push(part(G.sph(.12, 6, 5), 0xffb02e, [s * .25, 1.8, .5]));
-  const tm = new THREE.Mesh(merge(tp), PMAT); tm.position.set(o.x, o.y, o.z); tm.rotation.y = o.ga; tm.castShadow = true; scene.add(tm); addNode({ t: 'hut', x: o.x, z: o.z, y: o.y, r: .7, alive: true, solid: true });
-  const plat = merge([part(G.box(2.6, .16, 2.6), w1, [0, 2.9, 0]), ...[[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]].map(([x, z]) => part(G.cyl(.12, .14, 3.2, 6), w2, [x, 1.4, z]))]);
+  const tm = new THREE.Mesh(wgeo('totem') || merge(tp), PMAT); tm.position.set(o.x, o.y, o.z); tm.rotation.y = o.ga; tm.castShadow = true; scene.add(tm); addNode({ t: 'hut', x: o.x, z: o.z, y: o.y, r: .7, alive: true, solid: true });
+  const plat = wgeo('plat') || merge([part(G.box(2.6, .16, 2.6), w1, [0, 2.9, 0]), ...[[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]].map(([x, z]) => part(G.cyl(.12, .14, 3.2, 6), w2, [x, 1.4, z]))]);
   o.plats = [o.ga - .55, o.ga + .55].map(a => { const x = o.x + Math.sin(a) * (o.R - 2.2), z = o.z + Math.cos(a) * (o.R - 2.2), m = new THREE.Mesh(plat, PMAT); m.position.set(x, hAt(x, z), z); m.rotation.y = a; m.castShadow = true; scene.add(m); return [x, z]; });
-  const bm = new THREE.MeshStandardMaterial({ color: S.flags.outpost ? 0xffb02e : red, roughness: .8, side: THREE.DoubleSide });
-  for (let i = 0; i < 6; i++) { const a = o.ga + .35 + i * (TAU - .7) / 5, x = o.x + Math.sin(a) * (o.R + .1), z = o.z + Math.cos(a) * (o.R + .1), b = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.9), bm); b.position.set(x, hAt(x, z) + 5.6, z); b.rotation.y = a; scene.add(b); o.banners.push(b); const pole = new THREE.Mesh(G.cyl(.05, .05, 2.6, 5), PMAT); pole.position.set(x, hAt(x, z) + 5.4, z); scene.add(pole); }
+  const bg = wgeo('banner'), bm = new THREE.MeshStandardMaterial({ color: S.flags.outpost ? 0xffb02e : red, roughness: .8, side: THREE.DoubleSide, vertexColors: !!bg });
+  for (let i = 0; i < 6; i++) { const a = o.ga + .35 + i * (TAU - .7) / 5, x = o.x + Math.sin(a) * (o.R + .1), z = o.z + Math.cos(a) * (o.R + .1), b = new THREE.Mesh(bg || new THREE.PlaneGeometry(1.1, 1.9), bm); b.position.set(x, hAt(x, z) + 5.6, z); b.rotation.y = a; scene.add(b); o.banners.push(b); const pole = new THREE.Mesh(G.cyl(.05, .05, 2.6, 5), PMAT); pole.position.set(x, hAt(x, z) + 5.4, z); scene.add(pole); }
   o.bm = bm;
   for (const a of [o.ga + 1.6, o.ga - 1.6]) { const x = o.x + Math.sin(a) * 6, z = o.z + Math.cos(a) * 6; addBuild({ t: 'fire', x, y: hAt(x, z), z, r: 0, fixed: true }); }
   if (S.flags.outpost) { g.alive = false; g.m.visible = false; return; }
@@ -1520,6 +1656,7 @@ function applyQuality() {
   Q = QUAL[S.opt.q] || QUAL.med; prScale = 1;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, Q.pr)); scene.fog.far = Q.far; setShadows(); buildGrass();
   for (const k of ['conifer', 'jungle', 'palm', 'bush', 'boulder']) if (I[k]) I[k].m.castShadow = true;
+  lodAt = null;   // the detail distance may have changed
 }
 function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 function startPlay(first) {
@@ -1544,7 +1681,7 @@ function tick(dt) {
     updateDinos(dt); updateFires(dt);
   }
   const keep = S.time; if (mode === 'title' || mode === 'creator') S.time = .43;
-  updateParticles(dt); updateSky(dt, camera.position.x, p.y, camera.position.z); updateGrass(); S.time = keep;
+  updateParticles(dt); updateSky(dt, camera.position.x, p.y, camera.position.z); updateGrass(); updateLOD(); S.time = keep;
   if (!window.__skipRender) renderer.render(scene, camera);
 }
 let last = 0;
@@ -1555,7 +1692,7 @@ function frame(t) {
   // drop resolution a notch when the frame rate sags, raise it back when there is room
   fpsAcc += dt; fpsN++; if (fpsAcc > 2.5) { const fps = fpsN / fpsAcc; fpsAcc = fpsN = 0; const max = Math.min(devicePixelRatio || 1, Q.pr); if (fps < 30 && prScale > .55) prScale *= .85; else if (fps > 55 && prScale < 1) prScale = Math.min(1, prScale * 1.1); renderer.setPixelRatio(max * prScale); }
 }
-function boot() {
+async function boot() {
   const cv = $('#gl');
   renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .82; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1563,6 +1700,7 @@ function boot() {
   camera = new THREE.PerspectiveCamera(62, 1, .12, 2400); scene.add(camera);
   if (!S.opt.q) S.opt.q = (matchMedia('(pointer:coarse)').matches || innerWidth < 800) ? 'low' : 'med';
   Q = QUAL[S.opt.q];
+  await loadAssets(); setupDinoModels();
   buildTerrain(); buildWater(); buildSky(); buildProps(); buildMap(); initParticles();
   if (S.pos && S.created) { player.x = S.pos[0]; player.z = S.pos[1]; }
   player.y = hAt(player.x, player.z);
@@ -1571,11 +1709,11 @@ function boot() {
   // a first camp so the shore does not feel empty
   if (!S.builds.some(b => b.t === 'fire')) { const x = POI.spawn[0] + 2.5, z = POI.spawn[1] - 3; addBuild({ t: 'fire', x, y: hAt(x, z), z, r: 0, fixed: true }); }
   $('#loading').hidden = true; $('#title').hidden = false; $('#tPlay').textContent = S.created ? 'Continue' : 'Play'; $('#tNew').hidden = !S.created; mode = 'title';
-  window.amberwild = { get S() { return S; }, player, dinos, npcs, outpost, tick, startPlay, openCreator, closeCreator, openPanel, closePanel, setBuild, Dino, hAt, POI, camera, get mode() { return mode; }, keys, inp, setSlot, eat, shoot, findNear, SPECIES, QUESTS, openWheel, respawn, craft, gain, addAmber, builds, renderer, scene };
+  window.amberwild = { get S() { return S; }, player, dinos, npcs, outpost, tick, startPlay, openCreator, closeCreator, openPanel, closePanel, setBuild, Dino, hAt, POI, camera, get mode() { return mode; }, keys, inp, setSlot, eat, shoot, findNear, SPECIES, QUESTS, openWheel, respawn, craft, gain, addAmber, builds, renderer, scene, ASSET, DG, I };
   requestAnimationFrame(frame);
 }
 cv_ready();
-function cv_ready() { setTimeout(() => { try { boot(); } catch (e) { console.error(e); $('#loadT').textContent = 'Could not start: ' + e.message; } }, 30); }
+function cv_ready() { setTimeout(() => boot().catch(e => { console.error(e); $('#loadT').textContent = 'Could not start: ' + e.message; }), 30); }
 
 </script>
 
