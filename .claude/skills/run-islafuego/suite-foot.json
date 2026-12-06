@@ -1,0 +1,17 @@
+[
+ {
+  "eval": "@.claude/skills/run-islafuego/bots.js"
+ },
+ {
+  "eval": "JSON.stringify(botFoot('hats', R => R.thieves))"
+ },
+ {
+  "eval": "JSON.stringify(botFoot('raptors', R => R.raps))"
+ },
+ {
+  "eval": "JSON.stringify(botPoints('eggs', R => R.eggs, 36, {boost: true}))"
+ },
+ {
+  "eval": "JSON.stringify(botPoints('storm', R => R.cubes, 30, {boost: true}))"
+ }
+]
