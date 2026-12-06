@@ -162,22 +162,52 @@ const SKINS = [0xe8c2a0, 0xd9a97f, 0xb67c52, 0x8a5a37, 0xf0d2b8, 0xc98f63];
 const SHIRTS = [0x2c6f8a, 0xc4552f, 0xf0e6d2, 0x2f7d4f, 0x6a4c93, 0xd9a441, 0x2b3a55, 0xe07a5f];
 const PANTS = [0x22282f, 0x37465c, 0x5a4a3a, 0x2f3b32, 0x6b6f76, 0x1b1e24];
 
+// 20 party archetypes from the reference image (mirrored in tools/make_characters.py for Blender).
+export const ARCHETYPES = {
+  rich_guy:    { skin: 0xf0d2b8, shirt: 0x1a1a1a, pants: 0x1a1a1a, hair: 0x3a2a18, accessory: 'chains' },
+  angry_guy:   { skin: 0xb67c52, shirt: 0x1a1a1a, pants: 0x1a1a1a, hair: 0x1a1a1a, accessory: 'hood' },
+  party_girl:  { skin: 0xf0d2b8, shirt: 0xc62828, pants: 0xc62828, hair: 0x5a3a20, accessory: 'cup' },
+  drunk_guy:   { skin: 0xd9a97f, shirt: 0xf0e6d2, pants: 0x37465c, hair: 0x5a4a3a, accessory: 'bottle' },
+  cool_guy:    { skin: 0x8a5a37, shirt: 0x1a1a1a, pants: 0x1a1a1a, hair: 0x0a0a0a, accessory: 'sunglasses' },
+  dj:          { skin: 0xd9a97f, shirt: 0x1a1a1a, pants: 0x1a1a1a, hair: 0x2a1c14, accessory: 'headphones' },
+  fighter_girl: { skin: 0xf0d2b8, shirt: 0x1a1a1a, pants: 0x1a1a1a, hair: 0x1a1a1a, crop: true },
+  crying_girl: { skin: 0xf0d2b8, shirt: 0xf0f0f0, pants: 0xf0f0f0, hair: 0x8a6a40, accessory: 'coverface' },
+  funny_guy:   { skin: 0xd9a97f, shirt: 0xf0f0f0, pants: 0x2f3b32, hair: 0x3a2a18, accessory: 'cup' },
+  calm_one:    { skin: 0xb67c52, shirt: 0x8a8a8a, pants: 0x37465c, hair: 0x2a1c14 },
+  tough_guy:   { skin: 0xd9a97f, shirtless: true, pants: 0x1a1a1a, hair: 0x1a1a1a, accessory: 'tattoo' },
+  victim:      { skin: 0xf0d2b8, shirt: 0xf0f0f0, pants: 0x1a1a1a, hair: 0x5a3a20, accessory: 'handsup' },
+  sneaky_guy:  { skin: 0xb67c52, shirt: 0x1a1a1a, pants: 0x1a1a1a, hair: 0x1a1a1a, accessory: 'hoodcup' },
+  jealous_guy: { skin: 0xd9a97f, shirt: 0x1a1a1a, pants: 0x1a1a1a, hair: 0x2a1c14, accessory: 'point' },
+  baddie:      { skin: 0xc98f63, shirt: 0x0a0a0a, pants: 0x0a0a0a, hair: 0x1a1a1a, accessory: 'sunglasses' },
+  dancer:      { skin: 0xf0d2b8, shirt: 0xc0c0c8, pants: 0x1a1a2a, hair: 0x8a6a40 },
+  street_guy:  { skin: 0x8a5a37, shirt: 0x1a1a1a, pants: 0x1a1a1a, hair: 0x1a1a1a, accessory: 'cap' },
+  sleeper:     { skin: 0xd9a97f, shirt: 0x2a2a3a, pants: 0x2a2a3a, hair: 0x2a1c14, accessory: 'cup' },
+  gamer:       { skin: 0xf0d2b8, shirt: 0x1a1a1a, pants: 0x1a1a1a, hair: 0x2a1c14, accessory: 'headphones' },
+  chiller:     { skin: 0xb67c52, shirt: 0xf0f0f0, pants: 0x37465c, hair: 0x3a2a18, accessory: 'sunglasscup' },
+};
+export const ARCHETYPE_KEYS = Object.keys(ARCHETYPES);
+
 export function makePerson(look = {}) {
+  // resolve archetype
+  if (look.archetype && ARCHETYPES[look.archetype]) look = { ...ARCHETYPES[look.archetype], ...look };
+
   const g = new THREE.Group();
   const skin = mat(look.skin || SKINS[Math.floor(Math.random() * SKINS.length)], { rough: 0.85 });
-  const shirt = mat(look.shirt || SHIRTS[Math.floor(Math.random() * SHIRTS.length)], { rough: 0.9 });
+  const shirtCol = look.shirtless ? null : (look.shirt || SHIRTS[Math.floor(Math.random() * SHIRTS.length)]);
+  const shirt = shirtCol ? mat(shirtCol, { rough: 0.9, metal: look.metal ? 0.6 : 0.15 }) : skin;
   const pants = mat(look.pants || PANTS[Math.floor(Math.random() * PANTS.length)], { rough: 0.95 });
   const hair = mat(look.hair || 0x2a1c14, { rough: 1 });
   const shoe = mat(0x181818, { rough: 1 });
+  const crop = !!look.crop;
 
-  const torso = box(0.38, 0.52, 0.24, 0, 1.16, 0, shirt);
+  const torso = box(0.38, crop ? 0.34 : 0.52, 0.24, 0, crop ? 1.07 : 1.16, 0, look.shirtless ? skin : shirt);
   g.add(torso);
-  g.add(box(0.2, 0.12, 0.2, 0, 1.44, 0, skin));
+  g.add(box(0.13, 0.08, 0.13, 0, 1.40, 0, skin));
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 10, 8), skin);
   head.position.set(0, 1.6, 0);
   head.castShadow = true;
   g.add(head);
-  g.add(box(0.27, 0.09, 0.26, 0, 1.68, -0.01, hair));
+  if (look.hairStyle !== 'cap') g.add(box(0.27, 0.09, 0.26, 0, 1.68, -0.01, hair));
 
   const limbs = {};
   for (const s of [-1, 1]) {
@@ -189,11 +219,69 @@ export function makePerson(look = {}) {
     limbs[s < 0 ? 'legL' : 'legR'] = leg;
 
     const arm = new THREE.Group();
-    arm.position.set(s * 0.245, 1.38, 0);
-    arm.add(box(0.11, 0.6, 0.13, 0, -0.3, 0, shirt));
+    arm.position.set(s * 0.245, crop ? 1.28 : 1.38, 0);
+    arm.add(box(0.11, 0.6, 0.13, 0, -0.3, 0, look.shirtless ? skin : shirt));
     arm.add(box(0.09, 0.14, 0.13, 0, -0.64, 0, skin));
     g.add(arm);
     limbs[s < 0 ? 'armL' : 'armR'] = arm;
+  }
+
+  // ---- accessories ----
+  const acc = look.accessory;
+  if (acc === 'chains') {
+    const gold = mat(0xffd700, { rough: 0.3, metal: 0.9, emissive: 0x8a7000, ei: 0.4 });
+    g.add(box(0.32, 0.03, 0.04, 0, 1.28, 0.08, gold));
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), gold)).position?.set(0, 1.24, 0.12);
+  }
+  if (acc === 'hood' || acc === 'hoodcup') {
+    const hood = mat(look.shirt || 0x1a1a1a, { rough: 0.95 });
+    g.add(box(0.42, 0.42, 0.2, 0, 0.02, 1.56, hood));
+  }
+  if (acc === 'cup' || acc === 'hoodcup' || acc === 'sunglasscup') {
+    const redCup = mat(0xd32f2f, { rough: 0.5 });
+    const cup = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.1, 8), redCup);
+    cup.position.set(0.245, 0.72, 0); g.add(cup);
+  }
+  if (acc === 'bottle') {
+    const bot = mat(0x2d4a2d, { rough: 0.3, metal: 0.2 });
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.16, 8), bot);
+    b.position.set(0.245, 0.84, 0); g.add(b);
+  }
+  if (acc === 'sunglasses' || acc === 'sunglasscup') {
+    const sgl = mat(0x0a0a0a, { rough: 0.05, metal: 0.3 });
+    g.add(box(0.1, 0.04, 0.06, 0.07, -0.1, 1.6, sgl));
+    g.add(box(0.1, 0.04, 0.06, -0.07, -0.1, 1.6, sgl));
+    g.add(box(0.04, 0.02, 0.02, 0, -0.1, 1.6, sgl));
+  }
+  if (acc === 'headphones') {
+    const hband = mat(0x1a1a1a, { rough: 0.5 });
+    g.add(box(0.3, 0.06, 0.04, 0, -0.02, 1.78, hband));
+    g.add(box(0.12, 0.1, 0.14, 0.14, -0.04, 1.6, hband));
+    g.add(box(0.12, 0.1, 0.14, -0.14, -0.04, 1.6, hband));
+  }
+  if (acc === 'cap') {
+    const capM = mat(look.shirt || 0x1a1a1a, { rough: 0.8 });
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.1, 10), capM);
+    cap.position.set(0, 1.76, 0); g.add(cap);
+    g.add(box(0.24, 0.14, 0.03, 0, -0.1, 1.73, capM));
+  }
+  if (acc === 'tattoo') {
+    const ink = mat(0x1a1a2a, { rough: 0.9 });
+    g.add(box(0.115, 0.3, 0.135, 0.245, 0.95, 0, ink));
+    g.add(box(0.115, 0.3, 0.135, -0.245, 0.95, 0, ink));
+  }
+  if (acc === 'coverface') {
+    g.add(box(0.12, 0.04, 0.1, 0.09, -0.12, 1.58, skin));
+    g.add(box(0.12, 0.04, 0.1, -0.09, -0.12, 1.58, skin));
+  }
+  if (acc === 'handsup') {
+    g.add(box(0.1, 0.1, 0.14, 0.2, 0, 1.5, skin));
+    g.add(box(0.1, 0.1, 0.14, -0.2, 0, 1.5, skin));
+  }
+  if (acc === 'point') {
+    const pa = box(0.11, 0.13, 0.5, 0.245, 0.3, 1.2, shirt);
+    g.add(pa);
+    g.add(box(0.09, 0.1, 0.06, 0.245, 0.55, 1.2, skin));
   }
 
   if (look.cop) {

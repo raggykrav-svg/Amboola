@@ -1,7 +1,7 @@
 // People: pedestrians, drivers, cops, and the kick.
 import * as THREE from 'three';
 import { G, clamp, rand, pick, dist2 } from './state.js';
-import { makePerson, mat } from './models.js';
+import { makePerson, mat, ARCHETYPE_KEYS } from './models.js';
 
 let nextId = 1;
 const MAX_PEDS = () => (G.crowd === 'high' ? 26 : 12);
@@ -22,7 +22,7 @@ export class Ped {
     this.spin = 0;
     this.deadTimer = 0;
     this.kickCooldown = 0;
-    const look = opts.look || (this.cop ? { cop: true } : {});
+    const look = opts.look || (this.cop ? { cop: true } : { archetype: ARCHETYPE_KEYS[Math.floor(Math.random() * ARCHETYPE_KEYS.length)] });
     const m = makePerson(look);
     this.group = m.group;
     this.limbs = m.limbs;
