@@ -50,7 +50,7 @@ kbd{font-family:var(--display);font-weight:800;background:var(--amber);color:var
 .bar{display:flex;align-items:center;gap:6px} .bar span{font-family:var(--display);font-weight:800;font-size:11px;width:38px;letter-spacing:.08em;color:var(--bone)}
 .bar .t{flex:1;height:9px;background:rgba(0,0,0,.55);border:1px solid var(--line);transform:skewX(-14deg)} .bar .t b{display:block;height:100%}
 .bar em{font-style:normal;font-family:var(--display);font-weight:800;width:24px;text-align:right;font-variant-numeric:tabular-nums}
-#bHp b{background:var(--blood)} #bWa b{background:var(--water)} #bFo b{background:var(--amber)} #bSt .t{height:4px} #bSt b{background:var(--bone)}
+#bHp b{background:var(--blood)} #bWa b{background:var(--water)} #bFo b{background:var(--amber)} #bSt .t{height:4px} #bSt b{background:var(--bone)} #bSt.tired b{background:var(--blood)}
 #toasts{right:max(16px,env(safe-area-inset-right,0px));top:30%;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
 .toast{background:var(--glass);border-right:3px solid var(--dim);padding:4px 10px;font-weight:500;transition:opacity .4s,transform .4s;font-size:13px}
 .toast.gain{border-color:var(--fern)} .toast.bad{border-color:var(--blood)} .toast.amber{border-color:var(--amber);color:var(--amber)} .toast.out{opacity:0;transform:translateX(20px)}
@@ -983,7 +983,7 @@ class Dino {
   update(dt) {
     const sp = this.sp, dp = dist2(this.x, this.z, player.x, player.z);
     this.root.visible = dp < 210 || this.key === 'bronto';
-    if (this.lods && this.root.visible) this.setLod(dist2(this.x, this.z, camera.position.x, camera.position.z) > Q.lod * .55 + sp.bl * 5 ? 1 : 0);
+    if (this.lods && this.root.visible) this.setLod(dist2(this.x, this.z, camera.position.x, camera.position.z) > Q.lod * .55 + sp.bl * 5 + (this.lod ? -3 : 3) ? 1 : 0);
     if (!this.alive) return this.dead(dt);
     if (dp > 230 && !this.tamed) return;
     if (sp.fly) return this.flyUpdate(dt, dp);
@@ -1071,7 +1071,7 @@ function codex(k, f) { const c = S.codex[k] || (S.codex[k] = { seen: 1, kills: 0
 
 // ===== 05-player.js =====
 // ---------- the player: movement, camera, tools, bow, riding, interaction
-const player = { x: POI.spawn[0], y: 2, z: POI.spawn[1], vy: 0, yaw: PI, cy: PI, cp: .22, ground: true, stam: 100, slot: 0, act: null, actT: 0, actDur: .45, hitDone: true, draw: 0, drawing: false, mount: null, emote: null, alive: true, foe: null, foeT: 0, fp: false, swim: false, sneak: false, hurtT: 0, hitR: .4, hitY: 1, near: null, nearF: null, stepT: 0, v: 0, human: null, build: false, name: 'You' };
+const player = { x: POI.spawn[0], y: 2, z: POI.spawn[1], vy: 0, yaw: PI, cy: PI, cp: .22, ground: true, stam: 100, slot: 0, act: null, actT: 0, actDur: .45, hitDone: true, draw: 0, drawing: false, mount: null, emote: null, alive: true, foe: null, foeT: 0, fp: false, swim: false, sneak: false, hurtT: 0, hitR: .4, hitY: 1, near: null, nearF: null, stepT: 0, v: 0, av: 0, winded: false, human: null, build: false, name: 'You' };
 const SLOTS = ['hands', 'axe', 'spear', 'bow'];
 player.hurt = function (dmg, from) {
   if (!this.alive || mode !== 'play') return; dmg *= S.tools.armor ? .7 : 1; if (this.mount) dmg *= .8;
@@ -1177,7 +1177,8 @@ function updatePlayer(dt) {
   let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - inp.jy, r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + inp.jx;
   const il = Math.hypot(f, r); if (il > 1) { f /= il; r /= il; } const moving = il > .12;
   if (moving && p.emote) p.emote = null;
-  const sprint = (keys.ShiftLeft || keys.ShiftRight || (inp.touch && il > .92)) && moving && p.stam > 1 && !p.drawing;
+  if (p.stam <= 1) p.winded = true; else if (p.stam >= 30) p.winded = false;   // out of breath: no sprint until stamina is back to 30
+  const sprint = (keys.ShiftLeft || keys.ShiftRight || (inp.touch && il > .92)) && moving && !p.winded && !p.drawing;
   p.sneak = !!(keys.ControlLeft || keys.KeyC) && !m && !p.swim;
   const mvx = fwdX() * f - fwdZ() * r, mvz = fwdZ() * f + fwdX() * r;
   if (m) {
@@ -1239,7 +1240,8 @@ function updatePlayer(dt) {
   // pose
   h.setHeld(p.build ? 'hammer' : p.act === 'eat' ? 'food' : tool === 'hands' ? null : tool);
   h.root.position.set(p.x, p.y, p.z); h.root.rotation.y = p.yaw; h.root.visible = !p.fp;
-  h.pose(dt, { move: m ? 0 : p.v, sneak: p.sneak, air: !p.ground && !p.swim && !m, swim: p.swim, ride: !!m, act: p.act, k: p.actT / p.actDur, draw: p.drawing ? Math.max(.05, p.draw) : 0, pitch: p.cp * .8, emote: p.emote });
+  p.av = lerp(p.av, m ? 0 : p.v, clamp(12 * dt, 0, 1));   // stride speed eases between walk, run and sprint
+  h.pose(dt, { move: p.av, sneak: p.sneak, air: !p.ground && !p.swim && !m, swim: p.swim, ride: !!m, act: p.act, k: p.actT / p.actDur, draw: p.drawing ? Math.max(.05, p.draw) : 0, pitch: p.cp * .8, emote: p.emote });
 }
 function updateCamera(dt) {
   const p = player, m = p.mount, cp = Math.cos(p.cp), fx = fwdX() * cp, fy = -Math.sin(p.cp), fz = fwdZ() * cp;
@@ -1489,7 +1491,7 @@ function renderBuildBar() { $('#buildbar').innerHTML = PIECES.map((p, i) => `<bu
 const mini = { c: null, x: null };
 function updateHud(dt) {
   const set = (id, v, max = 100) => { const e = $(id); e.querySelector('b').style.width = clamp(v / max * 100, 0, 100) + '%'; e.querySelector('em').textContent = id === '#bSt' ? '' : Math.ceil(v); };
-  set('#bHp', S.hp); set('#bWa', S.water); set('#bFo', S.food); set('#bSt', player.stam);
+  set('#bHp', S.hp); set('#bWa', S.water); set('#bFo', S.food); set('#bSt', player.stam); $('#bSt').classList.toggle('tired', player.winded);
   const h = (S.time * 24) | 0, m = ((S.time * 24 % 1) * 60) | 0; $('#clock').textContent = `DAY ${S.day} · ${String(h).padStart(2, 0)}:${String(m - m % 10).padStart(2, 0)}`;
   const hu = $('#hurt'); if (+hu.style.opacity > 0 && player.hurtT <= 0) hu.style.opacity = S.hp < 25 ? .35 : 0;
   // prompts
