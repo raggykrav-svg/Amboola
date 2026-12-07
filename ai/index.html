@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Amboola AI</title>
+<meta name="claude:search" content="Amboola AI is a chat app with a red and black look where you sign in, pick what you are interested in (reading, planning, discovering) and chat with an AI assistant. It has a chat history sidebar, a picture button in the bottom-left corner to search and connect apps like Gmail or Spotify, and a settings button that shows 5-hour and weekly usage limits. It resembles AI chatbot apps such as ChatGPT or Claude.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Chat with Amboola, an AI that helps you read, plan and discover.">
+<meta name="theme-color" content="#0a0a0b">
+<meta property="og:title" content="Amboola AI">
+<meta property="og:description" content="Chat with Amboola, an AI that helps you read, plan and discover.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://raggykrav-svg.github.io/Amboola/ai/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Sora:wght@600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="mark-fill" cx="34%" cy="28%" r="80%">
+      <stop offset="0" stop-color="#ff5c6b"/>
+      <stop offset=".55" stop-color="#e5132b"/>
+      <stop offset="1" stop-color="#8c0918"/>
+    </radialGradient>
+    <symbol id="mark" viewBox="0 0 48 48">
+      <circle cx="24" cy="24" r="22" fill="url(#mark-fill)"/>
+      <path d="M14.5 34.5 24 13l9.5 21.5" fill="none" stroke="#0a0a0b" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="24" cy="28.4" r="2.9" fill="#0a0a0b"/>
+    </symbol>
+    <symbol id="i-apps" viewBox="0 0 24 24">
+      <rect x="3" y="3" width="7.6" height="7.6" rx="2.2" fill="currentColor"/>
+      <rect x="13.4" y="3" width="7.6" height="7.6" rx="2.2" fill="currentColor" opacity=".5"/>
+      <rect x="3" y="13.4" width="7.6" height="7.6" rx="2.2" fill="currentColor" opacity=".5"/>
+      <path d="M17.2 13.6v7.2M13.6 17.2h7.2" stroke="#ff3347" stroke-width="2.4" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+      <path d="M9.81 4.93L10.01 2.2L13.99 2.2L14.19 4.93A7.4 7.4 0 0 1 15.45 5.45L17.53 3.67L20.33 6.47L18.55 8.55A7.4 7.4 0 0 1 19.07 9.81L21.8 10.01L21.8 13.99L19.07 14.19A7.4 7.4 0 0 1 18.55 15.45L20.33 17.53L17.53 20.33L15.45 18.55A7.4 7.4 0 0 1 14.19 19.07L13.99 21.8L10.01 21.8L9.81 19.07A7.4 7.4 0 0 1 8.55 18.55L6.47 20.33L3.67 17.53L5.45 15.45A7.4 7.4 0 0 1 4.93 14.19L2.2 13.99L2.2 10.01L4.93 9.81A7.4 7.4 0 0 1 5.45 8.55L3.67 6.47L6.47 3.67L8.55 5.45A7.4 7.4 0 0 1 9.81 4.93Z"/>
+      <circle cx="12" cy="12" r="3"/>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+    <symbol id="i-think" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></symbol>
+    <symbol id="g-google" viewBox="0 0 48 48">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+    </symbol>
+    <symbol id="g-microsoft" viewBox="0 0 22 22">
+      <rect x="0" y="0" width="10.4" height="10.4" fill="#F25022"/>
+      <rect x="11.6" y="0" width="10.4" height="10.4" fill="#7FBA00"/>
+      <rect x="0" y="11.6" width="10.4" height="10.4" fill="#00A4EF"/>
+      <rect x="11.6" y="11.6" width="10.4" height="10.4" fill="#FFB900"/>
+    </symbol>
+    <symbol id="g-apple" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M16.37 12.73c-.02-2.38 1.95-3.53 2.04-3.59-1.11-1.62-2.84-1.85-3.45-1.87-1.47-.15-2.87.86-3.62.86-.75 0-1.9-.84-3.12-.82-1.6.02-3.08.93-3.9 2.37-1.67 2.89-.43 7.16 1.19 9.5.79 1.15 1.74 2.44 2.98 2.39 1.2-.05 1.65-.77 3.1-.77s1.86.77 3.12.75c1.29-.02 2.1-1.17 2.88-2.32.91-1.33 1.28-2.62 1.3-2.69-.03-.01-2.5-.96-2.52-3.81zM14.02 5.73c.66-.8 1.1-1.91.98-3.02-.95.04-2.1.63-2.78 1.43-.61.7-1.14 1.83-1 2.91 1.06.08 2.14-.54 2.8-1.32z"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- 1. Sign in -->
+<section class="screen signin" data-screen="signin" hidden>
+  <div class="hero" aria-hidden="true">
+    <svg class="core" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="#e5132b" stop-opacity=".55"/>
+          <stop offset=".45" stop-color="#e5132b" stop-opacity=".14"/>
+          <stop offset="1" stop-color="#e5132b" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="orb" cx="36%" cy="30%" r="75%">
+          <stop offset="0" stop-color="#ff6a78"/>
+          <stop offset=".5" stop-color="#e5132b"/>
+          <stop offset="1" stop-color="#5c0610"/>
+        </radialGradient>
+      </defs>
+      <rect width="600" height="600" fill="#0a0a0b"/>
+      <circle cx="300" cy="300" r="300" fill="url(#glow)"/>
+      <g class="ring r1"><circle cx="300" cy="300" r="250" fill="none" stroke="#3b1117" stroke-width="1.5"/><circle cx="300" cy="50" r="5" fill="#e5132b"/><circle cx="83" cy="425" r="3.5" fill="#7a2a33"/></g>
+      <g class="ring r2"><circle cx="300" cy="300" r="190" fill="none" stroke="#5a141d" stroke-width="1.5" stroke-dasharray="3 9"/></g>
+      <g class="ring r3"><circle cx="300" cy="300" r="132" fill="none" stroke="#7d1824" stroke-width="2"/><circle cx="432" cy="300" r="4" fill="#ff3347"/></g>
+      <g class="orbiters">
+        <g transform="translate(125 168)"><rect x="-34" y="-34" width="68" height="68" rx="18" fill="#151518" stroke="#2c2c31"/><path d="M-16-11c5-3 11-3 16 0v24c-5-3-11-3-16 0zM0-11c5-3 11-3 16 0v24c-5-3-11-3-16 0z" fill="none" stroke="#f3eeee" stroke-width="3" stroke-linejoin="round"/><path d="M8-13v12l3-2.5 3 2.5v-12" fill="#e5132b"/></g>
+        <g transform="translate(472 208)"><rect x="-34" y="-34" width="68" height="68" rx="18" fill="#151518" stroke="#2c2c31"/><rect x="-16" y="-14" width="32" height="29" rx="5" fill="none" stroke="#f3eeee" stroke-width="3"/><path d="M-16-6h32M-8-19v8M8-19v8" stroke="#f3eeee" stroke-width="3" stroke-linecap="round"/><circle cx="6" cy="6" r="5" fill="#e5132b"/></g>
+        <g transform="translate(430 470)"><rect x="-34" y="-34" width="68" height="68" rx="18" fill="#151518" stroke="#2c2c31"/><circle r="15" fill="none" stroke="#f3eeee" stroke-width="3"/><path d="M5-5-3-3l-2 8 8-2z" fill="#e5132b" stroke="#e5132b" stroke-width="2" stroke-linejoin="round"/></g>
+        <g transform="translate(160 452)"><rect x="-26" y="-26" width="52" height="52" rx="14" fill="#151518" stroke="#2c2c31"/><path d="M-11-11h22v16H-3l-8 6z" fill="none" stroke="#f3eeee" stroke-width="2.6" stroke-linejoin="round"/></g>
+      </g>
+      <circle cx="300" cy="300" r="92" fill="#e5132b" opacity=".16"/>
+      <circle cx="300" cy="300" r="74" fill="url(#orb)"/>
+      <path d="M268 336 300 262l32 74" fill="none" stroke="#0a0a0b" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="300" cy="316" r="9.5" fill="#0a0a0b"/>
+      <ellipse cx="282" cy="262" rx="26" ry="14" fill="#fff" opacity=".12" transform="rotate(-30 282 262)"/>
+    </svg>
+  </div>
+
+  <div class="signin-side">
+    <div class="card" id="signin-card">
+      <div class="brand"><svg class="brand-mark"><use href="#mark"/></svg><span>Amboola AI</span></div>
+      <h1>Your AI for reading, planning and discovering</h1>
+      <p class="lead">Sign in to start chatting.</p>
+      <div class="providers">
+        <button class="provider" type="button" data-provider="google"><svg><use href="#g-google"/></svg><span>Continue with Google</span></button>
+        <button class="provider" type="button" data-provider="microsoft"><svg><use href="#g-microsoft"/></svg><span>Continue with Microsoft</span></button>
+        <button class="provider" type="button" data-provider="apple"><svg class="apple"><use href="#g-apple"/></svg><span>Continue with Apple</span></button>
+      </div>
+      <p class="form-error" id="signin-error" role="alert" hidden></p>
+      <p class="fine" id="demo-note" hidden>Demo mode: sign-in with Google, Microsoft and Apple isn't switched on for this copy yet, so each button just asks for your name.</p>
+      <p class="fine">Amboola AI can make mistakes. Check important info.</p>
+    </div>
+
+    <form class="card" id="name-card" hidden>
+      <button class="ghost back" type="button" id="name-back"><svg><use href="#i-back"/></svg><span>Back</span></button>
+      <div class="via" id="name-via"></div>
+      <h1 id="name-title">What should I call you?</h1>
+      <label class="field-label" for="name-input">Your first name</label>
+      <input class="field" id="name-input" name="name" autocomplete="given-name" maxlength="40" required>
+      <p class="fine" id="name-demo" hidden></p>
+      <button class="primary wide" type="submit">Continue</button>
+    </form>
+  </div>
+</section>
+
+<!-- 2. Interests -->
+<section class="screen interests" data-screen="interests" hidden>
+  <div class="interests-top"><svg class="brand-mark"><use href="#mark"/></svg><span>Amboola AI</span></div>
+  <div class="interests-body">
+    <h1 id="interests-title">What are you interested in?</h1>
+    <p class="lead">Pick one or more. Amboola uses them to suggest ideas for you.</p>
+    <div class="interest-grid" id="interest-grid"></div>
+    <div class="interests-actions">
+      <button class="primary" type="button" id="interests-go" disabled>Continue</button>
+      <button class="ghost" type="button" id="interests-skip">Skip for now</button>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Chat -->
+<section class="screen app" data-screen="app" id="app" hidden>
+  <aside class="sidebar" id="sidebar">
+    <div class="side-top">
+      <svg class="brand-mark"><use href="#mark"/></svg><span class="side-name">Amboola</span>
+      <button class="icon-btn only-narrow" type="button" id="nav-close" aria-label="Close menu"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <button class="new-chat" type="button" id="new-chat"><svg><use href="#i-plus"/></svg><span>New chat</span></button>
+    <p class="side-label">Chats</p>
+    <ul class="chat-list" id="chat-list"></ul>
+    <div class="corner">
+      <button class="corner-btn" type="button" id="open-apps" aria-label="Connect apps"><svg><use href="#i-apps"/></svg></button>
+      <button class="corner-btn" type="button" id="open-settings" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
+      <div class="me" id="me"></div>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn only-narrow" type="button" id="nav-open" aria-label="Open menu"><svg><use href="#i-menu"/></svg></button>
+      <h2 class="chat-title" id="chat-title"></h2>
+      <button class="icon-btn only-narrow" type="button" id="new-chat-top" aria-label="New chat"><svg><use href="#i-plus"/></svg></button>
+    </header>
+
+    <div class="scroller" id="scroller">
+      <div class="welcome" id="welcome">
+        <svg class="welcome-mark" aria-hidden="true"><use href="#mark"/></svg>
+        <h1 id="greeting"></h1>
+        <div class="welcome-slot" id="welcome-slot"></div>
+        <div class="chips" id="chips"></div>
+      </div>
+      <div class="thread" id="thread" aria-live="polite" hidden></div>
+    </div>
+
+    <div class="dock" id="dock">
+      <div id="composer-wrap">
+        <div class="limit" id="limit" hidden>
+          <p id="limit-text"></p>
+          <button class="ghost small" type="button" id="limit-more">See usage</button>
+        </div>
+        <form class="composer" id="composer">
+          <label class="sr" for="input">Message Amboola</label>
+          <textarea id="input" rows="1" placeholder="Ask Amboola anything"></textarea>
+          <div class="composer-row">
+            <button class="think" type="button" id="think" aria-pressed="false"><svg><use href="#i-think"/></svg><span>Think harder</span></button>
+            <button class="send" type="submit" id="send" aria-label="Send"><svg><use href="#i-send"/></svg></button>
+          </div>
+        </form>
+      </div>
+      <p class="fine center" id="fine-print">Amboola AI can make mistakes. Check important info.</p>
+    </div>
+  </main>
+</section>
+
+<!-- Connect apps -->
+<div class="modal" id="apps-modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="apps-heading">
+    <div class="sheet-head">
+      <span class="sheet-icon"><svg><use href="#i-apps"/></svg></span>
+      <h2 id="apps-heading">Connect apps</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="sheet-body" id="apps-body"></div>
+  </div>
+</div>
+
+<!-- Settings -->
+<div class="modal" id="settings-modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-heading">
+    <div class="sheet-head">
+      <span class="sheet-icon"><svg><use href="#i-gear"/></svg></span>
+      <h2 id="settings-heading">Settings</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <h3 class="sheet-h">Usage limits</h3>
+      <p class="muted">Amboola counts the messages you send. Each limit resets on its own.</p>
+      <div class="meters" id="meters"></div>
+    </div>
+    <div class="sheet-foot" id="account"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

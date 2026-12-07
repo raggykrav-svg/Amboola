@@ -1,1 +1,6 @@
 __pycache__/
+
+# Amboola AI
+node_modules/
+ai/.env
+ai/data/
