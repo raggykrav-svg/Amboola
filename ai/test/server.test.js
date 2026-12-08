@@ -61,6 +61,7 @@ test('health says which brain is running', async () => {
   assert.equal(info.ok, true);
   assert.equal(info.brain, 'demo');
   assert.equal(info.limits.sessionMessages, 6);
+  assert.deepEqual(info.parallel, { chats: 10, coding: 5 });
 });
 
 test('the app is served, private files are not', async () => {
@@ -125,6 +126,14 @@ test('Coding mode answers with a game the Run button can play', async () => {
   const text = evts.filter((e) => e.type === 'text').map((e) => e.text).join('');
   assert.match(text, /```html\n<!DOCTYPE html>/);
   assert.match(text, /<canvas/);
+});
+
+test('asking for a picture gets one drawn in SVG', async () => {
+  const res = await chat('demo.pic001', { messages: [{ role: 'user', content: 'Draw me a dragon' }] });
+  assert.equal(res.status, 200);
+  const text = events(await res.text()).filter((e) => e.type === 'text').map((e) => e.text).join('');
+  assert.match(text, /```svg\n<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 1200 800" width="1200" height="800">\n<title>/);
+  assert.match(text, /<\/svg>\n```/);
 });
 
 test('bad requests are refused', async () => {

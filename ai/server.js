@@ -3,9 +3,9 @@
 //   npm start            then open http://localhost:8787
 //
 // It keeps the Claude credentials on the server (never in the browser), streams
-// replies to the app, lets Amboola search the web, runs the model and level each
-// person picks, and enforces the 5-hour and weekly usage limits. Settings live in
-// .env (see .env.example).
+// replies to the app (up to 10 chats at once), lets Amboola search the web, runs
+// the model and level each person picks, and enforces the 5-hour and weekly usage
+// limits. Settings live in .env (see .env.example).
 
 import http from 'node:http';
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
@@ -21,7 +21,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 try { process.loadEnvFile(path.join(ROOT, '.env')); } catch { /* no .env file, or an older Node */ }
 
 const env = process.env;
-const PORT = Number(env.PORT) || 8787;
+const PORT = /^\d+$/.test(env.PORT || '') ? Number(env.PORT) : 8787; // 0 picks any free port
 // The Claude model behind each Amboola model.
 const CLAUDE_MODELS = {
   '4.4': env.AMBOOLA_MODEL_44 || env.AMBOOLA_MODEL || 'claude-opus-5-5',
@@ -54,6 +54,12 @@ const LIMITS = {
 // One network (one IP address) may send a few people's worth of messages.
 const IP_FACTOR = Number(env.AMBOOLA_IP_LIMIT_FACTOR) || 3;
 const IP_LIMITS = { ...LIMITS, sessionMessages: LIMITS.sessionMessages * IP_FACTOR, weeklyMessages: LIMITS.weeklyMessages * IP_FACTOR };
+// How many chats may answer at the same time, and how many of them may be coding.
+const PARALLEL = {
+  chats: Number(env.AMBOOLA_PARALLEL_CHATS) || CONFIG.parallel.chats,
+  coding: Number(env.AMBOOLA_PARALLEL_CODING) || CONFIG.parallel.coding,
+};
+const IP_PARALLEL = { chats: PARALLEL.chats * IP_FACTOR, coding: PARALLEL.coding * IP_FACTOR };
 
 // ---------- Usage records, saved in data/usage.json ----------
 const DATA_DIR = env.AMBOOLA_DATA_DIR ? path.resolve(env.AMBOOLA_DATA_DIR) : path.join(ROOT, 'data');
@@ -77,7 +83,35 @@ function saveUsageSoon() {
 }
 const snapshot = (key) => ({ record: usage[key] || {}, limits: LIMITS });
 
+// ---------- Chats answering right now, per person and per network ----------
+const running = new Map(); // key → { all, coding }
+// Which limit one more reply would break: 'chats', 'coding' or null.
+function busyWith(key, coding, max) {
+  const r = running.get(key);
+  if (!r) return null;
+  if (r.all >= max.chats) return 'chats';
+  if (coding && r.coding >= max.coding) return 'coding';
+  return null;
+}
+function track(key, coding, step) {
+  const r = running.get(key) || { all: 0, coding: 0 };
+  r.all += step;
+  if (coding) r.coding += step;
+  if (r.all > 0) running.set(key, r);
+  else running.delete(key);
+}
+
 // ---------- Helpers ----------
+const SSE_HEADERS = {
+  'Content-Type': 'text/event-stream; charset=utf-8',
+  'Cache-Control': 'no-cache, no-transform',
+  Connection: 'keep-alive',
+  'X-Accel-Buffering': 'no',
+};
+function writeEvent(res, evt) {
+  if (!res.writableEnded) res.write(`data: ${JSON.stringify(evt)}\n\n`);
+}
+
 function sendJson(res, status, data) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(data));
@@ -262,7 +296,13 @@ async function askClaude({ system, messages, choice, out, send, signal }) {
 }
 
 // A canned reply for testing the app without Claude (AMBOOLA_FAKE_BRAIN=1).
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// AMBOOLA_FAKE_SLOW=10 makes demo replies 10 times slower, to try many chats at once.
+const FAKE_SLOW = Number(env.AMBOOLA_FAKE_SLOW) || 1;
+// Waits ms (times FAKE_SLOW), or stops early when the reply is stopped.
+const sleep = (ms, signal) => new Promise((resolve, reject) => {
+  const t = setTimeout(resolve, ms * FAKE_SLOW);
+  signal?.addEventListener('abort', () => { clearTimeout(t); reject(new Error('aborted')); }, { once: true });
+});
 const DEMO_GAME = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -313,11 +353,64 @@ loop();
 </body>
 </html>`;
 
+// The picture demo replies draw (a real reply draws what was asked).
+const DEMO_PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+<title>Red sunset over the mountains</title>
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07070a"/><stop offset=".5" stop-color="#4a0613"/><stop offset=".8" stop-color="#c0182c"/><stop offset="1" stop-color="#ff7a45"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#ffe2b0"/><stop offset=".25" stop-color="#ff9a52" stop-opacity=".9"/><stop offset="1" stop-color="#ff3347" stop-opacity="0"/></radialGradient>
+<linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a45" stop-opacity=".55"/><stop offset=".6" stop-color="#3a0610"/><stop offset="1" stop-color="#07070a"/></linearGradient>
+<linearGradient id="far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a1424"/><stop offset="1" stop-color="#3b0812"/></linearGradient>
+<filter id="soft"><feGaussianBlur stdDeviation="2"/></filter>
+<symbol id="star" viewBox="-5 -5 10 10"><path d="M0-5 1.1-1.1 5 0 1.1 1.1 0 5-1.1 1.1-5 0-1.1-1.1z" fill="#fff4e8"/></symbol>
+<symbol id="pine" viewBox="0 0 40 110"><path d="M20 0 33 34h-7l11 30h-8l11 32H23v14h-6V96H3l11-32H6l11-30h-7z" fill="#050405"/></symbol>
+</defs>
+<rect width="1200" height="800" fill="url(#sky)"/>
+<g opacity=".85">
+<use href="#star" x="120" y="70" width="14" height="14"><animate attributeName="opacity" values="1;.25;1" dur="3s" repeatCount="indefinite"/></use>
+<use href="#star" x="330" y="140" width="9" height="9"><animate attributeName="opacity" values=".3;1;.3" dur="4s" repeatCount="indefinite"/></use>
+<use href="#star" x="560" y="60" width="11" height="11"><animate attributeName="opacity" values="1;.4;1" dur="5s" repeatCount="indefinite"/></use>
+<use href="#star" x="910" y="110" width="13" height="13"><animate attributeName="opacity" values=".4;1;.4" dur="3.5s" repeatCount="indefinite"/></use>
+<use href="#star" x="1080" y="50" width="9" height="9"/><use href="#star" x="760" y="180" width="7" height="7"/><use href="#star" x="230" y="230" width="6" height="6"/>
+</g>
+<circle cx="780" cy="520" r="260" fill="url(#glow)"/>
+<circle cx="780" cy="520" r="96" fill="#ffe7c2"/>
+<path d="M0 600 150 420 250 500 420 330 560 520 660 450 800 580 960 400 1080 500 1200 430V640H0z" fill="url(#far)"/>
+<path d="M420 330 452 371 437 366 423 381 409 365 391 371z" fill="#ffd9c4" opacity=".45"/>
+<path d="M960 400 986 431 973 428 961 440 949 428 936 432z" fill="#ffd9c4" opacity=".3"/>
+<rect y="630" width="1200" height="170" fill="url(#lake)"/>
+<path d="M0 640C120 600 230 610 340 560 470 500 560 620 700 600 840 580 950 520 1080 570 1140 590 1200 580 1200 580V645H0z" fill="#1c050a"/>
+<g stroke="#ffe2b8" stroke-linecap="round" filter="url(#soft)">
+<path d="M700 662h160" stroke-width="6" opacity=".8"/><path d="M720 690h120" stroke-width="5" opacity=".6"/><path d="M745 716h70" stroke-width="4" opacity=".45"/><path d="M765 740h30" stroke-width="3" opacity=".3"/>
+</g>
+<path d="M0 700C90 670 170 690 260 720 330 742 380 790 420 800H0z" fill="#050405"/>
+<use href="#pine" x="40" y="560" width="60" height="165"/><use href="#pine" x="110" y="600" width="44" height="122"/><use href="#pine" x="170" y="630" width="34" height="94"/><use href="#pine" x="0" y="610" width="40" height="110"/>
+</svg>`;
+
 async function fakeReply(messages, user, out, send, signal, choice) {
   const asked = messages[messages.length - 1].content.replace(/\s+/g, ' ').slice(0, 120);
   const coding = choice.mode === 'coding' || choice.level === 'megacode';
+  const picture = !coding && /\b(draw|drawing|picture|image|logo|poster|wallpaper|sticker|illustrat\w*|paint|sketch)\b/i.test(asked);
+  if (picture) {
+    await sleep(700, signal);
+    const reply = `**Demo reply.** The server is running with \`AMBOOLA_FAKE_BRAIN=1\`, so this answer is canned and no AI was asked. A real reply draws what you asked for.
+
+Here's a picture for you, ${firstName(user.name)}:
+
+\`\`\`svg
+${DEMO_PICTURE}
+\`\`\`
+
+A red sunset over the mountains, with the sun shining on a lake. Want it at night, or with your name in the sky?`;
+    for (const chunk of reply.match(/[\s\S]{1,40}/g)) {
+      if (signal.aborted) throw new Error('aborted');
+      out(chunk);
+      await sleep(8, signal);
+    }
+    return { stopReason: 'end_turn' };
+  }
   if (coding) {
-    await sleep(choice.level === 'megacode' ? 1500 : 500);
+    await sleep(choice.level === 'megacode' ? 1500 : 500, signal);
     const reply = `**Demo reply.** The server is running with \`AMBOOLA_FAKE_BRAIN=1\`, so this answer is canned and no AI was asked.
 
 Hi ${firstName(user.name)}! You asked: "${asked}". Here's a tiny game that shows what a coding answer looks like. Press **Run** at the top of the code to play it right here.
@@ -330,16 +423,16 @@ ${DEMO_GAME}
     for (const chunk of reply.match(/[\s\S]{1,24}/g)) {
       if (signal.aborted) throw new Error('aborted');
       out(chunk);
-      await sleep(8);
+      await sleep(8, signal);
     }
     return { stopReason: 'end_turn' };
   }
   const searching = /search|news|today|latest|weather/i.test(asked);
   if (searching) {
     send({ type: 'status', status: 'searching', query: asked.slice(0, 60) });
-    await sleep(900);
+    await sleep(900, signal);
   }
-  await sleep(600);
+  await sleep(600, signal);
   const reply = `**Demo reply.** The server is running with \`AMBOOLA_FAKE_BRAIN=1\`, so this answer is canned and no AI was asked.
 
 Hi ${firstName(user.name)}! You asked: "${asked}"
@@ -363,10 +456,42 @@ Start the server without \`AMBOOLA_FAKE_BRAIN\` to talk to the real Amboola.`;
   for (const chunk of reply.match(/[\s\S]{1,8}/g)) {
     if (signal.aborted) throw new Error('aborted');
     out(chunk);
-    await sleep(14);
+    await sleep(14, signal);
   }
   if (searching) send({ type: 'sources', sources: [{ url: 'https://en.wikipedia.org/wiki/Black_hole', title: 'Black hole - Wikipedia' }] });
   return { stopReason: 'end_turn' };
+}
+
+// ---------- Live channels ----------
+// An open page keeps one connection (GET /api/live) that carries the replies of all
+// its chats, each event tagged with its job id. Over HTTP/1.1 a browser opens at
+// most six connections to one server, so one connection per chat would stall the
+// seventh chat, and every other request with it.
+const CHANNEL_RE = /^[\w-]{16,64}$/;
+const channels = new Map(); // channel id → { res, jobs: Map<job id, AbortController> }
+
+function openChannel(req, res, id) {
+  if (!CHANNEL_RE.test(id)) return sendJson(res, 400, { message: 'Bad request.' });
+  channels.get(id)?.res.end(); // a page that reconnects replaces its old channel
+  res.writeHead(200, SSE_HEADERS);
+  const channel = { res, jobs: new Map() };
+  channels.set(id, channel);
+  const ping = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n'); }, 15000);
+  res.on('close', () => {
+    clearInterval(ping);
+    for (const job of channel.jobs.values()) job.abort(); // the page is gone: stop its replies
+    if (channels.get(id) === channel) channels.delete(id);
+  });
+  writeEvent(res, { type: 'ready' });
+}
+
+// POST /api/stop { channel, job }: the Stop button for a reply on a live channel.
+async function stopJob(req, res) {
+  let body;
+  try { body = await readJson(req, 4096); } catch (e) { return sendJson(res, e.status || 400, { message: e.message }); }
+  const job = channels.get(String(body.channel || ''))?.jobs.get(String(body.job || ''));
+  job?.abort();
+  sendJson(res, 200, { ok: true, stopped: Boolean(job) });
 }
 
 // ---------- /api/chat ----------
@@ -376,6 +501,15 @@ async function handleChat(req, res) {
   const user = cleanUser(body.user);
   const messages = cleanMessages(body.messages);
   if (!user || !messages) return sendJson(res, 400, { message: 'Bad request.' });
+  // The reply goes to the page's live channel when it names one, else down this response.
+  let channel = null;
+  const jobId = String(body.job || '');
+  if (body.channel) {
+    channel = channels.get(String(body.channel)) || null;
+    if (!channel || !CHANNEL_RE.test(jobId) || channel.jobs.has(jobId)) {
+      return sendJson(res, 409, { code: 'no_channel', message: "Lost the live connection to Amboola's server. Try again." });
+    }
+  }
   const choice = cleanChoice(body);
   const level = LEVELS[choice.level];
   if (level.needs === 'github' && !user.appIds.includes('github')) {
@@ -385,9 +519,21 @@ async function handleChat(req, res) {
     });
   }
   const cost = Math.max(1, Math.round(Number(level.cost) || 1));
+  const coding = choice.mode === 'coding' || choice.level === 'megacode';
+  const system = buildSystemPrompt(user, { webSearch: WEB_SEARCH, ...choice, timeZone: body.timeZone });
 
   const userKey = `u:${user.id}`;
   const ipKey = `ip:${clientIp(req)}`;
+  const busy = busyWith(userKey, coding, PARALLEL);
+  if (busy) {
+    const message = busy === 'coding'
+      ? `${PARALLEL.coding} coding chats are already building at the same time, and that's the most. Wait for one to finish, or stop one.`
+      : `${PARALLEL.chats} chats are already answering at the same time, and that's the most. Wait for one to finish, or stop one.`;
+    return sendJson(res, 429, { code: 'busy', message, usage: snapshot(userKey) });
+  }
+  if (busyWith(ipKey, coding, IP_PARALLEL)) {
+    return sendJson(res, 429, { code: 'busy', message: 'Too many chats are answering on this network at the same time. Wait for one to finish.', usage: snapshot(userKey) });
+  }
   const now = Date.now();
   const blocked = limitFor(getUsage(usage[userKey], LIMITS, now), cost);
   if (blocked) {
@@ -403,20 +549,27 @@ async function handleChat(req, res) {
   usage[userKey] = addMessage(usage[userKey], LIMITS, now, cost);
   usage[ipKey] = addMessage(usage[ipKey], IP_LIMITS, now, cost);
   saveUsageSoon();
+  track(userKey, coding, 1);
+  track(ipKey, coding, 1);
 
-  res.writeHead(200, {
-    'Content-Type': 'text/event-stream; charset=utf-8',
-    'Cache-Control': 'no-cache, no-transform',
-    Connection: 'keep-alive',
-    'X-Accel-Buffering': 'no',
-  });
-  const send = (evt) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(evt)}\n\n`); };
-  const ping = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n'); }, 15000);
   const abort = new AbortController();
-  res.on('close', () => { if (!res.writableFinished) abort.abort(); });
+  let send;
+  let finish;
+  if (channel) {
+    channel.jobs.set(jobId, abort);
+    if (channel.res.destroyed) abort.abort();
+    send = (evt) => writeEvent(channel.res, { ...evt, job: jobId });
+    finish = () => channel.jobs.delete(jobId);
+    sendJson(res, 202, { ok: true, job: jobId }); // the reply itself arrives on the channel
+  } else {
+    res.writeHead(200, SSE_HEADERS);
+    send = (evt) => writeEvent(res, evt);
+    const ping = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n'); }, 15000);
+    res.on('close', () => { if (!res.writableFinished) abort.abort(); });
+    finish = () => { clearInterval(ping); res.end(); };
+  }
 
   send({ type: 'usage', usage: snapshot(userKey) });
-  const system = buildSystemPrompt(user, { webSearch: WEB_SEARCH, ...choice, timeZone: body.timeZone });
   let wrote = false;
   const out = (text) => { wrote = true; send({ type: 'text', text }); };
 
@@ -438,8 +591,9 @@ async function handleChat(req, res) {
       send({ type: 'error', message: friendlyError(err) });
     }
   } finally {
-    clearInterval(ping);
-    res.end();
+    track(userKey, coding, -1);
+    track(ipKey, coding, -1);
+    finish();
   }
 }
 
@@ -487,7 +641,7 @@ const server = http.createServer(async (req, res) => {
       cors(req, res);
       if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
       if (url.pathname === '/api/health' && req.method === 'GET') {
-        return sendJson(res, 200, { ok: true, name: CONFIG.appName, brain: FAKE ? 'demo' : 'claude', webSearch: WEB_SEARCH, limits: LIMITS });
+        return sendJson(res, 200, { ok: true, name: CONFIG.appName, brain: FAKE ? 'demo' : 'claude', webSearch: WEB_SEARCH, limits: LIMITS, parallel: PARALLEL });
       }
       if (url.pathname === '/api/usage' && req.method === 'GET') {
         const id = url.searchParams.get('uid') || '';
@@ -495,6 +649,8 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { usage: snapshot(`u:${id}`) });
       }
       if (url.pathname === '/api/chat' && req.method === 'POST') return await handleChat(req, res);
+      if (url.pathname === '/api/live' && req.method === 'GET') return openChannel(req, res, url.searchParams.get('channel') || '');
+      if (url.pathname === '/api/stop' && req.method === 'POST') return await stopJob(req, res);
       return sendJson(res, 404, { message: 'Not found.' });
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { message: 'Method not allowed.' });
@@ -510,6 +666,7 @@ server.listen(PORT, () => {
   console.log(`\n  Amboola AI is running at http://localhost:${server.address().port}\n`);
   console.log(`  Brain:  ${FAKE ? 'demo replies (AMBOOLA_FAKE_BRAIN=1), no AI' : `Amboola 4.4 = ${CLAUDE_MODELS['4.4']}, Amboola 2.1 = ${CLAUDE_MODELS['2.1']}, web search ${WEB_SEARCH ? 'on' : 'off'}`}`);
   console.log(`  Limits: ${LIMITS.sessionMessages} messages per ${LIMITS.sessionHours} hours, ${LIMITS.weeklyMessages} per ${LIMITS.weeklyDays} days`);
+  console.log(`  At once: ${PARALLEL.chats} chats answering, ${PARALLEL.coding} of them coding`);
   if (!FAKE && !env.ANTHROPIC_API_KEY && !env.ANTHROPIC_AUTH_TOKEN) {
     console.log('  Claude: using your `ant auth login` sign-in. Not signed in? Run `ant auth login`, or put ANTHROPIC_API_KEY in ai/.env');
   }

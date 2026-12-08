@@ -17,6 +17,14 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
 const TIME_ZONE = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } })();
 const apiUrl = (path) => (CONFIG.apiBase || '').replace(/\/+$/, '') + path;
+// Claude's artifact viewer refuses downloads and sharing, so there Save copies instead.
+const CAN_DOWNLOAD = !window.claude?.use;
+const CAN_SHARE = CAN_DOWNLOAD && (() => {
+  try { return Boolean(navigator.canShare?.({ files: [new File([''], 'picture.png', { type: 'image/png' })] })); } catch { return false; }
+})();
+// How replies are drawn: pictures get Save (or Copy) and, on phones, Share.
+const MD = { canDownload: CAN_DOWNLOAD, canShare: CAN_SHARE };
+const slug = (text, fallback) => String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || fallback;
 
 // ---------- Models, levels and modes ----------
 const MODELS = CONFIG.models;
@@ -104,6 +112,8 @@ const hasGitHub = () => Boolean(profile?.apps.includes('github'));
 // The level a model answers with. MEGAcode works only while GitHub is connected.
 const levelFor = (modelId) => (needsGitHub(prefs.levels[modelId]) && !hasGitHub() ? 'high' : levelOf(prefs.levels[modelId]).id);
 const choice = () => ({ model: prefs.model, level: levelFor(prefs.model), mode: prefs.mode });
+// Coding mode and MEGAcode count toward the coding limit for chats answering at once.
+const isCoding = (c) => c.mode === 'coding' || c.level === 'megacode';
 
 // ---------- The brain ----------
 async function detectBrain() {
@@ -133,7 +143,7 @@ Amboola AI needs its server to think. If this is your copy of Amboola, open the 
 // ---------- UI state ----------
 const ui = {
   currentId: null,
-  busy: null, // { chatId, controller }
+  running: new Map(), // chat id → { controller, coding }: replies still arriving, up to 10 at once
   pending: null, // sign-in waiting for a name
   apps: { id: null, waiting: false, query: '' },
   menu: { view: 'models', model: null, timer: 0 }, // the model button's menu
@@ -235,7 +245,8 @@ function completeSignIn({ provider, demo, id, name, email = '', picture = '' }) 
 }
 
 function signOut() {
-  ui.busy?.controller.abort();
+  for (const r of ui.running.values()) r.controller.abort();
+  ui.running.clear();
   closeMenu(false);
   stopRun();
   store.remove('session');
@@ -351,6 +362,7 @@ function openChat(id) {
   }
   renderChatList();
   renderUsage();
+  syncComposer();
   closeNav();
 }
 
@@ -362,9 +374,16 @@ function renderChips() {
 function renderChatList() {
   const list = [...chats].sort((a, b) => b.updatedAt - a.updatedAt);
   $('#chat-list').innerHTML = list.length
-    ? list.map((c) => `<li><button type="button" class="chat-item${c.id === ui.currentId ? ' active' : ''}" data-open="${escapeHtml(c.id)}">${escapeHtml(c.title)}</button>` +
-      `<button type="button" class="chat-del" data-del="${escapeHtml(c.id)}" aria-label="Delete chat">${icon('i-trash')}</button></li>`).join('')
+    ? list.map((c) => {
+      const working = ui.running.has(c.id);
+      return `<li><button type="button" class="chat-item${c.id === ui.currentId ? ' active' : ''}" data-open="${escapeHtml(c.id)}">` +
+        `${working ? '<span class="live-dot" aria-hidden="true"></span>' : ''}${escapeHtml(c.title)}${working ? '<span class="sr">, answering</span>' : ''}</button>` +
+        `<button type="button" class="chat-del" data-del="${escapeHtml(c.id)}" aria-label="Delete chat">${icon('i-trash')}</button></li>`;
+    }).join('')
     : '<li class="chat-empty">No chats yet</li>';
+  // How many chats are answering, and a dot on the phone's menu button for the ones you can't see.
+  $('#chats-label').textContent = ui.running.size ? `Chats · ${ui.running.size} answering` : 'Chats';
+  $('#app').classList.toggle('bg-working', [...ui.running.keys()].some((id) => id !== ui.currentId));
 }
 
 const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
@@ -387,16 +406,16 @@ function replyTag(m) {
 
 function aiInner(chat, m, i) {
   const last = i === chat.messages.length - 1;
-  const live = Boolean(ui.busy && ui.busy.chatId === chat.id && last);
-  if (m.status === 'notice') return `<div class="notice-box md">${renderMarkdown(m.text)}</div>`;
+  const live = Boolean(last && ui.running.has(chat.id));
+  if (m.status === 'notice') return `<div class="notice-box md">${renderMarkdown(m.text, MD)}</div>`;
   const mega = m.level === 'megacode';
   const since = Number(m.startedAt) || Date.now();
   if (live && !m.text) {
     if (!mega) return `<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'Thinking')}</span></div>`;
     return `<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'MEGAcode is planning your build')} · ${elapsedHtml(since)}</span></div>` +
-      '<p class="note">MEGAcode can take about 10 minutes. Keep this tab open while it builds.</p>';
+      '<p class="note">MEGAcode can take about 10 minutes. Keep this tab open while it builds; you can use other chats meanwhile.</p>';
   }
-  let html = m.text ? `<div class="md">${renderMarkdown(m.text)}</div>` : '';
+  let html = m.text ? `<div class="md">${renderMarkdown(m.text, MD)}</div>` : '';
   if (live && mega) html += `<div class="thinking building">${DOTS}<span>MEGAcode is building · ${elapsedHtml(since)}</span></div>`;
   if (m.refused) html += '<p class="note">Amboola can\'t help with that one. Try asking another way.</p>';
   if (m.cut) html += '<p class="note">This reply was cut off. Ask Amboola to keep going.</p>';
@@ -433,19 +452,38 @@ const scroller = () => $('#scroller');
 const nearBottom = () => { const s = scroller(); return s.scrollHeight - s.scrollTop - s.clientHeight < 160; };
 const scrollToBottom = () => { const s = scroller(); s.scrollTop = s.scrollHeight; };
 
+// Replaces el's HTML, but keeps the pictures that didn't change, so they don't
+// flicker while the rest of a reply streams in.
+function swapHtml(el, html) {
+  const old = new Map($$('.pic img', el).map((img) => [img.getAttribute('src'), img]));
+  el.innerHTML = html;
+  for (const img of $$('.pic img', el)) {
+    const keep = old.get(img.getAttribute('src'));
+    if (!keep) continue;
+    img.replaceWith(keep);
+    if (keep.dataset.broken) keep.closest('.pic').classList.add('broken');
+  }
+}
+
 let paintFrame = 0;
 function paintLast(chat) {
   if (chat.id !== ui.currentId) return;
   const i = chat.messages.length - 1;
   const body = $(`#thread .msg.ai[data-i="${i}"] .ai-body`);
   const stick = nearBottom();
-  if (body) body.innerHTML = aiInner(chat, chat.messages[i], i);
+  if (body) swapHtml(body, aiInner(chat, chat.messages[i], i));
   else renderThread();
   if (stick) scrollToBottom();
 }
+// Repaints the open chat's reply once per frame. Replies in other chats keep
+// arriving in the background and show when their chat is opened.
 function paintSoon(chat) {
-  if (paintFrame) return;
-  paintFrame = requestAnimationFrame(() => { paintFrame = 0; paintLast(chat); });
+  if (chat.id !== ui.currentId || paintFrame) return;
+  paintFrame = requestAnimationFrame(() => {
+    paintFrame = 0;
+    const open = currentChat();
+    if (open) paintLast(open);
+  });
 }
 
 function historyFor(chat) {
@@ -459,7 +497,7 @@ function historyFor(chat) {
 
 async function send(text) {
   text = String(text || '').trim();
-  if (!text || ui.busy || !profile || !canAfford()) return;
+  if (!text || !profile || ui.running.has(ui.currentId) || !canStart() || !canAfford()) return;
   let chat = currentChat();
   if (!chat) {
     const hadFocus = document.activeElement === $('#input');
@@ -472,6 +510,22 @@ async function send(text) {
   $('#input').value = '';
   autoGrow();
   await ask(chat);
+}
+
+// Up to 10 chats can answer at the same time, and 5 of them can be coding
+// (CONFIG.parallel). Says so and returns false when one more would be too many.
+function canStart() {
+  const most = CONFIG.parallel;
+  if (ui.running.size >= most.chats) {
+    toast(`${most.chats} chats are already answering at the same time, and that's the most. Wait for one to finish, or stop one.`);
+    return false;
+  }
+  const coding = [...ui.running.values()].filter((r) => r.coding).length;
+  if (isCoding(choice()) && coding >= most.coding) {
+    toast(`${most.coding} coding chats are already building at the same time, and that's the most. Wait for one to finish, or stop one.`);
+    return false;
+  }
+  return true;
 }
 
 // True when the usage limits leave room for one message at the chosen level
@@ -493,12 +547,13 @@ function canAfford() {
 
 async function ask(chat) {
   const c = choice();
+  const owner = profile;
   const reply = { role: 'assistant', text: '', status: 'thinking', ...c, startedAt: Date.now() };
   chat.messages.push(reply);
   chat.updatedAt = Date.now();
-  // Busy first, so the new reply is drawn as "Thinking", never as a finished reply.
+  // Running first, so the new reply is drawn as "Thinking", never as a finished reply.
   const controller = new AbortController();
-  ui.busy = { chatId: chat.id, controller };
+  ui.running.set(chat.id, { controller, coding: isCoding(c) });
   saveChats();
   renderChatList();
   renderThread();
@@ -521,19 +576,36 @@ async function ask(chat) {
   } finally {
     delete reply.activity;
     reply.tookMs = Date.now() - reply.startedAt;
-    ui.busy = null;
-    chat.updatedAt = Date.now();
-    saveChats();
-    paintLast(chat);
-    renderUsage();
+    if (ui.running.get(chat.id)?.controller === controller) ui.running.delete(chat.id);
+    if (profile === owner) { // not signed out meanwhile
+      chat.updatedAt = Date.now();
+      saveChats();
+      renderChatList();
+      paintLast(chat);
+      renderUsage();
+      if (chat.id !== ui.currentId && chats.includes(chat)) finishedElsewhere(chat, reply);
+    }
   }
 }
 
+// A chat you're not looking at finished: say so, and mark the tab if it's hidden.
+let unseen = 0;
+const PAGE_TITLE = document.title;
+function finishedElsewhere(chat, reply) {
+  if (reply.status === 'done') toast(`Answer ready in “${chat.title}”`);
+  else if (reply.status === 'error') toast(`Something went wrong in “${chat.title}”`);
+  else return;
+  if (document.hidden) document.title = `(${++unseen}) ${PAGE_TITLE}`;
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && unseen) { unseen = 0; document.title = PAGE_TITLE; }
+});
+
 function retry() {
   const chat = currentChat();
-  if (!chat || ui.busy) return;
+  if (!chat || ui.running.has(chat.id)) return;
   const last = chat.messages[chat.messages.length - 1];
-  if (last?.role !== 'assistant' || !canAfford()) return;
+  if (last?.role !== 'assistant' || !canStart() || !canAfford()) return;
   chat.messages.pop();
   ask(chat);
 }
@@ -558,47 +630,125 @@ function brainProfile() {
   };
 }
 
-// The Amboola server streams events: text, status, sources, usage, refusal, done, error.
-async function askServer(history, chat, reply, signal, c) {
-  const res = await fetch(apiUrl('/api/chat'), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    signal,
-    body: JSON.stringify({
-      messages: history,
-      model: c.model,
-      level: c.level,
-      mode: c.mode,
-      timeZone: TIME_ZONE,
-      user: { id: profile.id, name: profile.name, provider: profile.provider, demo: profile.demo, interests: profile.interests, apps: profile.apps },
-    }),
-  });
-  if (res.status === 429 || res.status === 403) {
-    const info = await res.json().catch(() => ({}));
-    if (info.usage) serverUsage = info.usage;
-    if (res.status === 403) throw Object.assign(new Error(info.message || "Amboola's server said no."), { code: info.code });
-    throw Object.assign(new Error(info.message || 'Usage limit reached.'), { code: 'limit' });
-  }
-  if (!res.ok || !res.body) {
-    const info = await res.json().catch(() => ({}));
-    throw new Error(info.message || `Amboola's server answered with an error (${res.status}).`);
-  }
-  const reader = res.body.getReader();
+// Reads server-sent events from a response body and hands each one to onEvent.
+async function readEvents(body, onEvent) {
+  const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
   for (;;) {
     const { value, done } = await reader.read();
-    if (done) break;
+    if (done) return;
     buffer += decoder.decode(value, { stream: true });
     let cut;
     while ((cut = buffer.indexOf('\n\n')) !== -1) {
       const raw = buffer.slice(0, cut);
       buffer = buffer.slice(cut + 2);
-      for (const line of raw.split('\n')) {
-        if (line.startsWith('data:')) onServerEvent(JSON.parse(line.slice(5)), chat, reply);
-      }
+      for (const line of raw.split('\n')) if (line.startsWith('data:')) onEvent(JSON.parse(line.slice(5)));
     }
   }
+}
+
+// The live channel: one connection (GET /api/live) carries the replies of every
+// chat at once, each event tagged with its job id. Browsers open at most six
+// connections to a server over HTTP/1.1, so one per chat would stall the seventh.
+const live = { id: '', ready: null, controller: null, jobs: new Map(), idle: 0 };
+const jobId = () => uid().replace(/[^\w-]/g, '');
+
+function openLive() {
+  clearTimeout(live.idle);
+  if (live.ready) return live.ready;
+  const id = jobId();
+  const controller = new AbortController();
+  Object.assign(live, { id, controller });
+  live.ready = new Promise((resolve, reject) => {
+    let opened = false;
+    (async () => {
+      try {
+        const res = await fetch(apiUrl(`/api/live?channel=${id}`), { signal: controller.signal, cache: 'no-store' });
+        if (!res.ok || !res.body) throw new Error(`Amboola's server answered with an error (${res.status}).`);
+        await readEvents(res.body, (evt) => {
+          if (evt.type === 'ready') { opened = true; resolve(id); } else live.jobs.get(evt.job)?.(evt);
+        });
+        throw new Error("Lost the connection to Amboola's server. Try again.");
+      } catch (err) {
+        if (!opened) reject(err);
+        dropLive(controller, err);
+      }
+    })();
+  });
+  return live.ready;
+}
+
+// Closes the channel. Replies still arriving on it fail with err.
+function dropLive(controller, err) {
+  if (live.controller !== controller) return; // an older channel, already replaced
+  controller.abort();
+  const handlers = [...live.jobs.values()];
+  Object.assign(live, { id: '', ready: null, controller: null, jobs: new Map() });
+  for (const handle of handlers) handle({ type: 'lost', message: describeError(err) });
+}
+// With nothing arriving, the channel closes after half a minute and reopens when needed.
+function closeLiveSoon() {
+  clearTimeout(live.idle);
+  live.idle = setTimeout(() => { if (!live.jobs.size && live.controller) dropLive(live.controller, new Error('idle')); }, 30000);
+}
+
+function serverError(status, info) {
+  if (info.usage) serverUsage = info.usage;
+  if (status === 429) return Object.assign(new Error(info.message || 'Usage limit reached.'), { code: info.code || 'limit' });
+  if (status === 403) return Object.assign(new Error(info.message || "Amboola's server said no."), { code: info.code });
+  return new Error(info.message || `Amboola's server answered with an error (${status}).`);
+}
+
+// The Amboola server streams events: text, status, sources, usage, refusal, done, error.
+async function askServer(history, chat, reply, signal, c) {
+  const body = {
+    messages: history,
+    model: c.model,
+    level: c.level,
+    mode: c.mode,
+    timeZone: TIME_ZONE,
+    user: { id: profile.id, name: profile.name, provider: profile.provider, demo: profile.demo, interests: profile.interests, apps: profile.apps },
+  };
+  const post = (extra, opts = {}) => fetch(apiUrl('/api/chat'), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, ...extra }), ...opts,
+  });
+  let channel = '';
+  try { channel = await openLive(); } catch { /* no live channel: this reply gets its own connection */ }
+  if (channel) {
+    const job = jobId();
+    let settle;
+    const finished = new Promise((resolve, reject) => { settle = { resolve, reject }; });
+    finished.catch(() => {}); // awaited below; this only keeps an early failure from being reported twice
+    live.jobs.set(job, (evt) => {
+      if (evt.type === 'lost') { settle.reject(new Error(evt.message)); return; }
+      try { onServerEvent(evt, chat, reply); } catch (e) { settle.reject(e); return; }
+      if (evt.type === 'done') settle.resolve();
+    });
+    try {
+      // Not tied to the Stop button: the server answers at once, and Stop then sends /api/stop.
+      const res = await post({ channel, job });
+      if (res.status === 202) {
+        const stop = () => {
+          fetch(apiUrl('/api/stop'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ channel, job }) }).catch(() => {});
+          settle.reject(new DOMException('Stopped', 'AbortError'));
+        };
+        if (signal.aborted) stop();
+        else signal.addEventListener('abort', stop, { once: true });
+        await finished;
+        return;
+      }
+      const info = await res.json().catch(() => ({}));
+      if (!(res.status === 409 && info.code === 'no_channel')) throw serverError(res.status, info);
+      // The server lost the channel (it restarted, say): this reply gets its own connection.
+    } finally {
+      live.jobs.delete(job);
+      if (!live.jobs.size) closeLiveSoon();
+    }
+  }
+  const res = await post({}, { signal });
+  if (!res.ok || !res.body) throw serverError(res.status, await res.json().catch(() => ({})));
+  await readEvents(res.body, (evt) => onServerEvent(evt, chat, reply));
 }
 
 function onServerEvent(evt, chat, reply) {
@@ -676,7 +826,7 @@ function autoGrow() {
 }
 
 function syncComposer() {
-  const busy = Boolean(ui.busy);
+  const busy = ui.running.has(ui.currentId);
   const blocked = Boolean(profile && usageNow().blockedBy);
   const btn = $('#send');
   btn.innerHTML = icon(busy ? 'i-stop' : 'i-send');
@@ -749,6 +899,7 @@ function closeModal(m) {
   if (!m || m.hidden) return;
   m.hidden = true;
   if (m.id === 'run-modal') stopRun();
+  if (m.id === 'pic-modal') $('#pic-big').removeAttribute('src');
   if (m.id === 'apps-modal') ui.wantMega = null;
   ui.lastFocus?.focus?.();
 }
@@ -958,10 +1109,21 @@ async function runFullscreen() {
     toast("Full screen isn't available here.");
   }
 }
-// Claude's artifact viewer refuses downloads, so there the button copies the code instead.
-const CAN_DOWNLOAD = !window.claude?.use;
+// Saves a file. octet-stream makes the browser save it instead of opening it on this site.
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(new Blob([blob], { type: 'application/octet-stream' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+// In Claude's artifact viewer downloads are refused, so there the button copies the code.
 async function downloadRun() {
-  const name = (runTitle().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'amboola-app') + '.html';
+  const name = `${slug(runTitle(), 'amboola-app')}.html`;
   if (!CAN_DOWNLOAD) {
     try {
       await navigator.clipboard.writeText(ui.runCode);
@@ -972,19 +1134,78 @@ async function downloadRun() {
     return;
   }
   try {
-    // octet-stream makes the browser save the file instead of opening it on this site.
-    const url = URL.createObjectURL(new Blob([ui.runCode], { type: 'application/octet-stream' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    downloadBlob(new Blob([ui.runCode]), name);
     toast(`Saved ${name}`);
   } catch {
     toast("Couldn't download here. Copy the code instead.");
   }
+}
+
+// ---------- Pictures ----------
+// Amboola draws pictures as SVG, and markdown.js shows each one as an <img>.
+const svgOf = (img) => decodeURIComponent(img.getAttribute('src').replace(/^[^,]*,/, ''));
+const pictureName = (img) => `${slug(img.alt, 'amboola-picture')}.png`;
+
+// The picture as a PNG, 2048 pixels on its longest side. Kept, so a second Share is instant.
+const pngs = new Map();
+async function pictureBlob(img) {
+  const src = img.getAttribute('src');
+  if (pngs.has(src)) return pngs.get(src);
+  const pic = new Image();
+  pic.src = src;
+  await pic.decode();
+  const w = pic.naturalWidth || 1024;
+  const h = pic.naturalHeight || 1024;
+  const scale = 2048 / Math.max(w, h);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(w * scale));
+  canvas.height = Math.max(1, Math.round(h * scale));
+  canvas.getContext('2d').drawImage(pic, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no PNG'))), 'image/png'));
+  if (pngs.size >= 12) pngs.delete(pngs.keys().next().value);
+  pngs.set(src, blob);
+  return blob;
+}
+
+async function savePicture(img) {
+  const name = pictureName(img);
+  if (!CAN_DOWNLOAD) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pictureBlob(img) })]);
+      toast('Picture copied. Paste it into a message or a document.');
+    } catch {
+      toast('Press and hold the picture, or right-click it, to save it.');
+    }
+    return;
+  }
+  try {
+    downloadBlob(await pictureBlob(img), name);
+    toast(`Saved ${name}`);
+  } catch {
+    // A browser that can't turn this drawing into a PNG still saves the drawing itself.
+    const svgName = name.replace(/\.png$/, '.svg');
+    downloadBlob(new Blob([svgOf(img)]), svgName);
+    toast(`Saved ${svgName}`);
+  }
+}
+
+// Sends the picture with the phone's share sheet (Messages, WhatsApp, Mail...).
+async function sharePicture(img) {
+  try {
+    const file = new File([await pictureBlob(img)], pictureName(img), { type: 'image/png' });
+    await navigator.share({ files: [file], title: img.alt });
+  } catch (err) {
+    if (err?.name === 'AbortError') return; // closed the share sheet
+    toast(err?.name === 'NotAllowedError' ? 'Tap Share again to send the picture.' : "Couldn't share the picture here. Save it instead.");
+  }
+}
+
+function openPicture(img) {
+  const big = $('#pic-big');
+  big.src = img.getAttribute('src');
+  big.alt = img.alt;
+  $('#pic-heading').textContent = img.alt || 'Picture';
+  openModal('pic-modal');
 }
 
 // ---------- Connect apps ----------
@@ -1094,14 +1315,15 @@ async function copyText(text, button) {
 function bindApp() {
   $('#composer').addEventListener('submit', (e) => {
     e.preventDefault();
-    if (ui.busy) ui.busy.controller.abort();
+    const run = ui.running.get(ui.currentId);
+    if (run) run.controller.abort();
     else send($('#input').value);
   });
   $('#input').addEventListener('input', autoGrow);
   $('#input').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
-      if (!ui.busy) send($('#input').value);
+      if (!ui.running.has(ui.currentId)) send($('#input').value);
     }
   });
   $('#model-btn').addEventListener('click', () => {
@@ -1141,12 +1363,25 @@ function bindApp() {
   $('#run-restart').addEventListener('click', startRun);
   $('#run-full').addEventListener('click', runFullscreen);
   $('#run-download').addEventListener('click', downloadRun);
+  $('#pic-save').addEventListener('click', () => savePicture($('#pic-big')));
+  $('#pic-share').addEventListener('click', () => sharePicture($('#pic-big')));
+  $('#pic-share').hidden = !CAN_SHARE;
   if (!CAN_DOWNLOAD) {
-    const b = $('#run-download');
-    b.innerHTML = '<svg><use href="#i-copy"/></svg>';
-    b.title = 'Copy the code';
-    b.setAttribute('aria-label', 'Copy the code');
+    const copyInstead = (b, label) => {
+      b.innerHTML = '<svg><use href="#i-copy"/></svg>';
+      b.title = label;
+      b.setAttribute('aria-label', label);
+    };
+    copyInstead($('#run-download'), 'Copy the code');
+    copyInstead($('#pic-save'), 'Copy the picture');
   }
+  // A picture with a mistake in its drawing can't be shown: say so instead.
+  $('#thread').addEventListener('error', (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || !img.closest('.pic')) return;
+    img.dataset.broken = '1';
+    img.closest('.pic').classList.add('broken');
+  }, true);
   // Put the keyboard in the game once it has loaded, so arrow keys work right away.
   $('#run-frame').addEventListener('load', () => {
     if (!$('#run-modal').hidden && $('#run-frame').hasAttribute('srcdoc')) $('#run-frame').focus();
@@ -1159,7 +1394,7 @@ function bindApp() {
   $('#chat-list').addEventListener('click', (e) => {
     const del = e.target.closest('[data-del]');
     if (del) {
-      if (ui.busy?.chatId === del.dataset.del) ui.busy.controller.abort();
+      ui.running.get(del.dataset.del)?.controller.abort();
       chats = chats.filter((c) => c.id !== del.dataset.del);
       saveChats();
       if (ui.currentId === del.dataset.del) openChat(null);
@@ -1171,6 +1406,20 @@ function bindApp() {
     if (open) openChat(open.dataset.open);
   });
   $('#thread').addEventListener('click', (e) => {
+    const pic = e.target.closest('.pic:not(.drawing)');
+    if (pic) {
+      const img = pic.querySelector('img');
+      if (e.target.closest('.pic-open')) { openPicture(img); return; }
+      if (e.target.closest('.pic-save')) { savePicture(img); return; }
+      if (e.target.closest('.pic-share')) { sharePicture(img); return; }
+      const toggle = e.target.closest('.pic-code');
+      if (toggle) {
+        const box = pic.querySelector('.code');
+        box.hidden = !box.hidden;
+        toggle.setAttribute('aria-expanded', String(!box.hidden));
+        return;
+      }
+    }
     const code = e.target.closest('.copy-code');
     if (code) { copyText(code.closest('.code').querySelector('code').textContent, code); return; }
     const run = e.target.closest('.run-code');

@@ -38,6 +38,10 @@ export default {
   defaultModel: '4.4',
   defaultLevel: 'medium',
 
+  // How many chats can answer at the same time, and how many of those may be coding
+  // (Coding mode or MEGAcode). The server enforces the same numbers.
+  parallel: { chats: 10, coding: 5 },
+
   // Usage limits, counted in messages sent. The server enforces the same numbers.
   limits: {
     sessionHours: 5,

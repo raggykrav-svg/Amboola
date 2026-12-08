@@ -17,7 +17,8 @@ const errors = [];
 function startServer() {
   const child = spawn(process.execPath, ['server.js'], {
     cwd: AI,
-    env: { ...process.env, PORT: '0', AMBOOLA_FAKE_BRAIN: '1', AMBOOLA_DATA_DIR: dataDir },
+    // Demo replies 3 times slower, so several chats are still answering in the many-chats shot.
+    env: { ...process.env, PORT: '0', AMBOOLA_FAKE_BRAIN: '1', AMBOOLA_FAKE_SLOW: '3', AMBOOLA_DATA_DIR: dataDir },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   return new Promise((resolve, reject) => {
@@ -40,7 +41,7 @@ const watch = (page, tag) => {
   const { child, url } = await startServer();
   const browser = await chromium.launch();
   try {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, acceptDownloads: true });
     const page = await ctx.newPage();
     watch(page, 'desktop');
     const shot = async (p, name) => { await p.waitForTimeout(300); await p.screenshot({ path: path.join(OUT, `${name}.png`) }); console.log(`shot ${name}.png`); };
@@ -113,22 +114,58 @@ const watch = (page, tag) => {
     }));
     await page.click('#run-modal [data-close]');
 
+    // Many chats at once: up to 10 answer together, and 5 of them can be coding.
+    await page.click('#model-btn');
+    await page.click('[data-levels="4.4"]');
+    await page.click('[data-level="medium"]');                 // Medium uses 1 message, MEGAcode 5
+    const send = async (text) => { await page.click('#new-chat'); await page.fill('#input', text); await page.click('#send'); };
+    for (let i = 1; i <= 5; i++) await send(`Build me game number ${i}`);
+    await send('Build me game number 6');                      // a 6th coding chat has to wait
+    console.log('6th coding chat:', await page.textContent('#toast'));
+    await page.click('[data-mode="chat"]');
+    await send('Plan my week');
+    await send('Draw me a picture of a dragon flying over a city at night');
+    console.log('chats:', await page.textContent('#chats-label'), '| live dots:', await page.locator('.chat-item .live-dot').count());
+    await shot(page, '14-many-chats');
+
+    // Pictures: drawn as SVG, shown as a picture, saved as a PNG, opened big.
+    await page.waitForSelector('.pic img', { timeout: 20000 });
+    console.log('picture:', JSON.stringify(await page.$eval('.pic img', (img) => [img.alt, img.naturalWidth, img.naturalHeight])),
+      '| buttons:', (await page.$$eval('.pic-bar button', (bs) => bs.map((b) => b.textContent.trim()))).join(', '));
+    await shot(page, '15-picture');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('.pic-save')]);
+    const saved = path.join(OUT, download.suggestedFilename());
+    await download.saveAs(saved);
+    const png = fs.readFileSync(saved);
+    console.log('saved:', path.basename(saved), png.slice(1, 4).toString() === 'PNG' ? `PNG ${png.readUInt32BE(16)}x${png.readUInt32BE(20)}` : 'NOT A PNG');
+    await page.click('.pic-open');
+    await page.waitForSelector('#pic-modal:not([hidden])');
+    await shot(page, '16-picture-viewer');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.chat-item .live-dot'), null, { timeout: 60000 });
+    console.log('all answered:', await page.textContent('#chats-label'));
+
     const phone = await browser.newContext({ ...devices['iPhone 13'], storageState: await ctx.storageState() });
     const p = await phone.newPage();
     watch(p, 'phone');
     await p.goto(url, { waitUntil: 'networkidle' });
     await p.evaluate(() => document.fonts.ready);
-    await shot(p, '14-phone-home');
+    await shot(p, '17-phone-home');
     await p.click('#model-btn');
     await p.click('[data-levels="2.1"]');
-    await shot(p, '15-phone-levels');
+    await shot(p, '18-phone-levels');
     await p.click('[data-level="fast"]');
     await p.click('#nav-open');
-    await shot(p, '16-phone-menu');
-    await p.click('.chat-item');
+    await shot(p, '19-phone-menu');
+    await p.click('.chat-item:has-text("Draw me a picture")');
+    await p.waitForSelector('.pic img');
+    await p.evaluate(() => document.querySelector('.pic').scrollIntoView({ block: 'center' }));
+    await shot(p, '20-phone-picture');
+    await p.click('#nav-open');
+    await p.click('.chat-item:has-text("game number 1")');
     await p.click('.msg.ai .run-code');
     await p.frameLocator('#run-frame').locator('#hud').waitFor();
-    await shot(p, '17-phone-run');
+    await shot(p, '21-phone-run');
   } finally {
     await browser.close();
     child.kill();

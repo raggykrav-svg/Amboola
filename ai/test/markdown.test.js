@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderMarkdown, inline, escapeHtml } from '../markdown.js';
+import { renderMarkdown, inline, escapeHtml, cleanSvg, svgTitle } from '../markdown.js';
 
 test('raw HTML in a reply is shown as text, never run', () => {
   const html = renderMarkdown('<script>alert(1)</script> <img src=x onerror=alert(1)>');
@@ -83,4 +83,55 @@ test('tables keep their alignment', () => {
 test('paragraph lines are kept apart', () => {
   assert.equal(renderMarkdown('one\ntwo\n\nthree'), '<p>one<br>two</p><p>three</p>');
   assert.equal(escapeHtml(`"'&`), '&quot;&#39;&amp;');
+});
+
+// The page's own icons are inline <svg><use></svg>; anything else would be live SVG.
+const withoutIcons = (html) => html.replace(/<svg aria-hidden="true"><use href="#i-[a-z-]+"\/><\/svg>/g, '');
+
+test('a finished svg block is shown as a picture, never as live SVG', () => {
+  const svg = '<svg viewBox="0 0 10 10"><title>Red "dot"</title><script>alert(1)</script><circle r="4" onload="alert(2)"/></svg>';
+  const html = renderMarkdown('Here:\n\n```svg\n' + svg + '\n```\n\nLike it?');
+  assert.match(html, /<figure class="pic"><button type="button" class="pic-open"/);
+  assert.ok(!/<svg|<script|<circle/i.test(withoutIcons(html)));
+  const src = html.match(/<img src="([^"]+)"/)[1];
+  assert.ok(src.startsWith('data:image/svg+xml;charset=utf-8,'));
+  assert.ok(!/["<>\s]/.test(src));
+  assert.ok(decodeURIComponent(src.split(',')[1]).startsWith('<svg width="10" height="10" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'));
+  assert.match(html, /alt="Red &quot;dot&quot;"/);
+  // The code is one tap away (Code), escaped and hidden.
+  assert.match(html, /<div class="code" hidden>/);
+  assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+  assert.ok(html.endsWith('<p>Like it?</p>'));
+});
+
+test('a picture still arriving shows how much is drawn, not code', () => {
+  const html = renderMarkdown('```svg\n<svg viewBox="0 0 10 10"><rect');
+  assert.match(html, /<div class="pic drawing">.*Drawing a picture · 1 KB/);
+  assert.ok(!html.includes('&lt;svg'));
+});
+
+test('pictures get Save, or Copy where downloads are blocked, and Share where it works', () => {
+  const pic = '```svg\n<svg viewBox="0 0 4 4"></svg>\n```';
+  assert.match(renderMarkdown(pic), /class="pic-save">.*?<span>Save<\/span>/);
+  assert.match(renderMarkdown(pic, { canDownload: false }), /class="pic-save">.*?<span>Copy<\/span>/);
+  assert.ok(!renderMarkdown(pic).includes('pic-share'));
+  assert.ok(renderMarkdown(pic, { canShare: true }).includes('class="pic-share"'));
+  assert.ok(renderMarkdown('> quoted\n> ```svg\n> <svg viewBox="0 0 4 4"></svg>\n> ```', { canDownload: false }).includes('<span>Copy</span>'));
+  // An svg block with no SVG in it stays code, and SVG code no longer gets a Run button.
+  const notPic = renderMarkdown('```svg\nnot a picture\n```');
+  assert.match(notPic, /<div class="code"><div class="code-bar"><span>svg<\/span>/);
+  assert.ok(!notPic.includes('run-code'));
+});
+
+test('cleanSvg adds what browsers need to draw a picture', () => {
+  assert.equal(
+    cleanSvg('Sure! <svg viewBox="0,0,64,32" width="100%"><use xlink:href="#a"/></svg> Done.'),
+    '<svg width="64" height="32" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0,0,64,32"><use xlink:href="#a"/></svg>',
+  );
+  const sized = '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200" stroke-width="2"></svg>';
+  assert.equal(cleanSvg(sized), sized);
+  assert.equal(cleanSvg('<div>no picture</div>'), null);
+  assert.equal(cleanSvg('<svg viewBox="0 0 4 4">'), null);
+  assert.equal(svgTitle('<svg><title> Fox &amp; hound &lt;3 </title></svg>'), 'Fox & hound <3');
+  assert.equal(svgTitle('<svg></svg>'), '');
 });

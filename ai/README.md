@@ -13,18 +13,23 @@ A chat app with a red and black look. You sign in, pick what you're interested i
 - **Settings:** the gear next to it. For now it shows your usage: the **5-hour limit** and the **weekly limit**, with when each one resets.
 - **A models button** under the message box: pick **Amboola 2.1** (quick and light) or **Amboola 4.4** (the smartest). **Double-click a model** (or tap its level) to choose how hard it thinks: **Fast**, **Medium**, **High** or **MEGAcode**. See [Models and levels](#models-and-levels).
 - **Coding mode:** the *Mode* switch at the top of the sidebar, under *New chat*. Describe an app or a game and Amboola writes the whole thing. A finished web page gets a **Run** button: the game or app plays right in the chat, in a sealed box, and you can restart it, play it full screen or download it.
+- **Pictures:** ask Amboola to draw something, such as a poster, a logo, a birthday card or a wallpaper, and the picture appears right in the chat. There's no code to copy or paste: tap the picture to see it big, **Save** it as a PNG, **Share** it from a phone, or press **Code** to see how it was drawn. Amboola draws with code (SVG), so its pictures are illustrations, not photos.
+- **10 chats at once:** start a new chat while others are still answering. Up to 10 chats can answer at the same time, and 5 of them can be coding (Coding mode or MEGAcode). A red dot in the chat list shows which ones are working, and a message pops up when an answer is ready in a chat you're not looking at.
 - Chat history, web search with sources, copy buttons, and a layout that works on phones. It can be added to a phone's home screen like an app.
 
 ![Coding mode, with the levels of Amboola 4.4 open](../media/amboola-ai-coding.jpg)
 ![Run: a game playing right in the chat](../media/amboola-ai-run.jpg)
+![A picture drawn in the chat, while 5 other chats are still answering](../media/amboola-ai-pictures.jpg)
 
-*These pictures come from the demo mode (`AMBOOLA_FAKE_BRAIN=1`), so the game is the small demo game built into the server, not one the AI wrote.*
+*These pictures come from the demo mode (`AMBOOLA_FAKE_BRAIN=1`), so the game and the sunset are small demos built into the server, not made by the AI.*
 
 ## How Amboola was taught
 
 Training a brand-new AI from nothing takes huge data centers, so Amboola is built on **Claude**, an AI model made by Anthropic. Its "teaching" is in [`brain.js`](brain.js): a long set of instructions that gives Amboola its name, personality and skills. It covers how to explain things, make plans, recommend books, help with homework, coding, writing and languages, stay honest, keep people safe, and even talk about the Amboola games.
 
 **Coding lessons.** `brain.js` also has a coding playbook that Amboola reads in Coding mode and with MEGAcode. It teaches it to work like a senior game developer: plan first, write complete code with no gaps, check it like a tester, then explain it. For games that run in a browser it covers one-file HTML games that work with Run, 3D with Three.js (realistic lighting, shadows, reflections, materials for paint, glass, chrome and asphalt, bloom, particles and camera shake), physics with a fixed time step (cars with gears, tire grip, drifting and downforce; characters with jump buffering), sound made with the Web Audio API, touch controls for phones, and keeping it fast. It also covers apps and websites, many other languages and game engines (Python, C#, Unity, Godot, Unreal, Roblox and more), Git and GitHub Pages, debugging, and teaching beginners step by step.
+
+**Drawing lessons.** `brain.js` also teaches Amboola to draw like an illustrator: one clear subject with a background, a middle and a foreground; a small set of colors that fit the mood; light from one side, with gradients, glows and soft shadows; textures such as clouds, water and fur made with SVG filters; and gentle animation, like twinkling stars. It can draw cartoons, stickers, posters, pixel art, logos, maps and charts. It names each picture, makes original ones instead of copying logos or characters, and says honestly that its pictures are illustrations, not photos.
 
 **Want to teach it more?** Edit `brain.js`, restart the server, and Amboola follows the new instructions on the next message.
 
@@ -77,7 +82,7 @@ You need [Node.js](https://nodejs.org) 20.12 or newer.
 
 3. Open **http://localhost:8787** and sign in.
 
-**Try it without a Claude account:** `AMBOOLA_FAKE_BRAIN=1 npm start` gives canned demo replies (in Coding mode, a small demo game you can Run), so you can click through everything.
+**Try it without a Claude account:** `AMBOOLA_FAKE_BRAIN=1 npm start` gives canned demo replies (in Coding mode, a small demo game you can Run; ask it to draw something, and you get a demo picture), so you can click through everything. To try many chats at once, add `AMBOOLA_FAKE_SLOW=4` so the demo replies take longer.
 
 **Run the tests:** `npm test`
 
@@ -111,18 +116,20 @@ Until you do, each sign-in button uses a quick **demo sign-in** that only asks f
 - `AMBOOLA_TRUST_PROXY=1`, so the limits see each visitor's real address.
 - `AMBOOLA_DATA_DIR` pointing to storage that survives restarts, so the limits remember.
 
+Many chats at once work best when the host runs one copy of the server, which is the usual setting. Each open page gets all its answers over one connection to it. With several copies it still works, but each chat then uses its own connection.
+
 **App on GitHub Pages, AI on a server.** The page at `raggykrav-svg.github.io/Amboola/ai/` can't think on its own, because GitHub Pages can't keep an API key secret. Without a server it says *"My brain isn't switched on yet."* Run the server somewhere else, put its address in `apiBase` in `config.js`, and set `AMBOOLA_ALLOWED_ORIGINS=https://raggykrav-svg.github.io` on the server.
 
 ## Usage limits
 
-By default everyone gets **30 messages per 5 hours** and **200 per week**. A MEGAcode message counts as 5. Each window starts with your first message and resets on its own. The server enforces the limits for each signed-in person and for each network, and keeps only message counts, never the chats. Change the numbers in `.env` (see `.env.example`) and in `config.js`.
+By default everyone gets **30 messages per 5 hours** and **200 per week**. A MEGAcode message counts as 5. Each window starts with your first message and resets on its own. Up to **10 chats** can answer at the same time, and **5** of them can be coding. The server enforces all of this for each signed-in person and for each network, and keeps only message counts, never the chats. Change the numbers in `.env` (see `.env.example`) and in `config.js`.
 
 ## How to make Amboola AI popular
 
 Nobody can promise an app goes viral, but these steps give it the best chance:
 
 1. **Put it online with one short link** (see above) and **turn on Google sign-in first**: most people have a Google account.
-2. **Show it off.** Record 20 seconds of Amboola doing something fun (a week plan, a book pick, a wild science fact, or a game it builds with MEGAcode that you then play with Run) and post it on TikTok, YouTube Shorts or Instagram with the link.
+2. **Show it off.** Record 20 seconds of Amboola doing something fun (a week plan, a book pick, a wild science fact, a poster it draws for you, or a game it builds with MEGAcode that you then play with Run) and post it on TikTok, YouTube Shorts or Instagram with the link.
 3. **The link preview is ready.** `og-image.png` shows up as a picture when you paste the link in WhatsApp, Discord, iMessage or X.
 4. **Phones:** visitors can tap *Share → Add to Home Screen* and Amboola opens like a real app with its own icon.
 5. **Ask friends to try it**, watch what they ask, and teach Amboola those things in `brain.js`. Answers that feel made for them are what people share.
@@ -140,13 +147,13 @@ Nobody can promise an app goes viral, but these steps give it the best chance:
 
 | File | What it does |
 | --- | --- |
-| `brain.js` | Amboola's teaching: personality, skills, safety, the greetings, and the coding playbook for Coding mode and MEGAcode |
-| `index.html`, `app.css`, `app.js` | The app: sign-in, interests, chat, models and levels, Coding mode, Run, connect apps and settings |
+| `brain.js` | Amboola's teaching: personality, skills, safety, the greetings, drawing pictures, and the coding playbook for Coding mode and MEGAcode |
+| `index.html`, `app.css`, `app.js` | The app: sign-in, interests, chats (10 at once), pictures, models and levels, Coding mode, Run, connect apps and settings |
 | `apps.js` | The apps you can connect, with their icons and sign-in pages |
 | `auth.js`, `redirect.html` | Google, Microsoft and Apple sign-in |
 | `usage.js` | The 5-hour and weekly limits (used by the app and the server) |
-| `markdown.js` | Shows the AI's answers with headings, lists, tables and code, safely, and adds the Run button to finished web pages |
-| `server.js` | Keeps the Claude key secret, picks the model and level, streams answers, searches the web, enforces limits |
+| `markdown.js` | Shows the AI's answers with headings, lists, tables and code, safely; turns drawings into pictures; and adds the Run button to finished web pages |
+| `server.js` | Keeps the Claude key secret, picks the model and level, streams the answers of many chats over one connection, searches the web, enforces limits |
 | `config.js` | Public settings: sign-in ids, server address, limits, models and levels |
 | `.env.example` | Private server settings (copy to `.env`) |
 | `icons/`, `og-image.png`, `manifest.webmanifest` | App icons, the link preview picture and the home-screen app settings |
