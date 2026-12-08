@@ -71,15 +71,64 @@ const watch = (page, tag) => {
     await page.click('#apps-modal [data-close]');
     await page.click('#open-settings');
     await shot(page, '07-settings');
+    await page.click('#settings-modal [data-close]');
+
+    // The model button: one click picks a model, a double-click shows its levels.
+    await page.click('#new-chat');
+    await page.click('#model-btn');
+    await shot(page, '08-models');
+    await page.dblclick('[data-model="4.4"]');
+    await page.waitForSelector('[data-level="megacode"]');
+    await shot(page, '09-levels');
+    await page.click('[data-level="megacode"]');                // locked: opens GitHub in Connect apps
+    await page.waitForSelector('#apps-modal:not([hidden]) [data-continue="github"]');
+    const [tab] = await Promise.all([ctx.waitForEvent('page'), page.click('[data-continue="github"]')]);
+    await tab.close();
+    await page.click('[data-confirm="github"]');
+    console.log('toast:', await page.textContent('#toast'));
+    await page.click('#apps-modal [data-close]');
+    console.log('model button:', (await page.textContent('#model-btn')).trim());
+
+    // Coding mode, a MEGAcode reply with a game, and the Run preview.
+    await page.click('[data-mode="coding"]');
+    await shot(page, '10-coding-home');
+    await page.click('.chip');
+    await page.waitForSelector('.elapsed');
+    await shot(page, '11-megacode-building');
+    await page.waitForSelector('.msg.ai .run-code', { timeout: 20000 });
+    await page.waitForSelector('.msg.ai .actions');
+    await page.evaluate(() => { document.querySelector('.msg.ai .code').scrollIntoView({ block: 'center' }); });
+    await shot(page, '12-coding-reply');
+    await page.click('.msg.ai .run-code');
+    const game = page.frameLocator('#run-frame');
+    await game.locator('#hud').waitFor();
+    await page.waitForTimeout(500);
+    await shot(page, '13-run-preview');
+    const run = page.frame('run-frame');
+    console.log('run sandbox:', await run.evaluate(() => {
+      let parent = 'blocked';
+      try { parent = window.parent.document.title; } catch { /* sealed off, as it should be */ }
+      localStorage.setItem('best', '3');
+      return { parent, storage: localStorage.getItem('best'), origin: origin };
+    }));
+    await page.click('#run-modal [data-close]');
 
     const phone = await browser.newContext({ ...devices['iPhone 13'], storageState: await ctx.storageState() });
     const p = await phone.newPage();
     watch(p, 'phone');
     await p.goto(url, { waitUntil: 'networkidle' });
     await p.evaluate(() => document.fonts.ready);
-    await shot(p, '08-phone-home');
+    await shot(p, '14-phone-home');
+    await p.click('#model-btn');
+    await p.click('[data-levels="2.1"]');
+    await shot(p, '15-phone-levels');
+    await p.click('[data-level="fast"]');
     await p.click('#nav-open');
-    await shot(p, '09-phone-menu');
+    await shot(p, '16-phone-menu');
+    await p.click('.chat-item');
+    await p.click('.msg.ai .run-code');
+    await p.frameLocator('#run-frame').locator('#hud').waitFor();
+    await shot(p, '17-phone-run');
   } finally {
     await browser.close();
     child.kill();

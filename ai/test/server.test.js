@@ -21,7 +21,7 @@ before(async () => {
       PORT: '0',
       AMBOOLA_FAKE_BRAIN: '1',
       AMBOOLA_DATA_DIR: dataDir,
-      AMBOOLA_SESSION_MESSAGES: '2',
+      AMBOOLA_SESSION_MESSAGES: '6',
       AMBOOLA_ALLOWED_ORIGINS: 'https://example.github.io',
     },
     stdio: ['ignore', 'pipe', 'inherit'],
@@ -42,12 +42,12 @@ after(async () => {
   await rm(dataDir, { recursive: true, force: true });
 });
 
-const chat = (id, extra = {}) => fetch(`${base}/api/chat`, {
+const chat = (id, extra = {}, apps = ['gmail', 'not-an-app', '__proto__']) => fetch(`${base}/api/chat`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
     messages: [{ role: 'user', content: 'Plan my week' }],
-    user: { id, name: 'Sam <b>', demo: true, interests: ['planning'], apps: ['gmail', 'not-an-app'] },
+    user: { id, name: 'Sam <b>', demo: true, interests: ['planning'], apps },
     ...extra,
   }),
 });
@@ -59,8 +59,8 @@ function events(text) {
 test('health says which brain is running', async () => {
   const info = await (await fetch(`${base}/api/health`)).json();
   assert.equal(info.ok, true);
-  assert.equal(info.model, 'demo');
-  assert.equal(info.limits.sessionMessages, 2);
+  assert.equal(info.brain, 'demo');
+  assert.equal(info.limits.sessionMessages, 6);
 });
 
 test('the app is served, private files are not', async () => {
@@ -84,15 +84,47 @@ test('a chat streams usage, text and done', async () => {
   assert.deepEqual(evts.at(-1), { type: 'done', stopReason: 'end_turn' });
 });
 
-test('the 5-hour limit is enforced on the server', async () => {
-  await (await chat('demo.limit01')).text();
-  await (await chat('demo.limit01')).text();
+test('MEGAcode counts as 5 messages, and the 5-hour limit is enforced on the server', async () => {
+  const mega = await chat('demo.limit01', { model: '2.1', level: 'megacode' }, ['github']);
+  assert.equal(mega.status, 200);
+  const evts = events(await mega.text());
+  assert.equal(evts[0].usage.record.session.count, 5);
+  assert.equal(evts.at(-1).type, 'done');
+  await (await chat('demo.limit01', { level: 'fast' })).text();
   const res = await chat('demo.limit01');
   assert.equal(res.status, 429);
   const body = await res.json();
-  assert.equal(body.usage.record.session.count, 2);
+  assert.equal(body.usage.record.session.count, 6);
   const usage = await (await fetch(`${base}/api/usage?uid=demo.limit01`)).json();
-  assert.equal(usage.usage.record.session.count, 2);
+  assert.equal(usage.usage.record.session.count, 6);
+});
+
+test('MEGAcode needs GitHub connected', async () => {
+  const res = await chat('demo.mega01', { level: 'megacode' });
+  assert.equal(res.status, 403);
+  const body = await res.json();
+  assert.equal(body.code, 'needs_github');
+  assert.match(body.message, /Connect GitHub/);
+  const usage = await (await fetch(`${base}/api/usage?uid=demo.mega01`)).json();
+  assert.equal(usage.usage.record.session?.count ?? 0, 0);
+});
+
+test('MEGAcode is refused when fewer than 5 messages are left', async () => {
+  await (await chat('demo.limit02')).text();
+  await (await chat('demo.limit02')).text();
+  const res = await chat('demo.limit02', { level: 'megacode' }, ['github']);
+  assert.equal(res.status, 429);
+  assert.match((await res.json()).message, /MEGAcode uses 5 messages/);
+});
+
+test('Coding mode answers with a game the Run button can play', async () => {
+  const res = await chat('demo.code01', { mode: 'coding', level: 'not-a-level', model: 'constructor' });
+  assert.equal(res.status, 200);
+  const evts = events(await res.text());
+  assert.equal(evts[0].usage.record.session.count, 1);
+  const text = evts.filter((e) => e.type === 'text').map((e) => e.text).join('');
+  assert.match(text, /```html\n<!DOCTYPE html>/);
+  assert.match(text, /<canvas/);
 });
 
 test('bad requests are refused', async () => {

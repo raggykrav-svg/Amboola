@@ -4,9 +4,9 @@
 // Claude artifact, Claude directly.
 
 import CONFIG from './config.js';
-import { INTERESTS, GREETINGS, buildSystemPrompt, cleanName, firstName } from './brain.js';
+import { INTERESTS, GREETINGS, CODING_STARTERS, buildSystemPrompt, cleanName, firstName } from './brain.js';
 import { APPS, APP_NAMES, appIcon } from './apps.js';
-import { HOUR, getUsage, addMessage, refundMessage, formatDuration, formatClock } from './usage.js';
+import { HOUR, getUsage, limitFor, addMessage, refundMessage, formatDuration, formatClock } from './usage.js';
 import { renderMarkdown, escapeHtml } from './markdown.js';
 import { providerReady, preloadProviders, signInWith, PROVIDER_NAMES } from './auth.js';
 
@@ -17,6 +17,16 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
 const TIME_ZONE = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } })();
 const apiUrl = (path) => (CONFIG.apiBase || '').replace(/\/+$/, '') + path;
+
+// ---------- Models, levels and modes ----------
+const MODELS = CONFIG.models;
+const LEVELS = CONFIG.levels;
+const modelOf = (id) => MODELS.find((m) => m.id === id) || MODELS.find((m) => m.id === CONFIG.defaultModel);
+const levelOf = (id) => LEVELS.find((l) => l.id === id) || LEVELS.find((l) => l.id === CONFIG.defaultLevel);
+const needsGitHub = (levelId) => levelOf(levelId).needs === 'github';
+const LEVEL_ICONS = { fast: 'i-bolt', medium: 'i-gauge', high: 'i-think', megacode: 'i-mega' };
+// Inside Claude (as an artifact) the levels become these settings of `sample`.
+const ARTIFACT_EFFORT = { fast: 'low', medium: 'medium', high: 'high', megacode: 'high' };
 
 // ---------- Saved data (this browser only) ----------
 const PREFIX = 'amboola-ai:';
@@ -57,6 +67,7 @@ let profile = null; // { id, provider, demo, name, email, picture, interests, ap
 let chats = [];
 let localUsage = {};
 let serverUsage = null; // { record, limits } when the server is the brain
+let prefs = null; // { model, levels: { [model id]: level id }, mode: 'chat' | 'coding' }
 
 function saveProfile() {
   const accounts = store.get('accounts', {});
@@ -69,6 +80,7 @@ function loadUserData() {
   localUsage = store.get(`usage:${profile.id}`, {});
   // A reply that was still arriving when the page closed counts as stopped.
   for (const c of chats) for (const m of c.messages) if (m.status === 'thinking' || m.status === 'streaming') m.status = 'stopped';
+  loadPrefs();
 }
 function saveChats() {
   chats.sort((a, b) => b.updatedAt - a.updatedAt);
@@ -76,6 +88,22 @@ function saveChats() {
   store.set(`chats:${profile.id}`, chats);
 }
 function saveLocalUsage() { store.set(`usage:${profile.id}`, localUsage); }
+
+function loadPrefs() {
+  const saved = store.get(`prefs:${profile.id}`, null) || {};
+  const levels = {};
+  for (const m of MODELS) levels[m.id] = LEVELS.some((l) => l.id === saved.levels?.[m.id]) ? saved.levels[m.id] : CONFIG.defaultLevel;
+  prefs = {
+    model: MODELS.some((m) => m.id === saved.model) ? saved.model : CONFIG.defaultModel,
+    levels,
+    mode: saved.mode === 'coding' ? 'coding' : 'chat',
+  };
+}
+function savePrefs() { store.set(`prefs:${profile.id}`, prefs); }
+const hasGitHub = () => Boolean(profile?.apps.includes('github'));
+// The level a model answers with. MEGAcode works only while GitHub is connected.
+const levelFor = (modelId) => (needsGitHub(prefs.levels[modelId]) && !hasGitHub() ? 'high' : levelOf(prefs.levels[modelId]).id);
+const choice = () => ({ model: prefs.model, level: levelFor(prefs.model), mode: prefs.mode });
 
 // ---------- The brain ----------
 async function detectBrain() {
@@ -106,9 +134,11 @@ Amboola AI needs its server to think. If this is your copy of Amboola, open the 
 const ui = {
   currentId: null,
   busy: null, // { chatId, controller }
-  deep: false,
   pending: null, // sign-in waiting for a name
   apps: { id: null, waiting: false, query: '' },
+  menu: { view: 'models', model: null, timer: 0 }, // the model button's menu
+  wantMega: null, // { model, level } to switch on once GitHub is connected
+  runCode: '', // the page shown in the Run preview
   lastFocus: null,
 };
 const currentChat = () => chats.find((c) => c.id === ui.currentId) || null;
@@ -122,7 +152,7 @@ function toast(text) {
   t.textContent = text;
   t.hidden = false;
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => { t.hidden = true; }, 2600);
+  toast.timer = setTimeout(() => { t.hidden = true; }, Math.min(7000, Math.max(2600, text.length * 55)));
 }
 
 function avatarHtml() {
@@ -206,8 +236,11 @@ function completeSignIn({ provider, demo, id, name, email = '', picture = '' }) 
 
 function signOut() {
   ui.busy?.controller.abort();
+  closeMenu(false);
+  stopRun();
   store.remove('session');
   profile = null;
+  prefs = null;
   chats = [];
   localUsage = {};
   serverUsage = null;
@@ -275,6 +308,8 @@ function initInterests() {
 function enterApp() {
   show('app');
   $('#me').innerHTML = `${avatarHtml()}<span>${escapeHtml(firstName(profile.name))}</span>`;
+  renderMode();
+  renderModelButton();
   openChat(null);
   refreshServerUsage();
 }
@@ -286,6 +321,7 @@ function makeTitle(text) {
 }
 
 function starters() {
+  if (prefs.mode === 'coding') return CODING_STARTERS;
   const picked = INTERESTS.filter((i) => profile.interests.includes(i.id));
   const pool = picked.length ? picked : INTERESTS;
   const out = [];
@@ -299,9 +335,10 @@ function openChat(id) {
   ui.currentId = id;
   const chat = currentChat();
   $('#chat-title').textContent = chat ? chat.title : '';
+  closeMenu(false);
   if (!chat) {
     $('#greeting').textContent = pick(GREETINGS).replace('NAME', firstName(profile.name));
-    $('#chips').innerHTML = starters().map((s) => `<button type="button" class="chip">${escapeHtml(s)}</button>`).join('');
+    renderChips();
     $('#welcome').hidden = false;
     $('#thread').hidden = true;
     $('#welcome-slot').appendChild($('#composer-wrap'));
@@ -317,6 +354,11 @@ function openChat(id) {
   closeNav();
 }
 
+function renderChips() {
+  $('#chips').innerHTML = starters().map((s) => `<button type="button" class="chip">${escapeHtml(s)}</button>`).join('');
+  $('#welcome-sub').hidden = prefs.mode !== 'coding';
+}
+
 function renderChatList() {
   const list = [...chats].sort((a, b) => b.updatedAt - a.updatedAt);
   $('#chat-list').innerHTML = list.length
@@ -327,18 +369,43 @@ function renderChatList() {
 
 const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
 
+const DOTS = '<span class="dots"><i></i><i></i><i></i></span>';
+// "4:07": minutes and seconds.
+const clock = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+const elapsedHtml = (since) => `<span class="elapsed" data-since="${since}">${clock(Date.now() - since)}</span>`;
+
+function replyTag(m) {
+  if (!m.model || !m.level) return '';
+  const parts = [modelOf(m.model).name, levelOf(m.level).name];
+  if (m.mode === 'coding' && m.level !== 'megacode') parts.push('Coding');
+  if (m.level === 'megacode' && m.tookMs > 0) parts.push(`took ${clock(m.tookMs)}`);
+  return `<span class="reply-tag">${escapeHtml(parts.join(' · '))}</span>`;
+}
+
 function aiInner(chat, m, i) {
   const last = i === chat.messages.length - 1;
   const live = Boolean(ui.busy && ui.busy.chatId === chat.id && last);
   if (m.status === 'notice') return `<div class="notice-box md">${renderMarkdown(m.text)}</div>`;
+  const mega = m.level === 'megacode';
+  const since = Number(m.startedAt) || Date.now();
   if (live && !m.text) {
-    return `<div class="thinking"><span class="dots"><i></i><i></i><i></i></span><span>${escapeHtml(m.activity || 'Thinking')}</span></div>`;
+    if (!mega) return `<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'Thinking')}</span></div>`;
+    return `<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'MEGAcode is planning your build')} · ${elapsedHtml(since)}</span></div>` +
+      '<p class="note">MEGAcode can take about 10 minutes. Keep this tab open while it builds.</p>';
   }
   let html = m.text ? `<div class="md">${renderMarkdown(m.text)}</div>` : '';
+  if (live && mega) html += `<div class="thinking building">${DOTS}<span>MEGAcode is building · ${elapsedHtml(since)}</span></div>`;
   if (m.refused) html += '<p class="note">Amboola can\'t help with that one. Try asking another way.</p>';
   if (m.cut) html += '<p class="note">This reply was cut off. Ask Amboola to keep going.</p>';
   if (m.status === 'stopped') html += '<p class="note">Stopped.</p>';
-  if (m.status === 'error') html += `<div class="error-box">${escapeHtml(m.error || 'Something went wrong.')}</div>`;
+  if (m.status === 'error') {
+    const connect = m.errorCode === 'needs_github' && !hasGitHub()
+      ? ' <button type="button" class="link-btn" data-connect="github">Connect GitHub</button>' : '';
+    html += `<div class="error-box">${escapeHtml(m.error || 'Something went wrong.')}${connect}</div>`;
+  }
   const sources = (m.sources || []).filter((s) => /^https:\/\//.test(s.url)).slice(0, 6);
   if (sources.length) {
     html += `<div class="sources">${sources.map((s) =>
@@ -348,7 +415,8 @@ function aiInner(chat, m, i) {
     const acts = [];
     if (m.text) acts.push(`<button type="button" class="act" data-copy="${i}">${icon('i-copy')}<span>Copy</span></button>`);
     if (last) acts.push(`<button type="button" class="act" data-retry="${i}">${icon('i-retry')}<span>${m.status === 'error' ? 'Try again' : 'Retry'}</span></button>`);
-    if (acts.length) html += `<div class="actions">${acts.join('')}</div>`;
+    const tag = replyTag(m);
+    if (acts.length || tag) html += `<div class="actions">${acts.join('')}${tag}</div>`;
   }
   return html;
 }
@@ -391,9 +459,7 @@ function historyFor(chat) {
 
 async function send(text) {
   text = String(text || '').trim();
-  if (!text || ui.busy || !profile) return;
-  const usage = usageNow();
-  if (usage.blockedBy) { renderUsage(); toast(limitSentence(usage)); return; }
+  if (!text || ui.busy || !profile || !canAfford()) return;
   let chat = currentChat();
   if (!chat) {
     const hadFocus = document.activeElement === $('#input');
@@ -408,29 +474,53 @@ async function send(text) {
   await ask(chat);
 }
 
+// True when the usage limits leave room for one message at the chosen level
+// (MEGAcode counts as 5). Otherwise says why and returns false.
+function canAfford() {
+  const level = levelOf(choice().level);
+  const usage = usageNow();
+  const which = limitFor(usage, level.cost);
+  if (!which) return true;
+  renderUsage();
+  if (usage.blockedBy) toast(limitSentence(usage));
+  else {
+    const w = which === 'weekly' ? usage.weekly : usage.session;
+    const wait = w.resetsAt ? `, or wait until it resets ${resetPhrase(w.resetsAt)}` : '';
+    toast(`${level.name} uses ${level.cost} messages, and you have ${w.remaining} left in your ${limitName(which)}. Pick another level${wait}.`);
+  }
+  return false;
+}
+
 async function ask(chat) {
-  const reply = { role: 'assistant', text: '', status: 'thinking' };
+  const c = choice();
+  const reply = { role: 'assistant', text: '', status: 'thinking', ...c, startedAt: Date.now() };
   chat.messages.push(reply);
   chat.updatedAt = Date.now();
+  // Busy first, so the new reply is drawn as "Thinking", never as a finished reply.
+  const controller = new AbortController();
+  ui.busy = { chatId: chat.id, controller };
   saveChats();
   renderChatList();
   renderThread();
   scrollToBottom();
-  const controller = new AbortController();
-  ui.busy = { chatId: chat.id, controller };
   syncComposer();
   const history = historyFor(chat);
   try {
     const b = await brain;
-    if (b.kind === 'server') await askServer(history, chat, reply, controller.signal);
-    else if (b.kind === 'artifact') await askArtifact(b.sample, history, chat, reply, controller.signal);
+    if (b.kind === 'server') await askServer(history, chat, reply, controller.signal, c);
+    else if (b.kind === 'artifact') await askArtifact(b.sample, history, chat, reply, controller.signal, c);
     else { reply.status = 'notice'; reply.text = NO_BRAIN; }
     if (reply.status === 'thinking' || reply.status === 'streaming') reply.status = 'done';
   } catch (err) {
     if (controller.signal.aborted) reply.status = 'stopped';
-    else { reply.status = 'error'; reply.error = describeError(err); }
+    else {
+      reply.status = 'error';
+      reply.error = describeError(err);
+      if (err?.code === 'needs_github') reply.errorCode = 'needs_github';
+    }
   } finally {
     delete reply.activity;
+    reply.tookMs = Date.now() - reply.startedAt;
     ui.busy = null;
     chat.updatedAt = Date.now();
     saveChats();
@@ -443,15 +533,16 @@ function retry() {
   const chat = currentChat();
   if (!chat || ui.busy) return;
   const last = chat.messages[chat.messages.length - 1];
-  if (last?.role !== 'assistant') return;
-  const usage = usageNow();
-  if (usage.blockedBy) { renderUsage(); toast(limitSentence(usage)); return; }
+  if (last?.role !== 'assistant' || !canAfford()) return;
   chat.messages.pop();
   ask(chat);
 }
 
 function describeError(err) {
-  if (err?.code === 'limit') return limitSentence(usageNow());
+  if (err?.code === 'limit') {
+    const u = usageNow();
+    return u.blockedBy ? limitSentence(u) : String(err.message || 'Usage limit reached.');
+  }
   const msg = String(err?.message || '');
   if (/failed to fetch|networkerror|load failed|network/i.test(msg)) return "Couldn't reach Amboola's server. Check your connection and try again.";
   return msg || 'Something went wrong. Try again.';
@@ -468,22 +559,25 @@ function brainProfile() {
 }
 
 // The Amboola server streams events: text, status, sources, usage, refusal, done, error.
-async function askServer(history, chat, reply, signal) {
+async function askServer(history, chat, reply, signal, c) {
   const res = await fetch(apiUrl('/api/chat'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     signal,
     body: JSON.stringify({
       messages: history,
-      deep: ui.deep,
+      model: c.model,
+      level: c.level,
+      mode: c.mode,
       timeZone: TIME_ZONE,
       user: { id: profile.id, name: profile.name, provider: profile.provider, demo: profile.demo, interests: profile.interests, apps: profile.apps },
     }),
   });
-  if (res.status === 429) {
+  if (res.status === 429 || res.status === 403) {
     const info = await res.json().catch(() => ({}));
     if (info.usage) serverUsage = info.usage;
-    throw Object.assign(new Error('limit'), { code: 'limit' });
+    if (res.status === 403) throw Object.assign(new Error(info.message || "Amboola's server said no."), { code: info.code });
+    throw Object.assign(new Error(info.message || 'Usage limit reached.'), { code: 'limit' });
   }
   if (!res.ok || !res.body) {
     const info = await res.json().catch(() => ({}));
@@ -538,21 +632,23 @@ function onServerEvent(evt, chat, reply) {
 }
 
 // Inside Claude (as an artifact), the page asks Claude directly with `sample`.
-async function askArtifact(sample, history, chat, reply, signal) {
-  const { core, context } = buildSystemPrompt(brainProfile(), { webSearch: false, deep: ui.deep, timeZone: TIME_ZONE });
+async function askArtifact(sample, history, chat, reply, signal, c) {
+  const { core, coding, context } = buildSystemPrompt(brainProfile(), { webSearch: false, ...c, timeZone: TIME_ZONE });
   const input = [
-    { role: 'user', content: `${core}\n\n${context}\n\nYour conversation with this person starts with the next message. Reply as Amboola.` },
+    { role: 'user', content: `${[core, coding, context].filter(Boolean).join('\n\n')}\n\nYour conversation with this person starts with the next message. Reply as Amboola.` },
     { role: 'assistant', content: 'Understood.' },
     ...history,
   ];
-  localUsage = addMessage(localUsage, CONFIG.limits);
+  const cost = levelOf(c.level).cost;
+  localUsage = addMessage(localUsage, CONFIG.limits, Date.now(), cost);
   saveLocalUsage();
   renderUsage();
   try {
     const result = await sample(input, {
       signal,
       cache: false,
-      modelTier: ui.deep ? 'complex' : 'default',
+      modelTier: c.model === '2.1' ? 'quick' : 'complex',
+      effort: ARTIFACT_EFFORT[c.level] || 'medium',
       onText: ({ text }) => {
         if (!text || /^thinking(\.\.\.|…)?$/i.test(text.trim())) return;
         reply.text = text;
@@ -563,7 +659,7 @@ async function askArtifact(sample, history, chat, reply, signal) {
     if (result?.text) reply.text = result.text;
     if (result?.truncated) reply.cut = true;
   } catch (e) {
-    if (!signal.aborted && !reply.text) { localUsage = refundMessage(localUsage); saveLocalUsage(); }
+    if (!signal.aborted && !reply.text) { localUsage = refundMessage(localUsage, cost); saveLocalUsage(); }
     if (e?.text && !reply.text) reply.text = e.text;
     if (e?.code === 'not_granted') throw new Error('Amboola needs your OK to use Claude here. Allow it when Claude asks, then try again.');
     if (e?.code === 'rate_limited') throw new Error('Too many messages at once. Wait a minute, then try again.');
@@ -652,6 +748,8 @@ function openModal(id) {
 function closeModal(m) {
   if (!m || m.hidden) return;
   m.hidden = true;
+  if (m.id === 'run-modal') stopRun();
+  if (m.id === 'apps-modal') ui.wantMega = null;
   ui.lastFocus?.focus?.();
 }
 
@@ -664,9 +762,234 @@ function openSettings() {
   refreshServerUsage();
 }
 
+// ---------- The model button ----------
+// One click on a model picks it. A double-click shows its levels: Fast, Medium,
+// High and MEGAcode. (The level button on each model does the same with one tap.)
+function renderModelButton() {
+  const c = choice();
+  const m = modelOf(c.model);
+  const l = levelOf(c.level);
+  $('#model-btn').innerHTML = `${icon('mark')}<span class="model-name"><span class="wide-only">Amboola </span>${escapeHtml(m.id)}</span>` +
+    `<span class="model-level${l.id === 'megacode' ? ' mega' : ''}">${escapeHtml(l.name)}</span>${icon('i-down')}`;
+  $('#model-btn').setAttribute('aria-label', `Model: ${m.name}, ${l.name}. Change model`);
+}
+
+function modelRow(m, c) {
+  const on = m.id === c.model;
+  const l = levelOf(levelFor(m.id));
+  return `<div class="menu-item"><button type="button" class="menu-row${on ? ' on' : ''}" data-model="${m.id}" aria-pressed="${on}">` +
+    `<span class="model-badge">${escapeHtml(m.id)}</span>` +
+    `<span class="menu-text"><strong>${escapeHtml(m.name)}</strong><small>${escapeHtml(m.blurb)}</small></span></button>` +
+    `<button type="button" class="level-pill${l.id === 'megacode' ? ' mega' : ''}" data-levels="${m.id}" aria-label="${escapeHtml(m.name)} levels, now ${escapeHtml(l.name)}">` +
+    `${escapeHtml(l.name)}${icon('i-chev')}</button></div>`;
+}
+
+function levelRow(m, l, current) {
+  const locked = l.needs === 'github' && !hasGitHub();
+  const on = l.id === current;
+  let tags = '';
+  if (l.needs === 'github') tags += locked ? `<span class="tag lock">${icon('i-lock')}Needs GitHub</span>` : `<span class="tag ok">${icon('i-check')}GitHub connected</span>`;
+  if (l.cost > 1) tags += `<span class="tag">Counts as ${l.cost} messages</span>`;
+  return `<button type="button" class="menu-row level${on ? ' on' : ''}${locked ? ' locked' : ''}${l.id === 'megacode' ? ' mega' : ''}" data-level="${l.id}" data-for="${m.id}" aria-pressed="${on}">` +
+    `<span class="level-icon">${icon(LEVEL_ICONS[l.id] || 'i-gauge')}</span>` +
+    `<span class="menu-text"><strong>${escapeHtml(l.name)}</strong><small>${escapeHtml(l.blurb)}</small>${tags ? `<span class="tags">${tags}</span>` : ''}</span>` +
+    `${on ? `<span class="menu-check">${icon('i-check')}</span>` : ''}</button>`;
+}
+
+function renderModelMenu() {
+  const menu = $('#model-menu');
+  if (ui.menu.view === 'levels') {
+    const m = modelOf(ui.menu.model);
+    menu.innerHTML = `<div class="menu-head"><button type="button" class="icon-btn" data-menu-back aria-label="Back to models">${icon('i-back')}</button>` +
+      `<div><strong>${escapeHtml(m.name)}</strong><small>Pick a level</small></div></div>` +
+      `<div class="menu-list">${LEVELS.map((l) => levelRow(m, l, levelFor(m.id))).join('')}</div>`;
+  } else {
+    const c = choice();
+    menu.innerHTML = `<p class="menu-title">Models</p><div class="menu-list">${MODELS.map((m) => modelRow(m, c)).join('')}</div>` +
+      '<p class="menu-tip">Double-click a model to see its levels.</p>';
+  }
+}
+
+function openMenu() {
+  ui.menu.view = 'models';
+  ui.menu.model = null;
+  renderModelMenu();
+  $('#model-menu').hidden = false;
+  $('#model-btn').setAttribute('aria-expanded', 'true');
+  placeMenu();
+  focusMenu();
+}
+function focusMenu() {
+  const menu = $('#model-menu');
+  (menu.querySelector('.menu-row.on') || menu.querySelector('button'))?.focus({ preventScroll: true });
+}
+function closeMenu(refocus) {
+  clearTimeout(ui.menu.timer);
+  const menu = $('#model-menu');
+  if (menu.hidden) return;
+  menu.hidden = true;
+  $('#model-btn').setAttribute('aria-expanded', 'false');
+  if (refocus) $('#model-btn').focus();
+}
+// The menu opens above the model button, or below it when there is more room there.
+// On phones it is a sheet along the bottom of the screen (see app.css).
+const PHONE = matchMedia('(max-width: 600px)');
+function placeMenu() {
+  const menu = $('#model-menu');
+  if (menu.hidden) return;
+  if (PHONE.matches) { menu.removeAttribute('style'); return; }
+  const r = $('#model-btn').getBoundingClientRect();
+  const width = Math.min(380, innerWidth - 16);
+  menu.style.width = `${width}px`;
+  menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - width - 8))}px`;
+  menu.style.maxHeight = 'none';
+  const h = menu.offsetHeight;
+  const above = r.top - 16;
+  const below = innerHeight - r.bottom - 16;
+  const up = h <= above || above >= below;
+  const height = Math.min(h, up ? above : below);
+  menu.style.maxHeight = `${height}px`;
+  menu.style.top = `${up ? r.top - 8 - height : r.bottom + 8}px`;
+}
+
+function modelClick(row, clicks) {
+  clearTimeout(ui.menu.timer);
+  const id = row.dataset.model;
+  if (clicks >= 2) { showLevels(id); return; }
+  for (const r of $$('#model-menu [data-model]')) {
+    r.classList.toggle('on', r === row);
+    r.setAttribute('aria-pressed', String(r === row));
+  }
+  if (clicks === 0) { pickModel(id); return; } // from the keyboard: no double-click to wait for
+  ui.menu.timer = setTimeout(() => pickModel(id), 300);
+}
+function pickModel(id) {
+  prefs.model = id;
+  savePrefs();
+  renderModelButton();
+  closeMenu(true);
+}
+function showLevels(id) {
+  clearTimeout(ui.menu.timer);
+  ui.menu.view = 'levels';
+  ui.menu.model = id;
+  renderModelMenu();
+  placeMenu();
+  focusMenu();
+}
+function pickLevel(modelId, levelId) {
+  const l = levelOf(levelId);
+  if (needsGitHub(l.id) && !hasGitHub()) {
+    closeMenu(false);
+    openApps('github');
+    ui.wantMega = { model: modelId, level: l.id };
+    toast(`Connect GitHub to unlock ${l.name}`);
+    return;
+  }
+  prefs.model = modelId;
+  prefs.levels[modelId] = l.id;
+  savePrefs();
+  renderModelButton();
+  closeMenu(true);
+  if (l.cost > 1) toast(`${l.name} is on. It can take about 10 minutes and counts as ${l.cost} messages.`);
+}
+
+// ---------- Chat and Coding mode ----------
+function setMode(mode) {
+  closeNav();
+  if (prefs.mode === mode) return;
+  prefs.mode = mode;
+  savePrefs();
+  renderMode();
+  if (!currentChat()) renderChips();
+  toast(mode === 'coding' ? 'Coding mode is on' : 'Chat mode is on');
+}
+function renderMode() {
+  const coding = prefs.mode === 'coding';
+  for (const b of $$('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === prefs.mode));
+  $('#input').placeholder = coding ? 'Describe the app or game you want to build' : 'Ask Amboola anything';
+  $('#mode-chip').hidden = !coding;
+  $('#app').classList.toggle('coding', coding);
+}
+
+// ---------- Run ----------
+// A web page from a reply runs in a sandboxed frame with a blank origin of its own,
+// so its code can't reach this page, its saved chats or its accounts. Storage the
+// page expects is kept in memory instead, so games that save scores still start.
+const RUN_SHIM = '<script>(()=>{const mem=()=>{const m=new Map();return{get length(){return m.size},' +
+  'key:(i)=>[...m.keys()][i]??null,getItem:(k)=>(m.has(String(k))?m.get(String(k)):null),' +
+  'setItem:(k,v)=>{m.set(String(k),String(v))},removeItem:(k)=>{m.delete(String(k))},clear:()=>m.clear()}};' +
+  "for(const n of['localStorage','sessionStorage']){try{window[n].length}catch{try{Object.defineProperty(window,n,{value:mem(),configurable:true})}catch{}}}" +
+  "try{document.cookie}catch{try{Object.defineProperty(document,'cookie',{get:()=>'',set:()=>{},configurable:true})}catch{}}})();</script>";
+
+function runDoc(code) {
+  const after = (re) => {
+    const at = code.search(re);
+    if (at < 0) return null;
+    const end = code.indexOf('>', at) + 1;
+    return code.slice(0, end) + RUN_SHIM + code.slice(end);
+  };
+  return after(/<head[\s>]/i) ?? after(/<html[\s>]/i) ?? after(/<!doctype[\s>]/i) ?? RUN_SHIM + code;
+}
+const runTitle = () => (ui.runCode.match(/<title[^>]*>([^<]{1,80})<\/title>/i)?.[1] || '').trim();
+
+function openRun(code) {
+  ui.runCode = code;
+  $('#run-heading').textContent = runTitle() || 'Preview';
+  openModal('run-modal');
+  startRun();
+}
+function startRun() {
+  const frame = $('#run-frame');
+  frame.removeAttribute('srcdoc');
+  frame.srcdoc = runDoc(ui.runCode);
+}
+function stopRun() {
+  $('#run-frame').removeAttribute('srcdoc');
+}
+async function runFullscreen() {
+  const frame = $('#run-frame');
+  try {
+    if (frame.requestFullscreen) await frame.requestFullscreen();
+    else if (frame.webkitRequestFullscreen) frame.webkitRequestFullscreen();
+    else throw new Error('no full screen');
+    frame.focus();
+  } catch {
+    toast("Full screen isn't available here.");
+  }
+}
+// Claude's artifact viewer refuses downloads, so there the button copies the code instead.
+const CAN_DOWNLOAD = !window.claude?.use;
+async function downloadRun() {
+  const name = (runTitle().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'amboola-app') + '.html';
+  if (!CAN_DOWNLOAD) {
+    try {
+      await navigator.clipboard.writeText(ui.runCode);
+      toast(`Code copied. Paste it into a file called ${name} to keep it.`);
+    } catch {
+      toast("Couldn't copy here. Use the Copy button on the code.");
+    }
+    return;
+  }
+  try {
+    // octet-stream makes the browser save the file instead of opening it on this site.
+    const url = URL.createObjectURL(new Blob([ui.runCode], { type: 'application/octet-stream' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast(`Saved ${name}`);
+  } catch {
+    toast("Couldn't download here. Copy the code instead.");
+  }
+}
+
 // ---------- Connect apps ----------
-function openApps() {
-  ui.apps = { id: null, waiting: false, query: '' };
+function openApps(appId = null) {
+  ui.apps = { id: APPS.some((a) => a.id === appId) ? appId : null, waiting: false, query: '' };
   renderApps();
   openModal('apps-modal');
 }
@@ -732,7 +1055,24 @@ function setApp(id, connected) {
   saveProfile();
   ui.apps.waiting = false;
   renderApps();
-  toast(connected ? `${app.name} connected` : `${app.name} disconnected`);
+  let note = connected ? `${app.name} connected` : `${app.name} disconnected`;
+  if (id === 'github') {
+    if (connected && ui.wantMega) {
+      prefs.model = ui.wantMega.model;
+      prefs.levels[ui.wantMega.model] = ui.wantMega.level;
+      savePrefs();
+      note = `GitHub connected. ${levelOf(ui.wantMega.level).name} is on.`;
+    } else if (connected) {
+      note = 'GitHub connected. MEGAcode is unlocked.';
+    } else if (MODELS.some((m) => needsGitHub(prefs.levels[m.id]))) {
+      for (const m of MODELS) if (needsGitHub(prefs.levels[m.id])) prefs.levels[m.id] = 'high';
+      savePrefs();
+      note = 'GitHub disconnected, so MEGAcode is off.';
+    }
+    ui.wantMega = null;
+    renderModelButton();
+  }
+  toast(note);
 }
 
 // ---------- Navigation (phones) ----------
@@ -764,10 +1104,52 @@ function bindApp() {
       if (!ui.busy) send($('#input').value);
     }
   });
-  $('#think').addEventListener('click', () => {
-    ui.deep = !ui.deep;
-    $('#think').setAttribute('aria-pressed', String(ui.deep));
-    toast(ui.deep ? 'Think harder is on' : 'Think harder is off');
+  $('#model-btn').addEventListener('click', () => {
+    if ($('#model-menu').hidden) openMenu();
+    else closeMenu(true);
+  });
+  $('#model-menu').addEventListener('click', (e) => {
+    if (e.target.closest('[data-menu-back]')) {
+      ui.menu.view = 'models';
+      renderModelMenu();
+      placeMenu();
+      focusMenu();
+      return;
+    }
+    const pill = e.target.closest('[data-levels]');
+    if (pill) { showLevels(pill.dataset.levels); return; }
+    const row = e.target.closest('[data-model]');
+    if (row) { modelClick(row, e.detail); return; }
+    const level = e.target.closest('[data-level]');
+    if (level) pickLevel(level.dataset.for, level.dataset.level);
+  });
+  $('#model-menu').addEventListener('dblclick', (e) => {
+    const row = e.target.closest('[data-model]');
+    if (row) showLevels(row.dataset.model);
+  });
+  $('#model-menu').addEventListener('focusout', (e) => {
+    const to = e.relatedTarget;
+    if (to && !$('#model-menu').contains(to) && to !== $('#model-btn')) closeMenu(false);
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!$('#model-menu').hidden && !e.target.closest('#model-menu, #model-btn')) closeMenu(false);
+  });
+  addEventListener('resize', placeMenu);
+  $('#scroller').addEventListener('scroll', placeMenu, { passive: true });
+  for (const b of $$('[data-mode]')) b.addEventListener('click', () => setMode(b.dataset.mode));
+  $('#mode-chip').addEventListener('click', () => setMode('chat'));
+  $('#run-restart').addEventListener('click', startRun);
+  $('#run-full').addEventListener('click', runFullscreen);
+  $('#run-download').addEventListener('click', downloadRun);
+  if (!CAN_DOWNLOAD) {
+    const b = $('#run-download');
+    b.innerHTML = '<svg><use href="#i-copy"/></svg>';
+    b.title = 'Copy the code';
+    b.setAttribute('aria-label', 'Copy the code');
+  }
+  // Put the keyboard in the game once it has loaded, so arrow keys work right away.
+  $('#run-frame').addEventListener('load', () => {
+    if (!$('#run-modal').hidden && $('#run-frame').hasAttribute('srcdoc')) $('#run-frame').focus();
   });
   $('#chips').addEventListener('click', (e) => {
     const chip = e.target.closest('.chip');
@@ -791,6 +1173,13 @@ function bindApp() {
   $('#thread').addEventListener('click', (e) => {
     const code = e.target.closest('.copy-code');
     if (code) { copyText(code.closest('.code').querySelector('code').textContent, code); return; }
+    const run = e.target.closest('.run-code');
+    if (run) { openRun(run.closest('.code').querySelector('code').textContent); return; }
+    if (e.target.closest('[data-connect]')) {
+      openApps('github');
+      ui.wantMega = { model: prefs.model, level: 'megacode' };
+      return;
+    }
     const copy = e.target.closest('[data-copy]');
     if (copy) { copyText(currentChat().messages[Number(copy.dataset.copy)].text, copy); return; }
     if (e.target.closest('[data-retry]')) retry();
@@ -798,7 +1187,7 @@ function bindApp() {
   $('#nav-open').addEventListener('click', openNav);
   $('#nav-close').addEventListener('click', closeNav);
   $('#scrim').addEventListener('click', closeNav);
-  $('#open-apps').addEventListener('click', openApps);
+  $('#open-apps').addEventListener('click', () => openApps());
   $('#open-settings').addEventListener('click', openSettings);
   $('#limit-more').addEventListener('click', openSettings);
 
@@ -828,6 +1217,7 @@ function bindApp() {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    if (!$('#model-menu').hidden) { closeMenu(true); return; }
     const open = $$('.modal').find((m) => !m.hidden);
     if (open) closeModal(open);
     else closeNav();
@@ -850,3 +1240,7 @@ function boot() {
 
 boot();
 setInterval(renderUsage, 30000);
+// The MEGAcode timer on a reply that is still being built.
+setInterval(() => {
+  for (const el of $$('.elapsed[data-since]')) el.textContent = clock(Date.now() - Number(el.dataset.since));
+}, 1000);

@@ -3,8 +3,9 @@
 //   npm start            then open http://localhost:8787
 //
 // It keeps the Claude credentials on the server (never in the browser), streams
-// replies to the app, lets Amboola search the web, and enforces the 5-hour and
-// weekly usage limits. Settings live in .env (see .env.example).
+// replies to the app, lets Amboola search the web, runs the model and level each
+// person picks, and enforces the 5-hour and weekly usage limits. Settings live in
+// .env (see .env.example).
 
 import http from 'node:http';
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
@@ -14,17 +15,31 @@ import Anthropic from '@anthropic-ai/sdk';
 import CONFIG from './config.js';
 import { buildSystemPrompt, cleanName, firstName } from './brain.js';
 import { APP_NAMES } from './apps.js';
-import { getUsage, addMessage, refundMessage, isExpired } from './usage.js';
+import { getUsage, limitFor, addMessage, refundMessage, isExpired } from './usage.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 try { process.loadEnvFile(path.join(ROOT, '.env')); } catch { /* no .env file, or an older Node */ }
 
 const env = process.env;
 const PORT = Number(env.PORT) || 8787;
-const MODEL = env.AMBOOLA_MODEL || 'claude-opus-5-5';
-const EFFORT = env.AMBOOLA_EFFORT || 'medium';
-const DEEP_EFFORT = env.AMBOOLA_DEEP_EFFORT || 'high';
-const MAX_TOKENS = Number(env.AMBOOLA_MAX_TOKENS) || 32000;
+// The Claude model behind each Amboola model.
+const CLAUDE_MODELS = {
+  '4.4': env.AMBOOLA_MODEL_44 || env.AMBOOLA_MODEL || 'claude-opus-5-5',
+  '2.1': env.AMBOOLA_MODEL_21 || 'claude-haiku-5-5',
+};
+// How hard each level thinks (effort) and how long its answer may be, thinking included.
+const LEVEL_SETTINGS = {
+  fast: { effort: 'low', maxTokens: 16000 },
+  medium: { effort: 'medium', maxTokens: 32000 },
+  high: { effort: 'high', maxTokens: 64000 },
+  megacode: { effort: 'max', maxTokens: 128000 },
+};
+const MAX_TOKENS_CAP = Number(env.AMBOOLA_MAX_TOKENS) || Infinity;
+const LEVELS = Object.fromEntries(CONFIG.levels.map((l) => [l.id, l]));
+const MODEL_IDS = CONFIG.models.map((m) => m.id);
+// Server-side fallback lets another Claude model answer when a safety check declines
+// a message. Only the model families matched below offer it; the small fast one doesn't.
+const canFallBack = (model) => env.AMBOOLA_FALLBACKS !== 'off' && /^claude-(opus|sonnet|fable)/.test(model);
 const FAKE = env.AMBOOLA_FAKE_BRAIN === '1';
 const WEB_SEARCH = env.AMBOOLA_WEB_SEARCH !== 'off' && !FAKE;
 const TRUST_PROXY = env.AMBOOLA_TRUST_PROXY === '1';
@@ -110,14 +125,24 @@ const INTEREST_IDS = ['reading', 'planning', 'discovering'];
 
 function cleanUser(u) {
   if (!u || typeof u !== 'object' || !ID_RE.test(String(u.id || ''))) return null;
+  const appIds = Array.isArray(u.apps) ? [...new Set(u.apps)].filter((id) => typeof id === 'string' && Object.hasOwn(APP_NAMES, id)) : [];
   return {
     id: String(u.id),
     name: cleanName(u.name) || 'friend',
     provider: ['google', 'microsoft', 'apple'].includes(u.provider) ? u.provider : null,
     demo: u.demo !== false,
     interests: Array.isArray(u.interests) ? u.interests.filter((i) => INTEREST_IDS.includes(i)) : [],
-    apps: Array.isArray(u.apps) ? [...new Set(u.apps)].map((id) => APP_NAMES[id]).filter(Boolean) : [],
+    appIds,
+    apps: appIds.map((id) => APP_NAMES[id]),
   };
+}
+
+// The model, level and mode a chat message asked for, with safe defaults.
+function cleanChoice(body) {
+  const model = MODEL_IDS.includes(body.model) ? body.model : CONFIG.defaultModel;
+  const level = Object.hasOwn(LEVELS, body.level) ? body.level : (body.deep === true ? 'high' : CONFIG.defaultLevel);
+  const mode = body.mode === 'coding' ? 'coding' : 'chat';
+  return { model, level, mode };
 }
 
 function cleanMessages(list) {
@@ -162,8 +187,13 @@ const pickSources = (sources) => [...sources.values()]
   .slice(0, 6)
   .map(({ url, title }) => ({ url, title }));
 
-async function askClaude({ system, messages, deep, out, send, signal }) {
+async function askClaude({ system, messages, choice, out, send, signal }) {
   const tools = WEB_SEARCH ? [{ type: 'web_search_20260318', name: 'web_search', max_uses: 5 }] : undefined;
+  const model = CLAUDE_MODELS[choice.model];
+  const level = LEVEL_SETTINGS[choice.level];
+  const systemBlocks = [{ type: 'text', text: system.core, cache_control: { type: 'ephemeral' } }];
+  if (system.coding) systemBlocks.push({ type: 'text', text: system.coding, cache_control: { type: 'ephemeral' } });
+  systemBlocks.push({ type: 'text', text: system.context });
   const convo = [...messages];
   const sources = new Map();
   let container;
@@ -173,18 +203,14 @@ async function askClaude({ system, messages, deep, out, send, signal }) {
   // A web search turn can pause; then we send it back and Claude carries on.
   for (let round = 0; round < 4; round++) {
     const stream = claude().beta.messages.stream({
-      model: MODEL,
-      max_tokens: MAX_TOKENS,
+      model,
+      max_tokens: Math.min(level.maxTokens, MAX_TOKENS_CAP),
       // If Claude's safety checks decline a message, another Claude model answers it.
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      ...(canFallBack(model) ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}),
       thinking: { type: 'adaptive' },
-      output_config: { effort: deep ? DEEP_EFFORT : EFFORT },
+      output_config: { effort: level.effort },
       cache_control: { type: 'ephemeral' },
-      system: [
-        { type: 'text', text: system.core, cache_control: { type: 'ephemeral' } },
-        { type: 'text', text: system.context },
-      ],
+      system: systemBlocks,
       messages: convo,
       ...(tools ? { tools } : {}),
       ...(container ? { container } : {}),
@@ -237,8 +263,77 @@ async function askClaude({ system, messages, deep, out, send, signal }) {
 
 // A canned reply for testing the app without Claude (AMBOOLA_FAKE_BRAIN=1).
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function fakeReply(messages, user, out, send, signal) {
+const DEMO_GAME = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dot Dash</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0a0a0b; color: #fff; font: 600 16px system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #hud { position: fixed; top: 12px; left: 16px; }
+</style>
+</head>
+<body>
+<div id="hud">Score: 0</div>
+<canvas id="c"></canvas>
+<script>
+const c = document.getElementById('c'), g = c.getContext('2d'), hud = document.getElementById('hud');
+const R = devicePixelRatio || 1, me = { x: 120 * R, y: 120 * R, vx: 0, vy: 0 }, keys = new Set(), dots = [];
+let W = 0, H = 0, score = 0, target = null;
+function size() { W = c.width = innerWidth * R; H = c.height = innerHeight * R; }
+addEventListener('resize', size); size();
+addEventListener('keydown', (e) => keys.add(e.key));
+addEventListener('keyup', (e) => keys.delete(e.key));
+c.addEventListener('pointerdown', (e) => { target = { x: e.clientX * R, y: e.clientY * R }; });
+c.addEventListener('pointermove', (e) => { if (target) target = { x: e.clientX * R, y: e.clientY * R }; });
+addEventListener('pointerup', () => { target = null; });
+for (let i = 0; i < 12; i++) dots.push({ x: Math.random() * W, y: Math.random() * H });
+function loop() {
+  const a = 0.9 * R;
+  if (keys.has('ArrowLeft')) me.vx -= a;
+  if (keys.has('ArrowRight')) me.vx += a;
+  if (keys.has('ArrowUp')) me.vy -= a;
+  if (keys.has('ArrowDown')) me.vy += a;
+  if (target) { me.vx += (target.x - me.x) * 0.01; me.vy += (target.y - me.y) * 0.01; }
+  me.vx *= 0.9; me.vy *= 0.9;
+  me.x = Math.max(0, Math.min(W, me.x + me.vx)); me.y = Math.max(0, Math.min(H, me.y + me.vy));
+  g.fillStyle = 'rgba(10, 10, 11, 0.35)'; g.fillRect(0, 0, W, H);
+  for (const d of dots) {
+    if (Math.hypot(d.x - me.x, d.y - me.y) < 30 * R) { d.x = Math.random() * W; d.y = Math.random() * H; hud.textContent = 'Score: ' + (++score); }
+    g.fillStyle = '#ffd166'; g.beginPath(); g.arc(d.x, d.y, 6 * R, 0, 7); g.fill();
+  }
+  g.shadowColor = '#ff3347'; g.shadowBlur = 24 * R; g.fillStyle = '#e5132b';
+  g.beginPath(); g.arc(me.x, me.y, 18 * R, 0, 7); g.fill(); g.shadowBlur = 0;
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>`;
+
+async function fakeReply(messages, user, out, send, signal, choice) {
   const asked = messages[messages.length - 1].content.replace(/\s+/g, ' ').slice(0, 120);
+  const coding = choice.mode === 'coding' || choice.level === 'megacode';
+  if (coding) {
+    await sleep(choice.level === 'megacode' ? 1500 : 500);
+    const reply = `**Demo reply.** The server is running with \`AMBOOLA_FAKE_BRAIN=1\`, so this answer is canned and no AI was asked.
+
+Hi ${firstName(user.name)}! You asked: "${asked}". Here's a tiny game that shows what a coding answer looks like. Press **Run** at the top of the code to play it right here.
+
+\`\`\`html
+${DEMO_GAME}
+\`\`\`
+
+**How to play:** move the red ball with the arrow keys (or hold and drag on a phone) and collect the yellow dots.`;
+    for (const chunk of reply.match(/[\s\S]{1,24}/g)) {
+      if (signal.aborted) throw new Error('aborted');
+      out(chunk);
+      await sleep(8);
+    }
+    return { stopReason: 'end_turn' };
+  }
   const searching = /search|news|today|latest|weather/i.test(asked);
   if (searching) {
     send({ type: 'status', status: 'searching', query: asked.slice(0, 60) });
@@ -281,18 +376,32 @@ async function handleChat(req, res) {
   const user = cleanUser(body.user);
   const messages = cleanMessages(body.messages);
   if (!user || !messages) return sendJson(res, 400, { message: 'Bad request.' });
+  const choice = cleanChoice(body);
+  const level = LEVELS[choice.level];
+  if (level.needs === 'github' && !user.appIds.includes('github')) {
+    return sendJson(res, 403, {
+      code: 'needs_github',
+      message: `${level.name} needs GitHub. Connect GitHub with the apps button in the bottom-left corner, then try again.`,
+    });
+  }
+  const cost = Math.max(1, Math.round(Number(level.cost) || 1));
 
   const userKey = `u:${user.id}`;
   const ipKey = `ip:${clientIp(req)}`;
   const now = Date.now();
-  if (getUsage(usage[userKey], LIMITS, now).blockedBy) {
-    return sendJson(res, 429, { message: 'Usage limit reached.', usage: snapshot(userKey) });
+  const blocked = limitFor(getUsage(usage[userKey], LIMITS, now), cost);
+  if (blocked) {
+    const which = blocked === 'weekly' ? 'weekly limit' : `${LIMITS.sessionHours}-hour limit`;
+    const message = cost > 1
+      ? `${level.name} uses ${cost} messages, and there aren't enough left in your ${which}. Pick another level or wait until it resets.`
+      : 'Usage limit reached.';
+    return sendJson(res, 429, { message, usage: snapshot(userKey) });
   }
-  if (getUsage(usage[ipKey], IP_LIMITS, now).blockedBy) {
+  if (limitFor(getUsage(usage[ipKey], IP_LIMITS, now), cost)) {
     return sendJson(res, 429, { message: 'Too many messages from this network right now. Try again later.', usage: snapshot(userKey) });
   }
-  usage[userKey] = addMessage(usage[userKey], LIMITS, now);
-  usage[ipKey] = addMessage(usage[ipKey], IP_LIMITS, now);
+  usage[userKey] = addMessage(usage[userKey], LIMITS, now, cost);
+  usage[ipKey] = addMessage(usage[ipKey], IP_LIMITS, now, cost);
   saveUsageSoon();
 
   res.writeHead(200, {
@@ -307,23 +416,22 @@ async function handleChat(req, res) {
   res.on('close', () => { if (!res.writableFinished) abort.abort(); });
 
   send({ type: 'usage', usage: snapshot(userKey) });
-  const deep = body.deep === true;
-  const system = buildSystemPrompt(user, { webSearch: WEB_SEARCH, deep, timeZone: body.timeZone });
+  const system = buildSystemPrompt(user, { webSearch: WEB_SEARCH, ...choice, timeZone: body.timeZone });
   let wrote = false;
   const out = (text) => { wrote = true; send({ type: 'text', text }); };
 
   try {
     const result = FAKE
-      ? await fakeReply(messages, user, out, send, abort.signal)
-      : await askClaude({ system, messages, deep, out, send, signal: abort.signal });
+      ? await fakeReply(messages, user, out, send, abort.signal, choice)
+      : await askClaude({ system, messages, choice, out, send, signal: abort.signal });
     if (result.stopReason === 'refusal') send({ type: 'refusal' });
     send({ type: 'done', stopReason: result.stopReason });
   } catch (err) {
     if (!abort.signal.aborted) {
       console.error('Chat failed:', err?.status || '', err?.message || err);
       if (!wrote) {
-        usage[userKey] = refundMessage(usage[userKey]);
-        usage[ipKey] = refundMessage(usage[ipKey]);
+        usage[userKey] = refundMessage(usage[userKey], cost);
+        usage[ipKey] = refundMessage(usage[ipKey], cost);
         saveUsageSoon();
         send({ type: 'usage', usage: snapshot(userKey) });
       }
@@ -379,7 +487,7 @@ const server = http.createServer(async (req, res) => {
       cors(req, res);
       if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
       if (url.pathname === '/api/health' && req.method === 'GET') {
-        return sendJson(res, 200, { ok: true, name: CONFIG.appName, model: FAKE ? 'demo' : MODEL, webSearch: WEB_SEARCH, limits: LIMITS });
+        return sendJson(res, 200, { ok: true, name: CONFIG.appName, brain: FAKE ? 'demo' : 'claude', webSearch: WEB_SEARCH, limits: LIMITS });
       }
       if (url.pathname === '/api/usage' && req.method === 'GET') {
         const id = url.searchParams.get('uid') || '';
@@ -400,7 +508,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`\n  Amboola AI is running at http://localhost:${server.address().port}\n`);
-  console.log(`  Brain:  ${FAKE ? 'demo replies (AMBOOLA_FAKE_BRAIN=1), no AI' : `${MODEL}, web search ${WEB_SEARCH ? 'on' : 'off'}`}`);
+  console.log(`  Brain:  ${FAKE ? 'demo replies (AMBOOLA_FAKE_BRAIN=1), no AI' : `Amboola 4.4 = ${CLAUDE_MODELS['4.4']}, Amboola 2.1 = ${CLAUDE_MODELS['2.1']}, web search ${WEB_SEARCH ? 'on' : 'off'}`}`);
   console.log(`  Limits: ${LIMITS.sessionMessages} messages per ${LIMITS.sessionHours} hours, ${LIMITS.weeklyMessages} per ${LIMITS.weeklyDays} days`);
   if (!FAKE && !env.ANTHROPIC_API_KEY && !env.ANTHROPIC_AUTH_TOKEN) {
     console.log('  Claude: using your `ant auth login` sign-in. Not signed in? Run `ant auth login`, or put ANTHROPIC_API_KEY in ai/.env');

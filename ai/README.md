@@ -11,13 +11,39 @@ A chat app with a red and black look. You sign in, pick what you're interested i
 - **A greeting with your name** on every new chat: *What's going on, Alex?* or *What's up, Alex?*
 - **Connect apps:** the picture button in the bottom-left corner (four tiles and a red plus). It opens a search of 29 apps, such as Gmail, Spotify, Notion and YouTube. Pick one, and the app's own sign-in page opens on the web. If you're already signed in there, it recognizes you, and you come back and tap *I've signed in*.
 - **Settings:** the gear next to it. For now it shows your usage: the **5-hour limit** and the **weekly limit**, with when each one resets.
-- Chat history, **Think harder** for tough questions, web search with sources, copy buttons, and a layout that works on phones. It can be added to a phone's home screen like an app.
+- **A models button** under the message box: pick **Amboola 2.1** (quick and light) or **Amboola 4.4** (the smartest). **Double-click a model** (or tap its level) to choose how hard it thinks: **Fast**, **Medium**, **High** or **MEGAcode**. See [Models and levels](#models-and-levels).
+- **Coding mode:** the *Mode* switch at the top of the sidebar, under *New chat*. Describe an app or a game and Amboola writes the whole thing. A finished web page gets a **Run** button: the game or app plays right in the chat, in a sealed box, and you can restart it, play it full screen or download it.
+- Chat history, web search with sources, copy buttons, and a layout that works on phones. It can be added to a phone's home screen like an app.
+
+![Coding mode, with the levels of Amboola 4.4 open](../media/amboola-ai-coding.jpg)
+![Run: a game playing right in the chat](../media/amboola-ai-run.jpg)
+
+*These pictures come from the demo mode (`AMBOOLA_FAKE_BRAIN=1`), so the game is the small demo game built into the server, not one the AI wrote.*
 
 ## How Amboola was taught
 
 Training a brand-new AI from nothing takes huge data centers, so Amboola is built on **Claude**, an AI model made by Anthropic. Its "teaching" is in [`brain.js`](brain.js): a long set of instructions that gives Amboola its name, personality and skills. It covers how to explain things, make plans, recommend books, help with homework, coding, writing and languages, stay honest, keep people safe, and even talk about the Amboola games.
 
+**Coding lessons.** `brain.js` also has a coding playbook that Amboola reads in Coding mode and with MEGAcode. It teaches it to work like a senior game developer: plan first, write complete code with no gaps, check it like a tester, then explain it. For games that run in a browser it covers one-file HTML games that work with Run, 3D with Three.js (realistic lighting, shadows, reflections, materials for paint, glass, chrome and asphalt, bloom, particles and camera shake), physics with a fixed time step (cars with gears, tire grip, drifting and downforce; characters with jump buffering), sound made with the Web Audio API, touch controls for phones, and keeping it fast. It also covers apps and websites, many other languages and game engines (Python, C#, Unity, Godot, Unreal, Roblox and more), Git and GitHub Pages, debugging, and teaching beginners step by step.
+
 **Want to teach it more?** Edit `brain.js`, restart the server, and Amboola follows the new instructions on the next message.
+
+## Models and levels
+
+The models button sits under the message box. **Amboola 4.4** runs on a big, very capable Claude model and **Amboola 2.1** on a small, fast one. You can change which Claude model each one uses with `AMBOOLA_MODEL_44` and `AMBOOLA_MODEL_21` in `.env` (see `.env.example`).
+
+Double-click a model to pick its level. The level decides how much Amboola thinks before it answers and how long the answer may be:
+
+| Level | What it's for | Thinking | Longest answer |
+| --- | --- | --- | --- |
+| **Fast** | Easy things. Answers right away. | low | 16,000 tokens |
+| **Medium** (the default) | The normal one. Good for most things, but not the very hardest. | medium | 32,000 tokens |
+| **High** | Long texts and deeper thinking. | high | 64,000 tokens |
+| **MEGAcode** | Coding: whole apps and realistic games. Can take about 10 minutes. Needs GitHub connected, and counts as 5 messages. | max | 128,000 tokens |
+
+- **GitHub and MEGAcode.** MEGAcode unlocks when you connect GitHub with the apps button in the bottom-left corner. Amboola still can't see or change your GitHub repositories. To put a game online, download it from the Run box and add it to a repository; Amboola explains each step (GitHub Pages hosts it for free).
+- **Cost.** A MEGAcode answer from Amboola 4.4 can be up to 128,000 tokens long, which costs about $2–3 with the default model at today's prices. That's why it counts as 5 messages. To spend less, set `AMBOOLA_MAX_TOKENS` in `.env` (for example `32000`): it caps the length of every answer.
+- **Long requests.** MEGAcode can take about 10 minutes, and the answer streams the whole time. The server sends a small ping every 15 seconds so the connection stays open, but some hosts end every request after a fixed time (for example 5 minutes). If MEGAcode answers stop early online, check your host's request time limit, or lower `AMBOOLA_MAX_TOKENS`.
 
 ## Run it on your computer
 
@@ -51,7 +77,7 @@ You need [Node.js](https://nodejs.org) 20.12 or newer.
 
 3. Open **http://localhost:8787** and sign in.
 
-**Try it without a Claude account:** `AMBOOLA_FAKE_BRAIN=1 npm start` gives canned demo replies, so you can click through everything.
+**Try it without a Claude account:** `AMBOOLA_FAKE_BRAIN=1 npm start` gives canned demo replies (in Coding mode, a small demo game you can Run), so you can click through everything.
 
 **Run the tests:** `npm test`
 
@@ -89,14 +115,14 @@ Until you do, each sign-in button uses a quick **demo sign-in** that only asks f
 
 ## Usage limits
 
-By default everyone gets **30 messages per 5 hours** and **200 per week**. Each window starts with your first message and resets on its own. The server enforces the limits for each signed-in person and for each network, and keeps only message counts, never the chats. Change the numbers in `.env` (see `.env.example`) and in `config.js`.
+By default everyone gets **30 messages per 5 hours** and **200 per week**. A MEGAcode message counts as 5. Each window starts with your first message and resets on its own. The server enforces the limits for each signed-in person and for each network, and keeps only message counts, never the chats. Change the numbers in `.env` (see `.env.example`) and in `config.js`.
 
 ## How to make Amboola AI popular
 
 Nobody can promise an app goes viral, but these steps give it the best chance:
 
 1. **Put it online with one short link** (see above) and **turn on Google sign-in first**: most people have a Google account.
-2. **Show it off.** Record 20 seconds of Amboola answering something fun (a week plan, a book pick, a wild science fact) and post it on TikTok, YouTube Shorts or Instagram with the link.
+2. **Show it off.** Record 20 seconds of Amboola doing something fun (a week plan, a book pick, a wild science fact, or a game it builds with MEGAcode that you then play with Run) and post it on TikTok, YouTube Shorts or Instagram with the link.
 3. **The link preview is ready.** `og-image.png` shows up as a picture when you paste the link in WhatsApp, Discord, iMessage or X.
 4. **Phones:** visitors can tap *Share → Add to Home Screen* and Amboola opens like a real app with its own icon.
 5. **Ask friends to try it**, watch what they ask, and teach Amboola those things in `brain.js`. Answers that feel made for them are what people share.
@@ -108,19 +134,20 @@ Nobody can promise an app goes viral, but these steps give it the best chance:
 - Read Anthropic's usage policies for apps built on Claude. They have extra rules for apps that children use.
 - Turn on real sign-in. The server trusts the account id the browser sends and doesn't check sign-in tokens yet. The per-network limit is the backstop. For a big audience, have the server verify Google, Microsoft and Apple sign-in tokens.
 - Connected apps are remembered, but Amboola can't read their data yet (the app says so). Reading Gmail, Calendar or Spotify needs each service's own API and permission screen.
+- Connecting GitHub, which unlocks MEGAcode, is taken on trust in the same way: the app doesn't check with GitHub. For a big audience, add a GitHub sign-in (an OAuth app) so the server can check it.
 
 ## The files
 
 | File | What it does |
 | --- | --- |
-| `brain.js` | Amboola's teaching: personality, skills, safety and the greetings |
-| `index.html`, `app.css`, `app.js` | The app: sign-in, interests, chat, connect apps and settings |
+| `brain.js` | Amboola's teaching: personality, skills, safety, the greetings, and the coding playbook for Coding mode and MEGAcode |
+| `index.html`, `app.css`, `app.js` | The app: sign-in, interests, chat, models and levels, Coding mode, Run, connect apps and settings |
 | `apps.js` | The apps you can connect, with their icons and sign-in pages |
 | `auth.js`, `redirect.html` | Google, Microsoft and Apple sign-in |
 | `usage.js` | The 5-hour and weekly limits (used by the app and the server) |
-| `markdown.js` | Shows the AI's answers with headings, lists, tables and code, safely |
-| `server.js` | Keeps the Claude key secret, streams answers, searches the web, enforces limits |
-| `config.js` | Public settings: sign-in ids, server address, limits |
+| `markdown.js` | Shows the AI's answers with headings, lists, tables and code, safely, and adds the Run button to finished web pages |
+| `server.js` | Keeps the Claude key secret, picks the model and level, streams answers, searches the web, enforces limits |
+| `config.js` | Public settings: sign-in ids, server address, limits, models and levels |
 | `.env.example` | Private server settings (copy to `.env`) |
 | `icons/`, `og-image.png`, `manifest.webmanifest` | App icons, the link preview picture and the home-screen app settings |
 | `test/` | Tests (`npm test`) |

@@ -45,9 +45,22 @@ test('bold, italics, strike and code', () => {
 });
 
 test('code blocks are escaped and get a copy button', () => {
-  const html = renderMarkdown('```html\n<b>hi</b>\n```');
-  assert.match(html, /<div class="code"><div class="code-bar"><span>html<\/span><button type="button" class="copy-code">Copy<\/button><\/div>/);
-  assert.ok(html.includes('<pre><code>&lt;b&gt;hi&lt;/b&gt;</code></pre>'));
+  const html = renderMarkdown('```js\nlet a = "<b>";\n```');
+  assert.match(html, /<div class="code"><div class="code-bar"><span>js<\/span><span class="code-acts"><button type="button" class="copy-code">Copy<\/button><\/span><\/div>/);
+  assert.ok(html.includes('<pre><code>let a = &quot;&lt;b&gt;&quot;;</code></pre>'));
+  assert.ok(!html.includes('run-code'));
+});
+
+test('a finished web page gets a Run button, a half-written one does not', () => {
+  const page = '<!DOCTYPE html>\n<html><body><script>go()</script></body></html>';
+  const done = renderMarkdown('Here:\n\n```html\n' + page + '\n```\n\nHave fun!');
+  assert.match(done, /<button type="button" class="run-code">.*Run<\/button><button type="button" class="copy-code">/);
+  assert.ok(done.includes('&lt;script&gt;go()&lt;/script&gt;'));
+  assert.ok(!done.includes('<script>'));
+  const streaming = renderMarkdown('```html\n' + page);
+  assert.ok(streaming.includes('copy-code'));
+  assert.ok(!streaming.includes('run-code'));
+  assert.ok(!renderMarkdown('```html\n\n```').includes('run-code'));
 });
 
 test('headings, lists, quotes and rules', () => {

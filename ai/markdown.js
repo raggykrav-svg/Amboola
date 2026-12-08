@@ -53,10 +53,18 @@ function startsBlock(lines, i) {
     LIST_RE.test(line) || isTableStart(lines, i);
 }
 
-function codeBlock(lang, code) {
+// Code in these languages is a whole page the app can play with its Run button.
+const RUNNABLE = new Set(['html', 'htm', 'svg']);
+
+// A finished code block (its closing fence has arrived) gets a Run button when it
+// holds a web page. The app runs it in a sandboxed frame, never in the page itself.
+function codeBlock(lang, code, closed = true) {
   const label = escapeHtml(lang.slice(0, 20) || 'code');
-  return `<div class="code"><div class="code-bar"><span>${label}</span>` +
-    `<button type="button" class="copy-code">Copy</button></div>` +
+  const run = closed && RUNNABLE.has(lang.toLowerCase()) && code.trim()
+    ? '<button type="button" class="run-code"><svg aria-hidden="true"><use href="#i-play"/></svg>Run</button>'
+    : '';
+  return `<div class="code"><div class="code-bar"><span>${label}</span><span class="code-acts">${run}` +
+    `<button type="button" class="copy-code">Copy</button></span></div>` +
     `<pre><code>${escapeHtml(code)}</code></pre></div>`;
 }
 
@@ -152,8 +160,9 @@ function blocks(lines) {
       const code = [];
       i++;
       while (i < lines.length && !close.test(lines[i])) code.push(lines[i++]);
+      const closed = i < lines.length;
       i++;
-      out += codeBlock(m[2], code.join('\n'));
+      out += codeBlock(m[2], code.join('\n'), closed);
       continue;
     }
     m = line.match(HEADING_RE);
