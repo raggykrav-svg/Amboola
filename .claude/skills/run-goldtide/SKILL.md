@@ -30,6 +30,7 @@ Steps (JSON array, 3rd argument), each processed in the order click → key → 
 | `{"eval": "js"}` / `{"eval": "@path.js"}` | run JS in the page; promises are awaited and the result printed |
 | `{"frames": n}` | simulate n ticks of 1/60 s (test mode only) |
 | `{"shot": "name"}` | render and save `<outDir>/name.png` |
+| `{"save": "rec.webm", "from": "window.__rec"}` | save a long result to `<outDir>/rec.webm` (a base64 string is decoded to bytes; `"base64": false` writes JSON) |
 
 Env: `GT_PARAMS="&start=new"` (extra query; `start=new|free|continue` skips the title screen and the "Who are you?"
 picker; add `&who=zoe` to play as one of the seven characters), `GT_Q=low|mid|high`
@@ -48,6 +49,10 @@ goes in (`.burjDoor` is the Burj Khalifa), `.leave()` comes out, `.ride('l122' |
 the Burj elevator (charges the ticket; add cash first). Rooms stand at x -12350, z -5050, y 320. A shot right after
 `enter`, `leave` or `ride` catches the fade: add `{"wait": 1}` before `{"shot"}`.
 
+Sound: `goldtide.game.audio.unlock()` starts audio in a test; `audio.sampleInfo` lists the loaded ElevenLabs files
+(`assets/audio`), `audio.S` the loops (each `{ s, g }`; read `g.gain.value`), `audio.density` the people and cars
+counted near the camera. Audio updates in `goldtide.step` (the frame), not in `game.step`. To hear a run, connect
+`audio.master` to a `MediaStreamDestination`, record it with `MediaRecorder`, and save it with the `save` step.
 Speed limits: `src/world/speed_signs.js` exports `speedLimitKmh(edge)`, `policeLimitKmh(edge)` and
 `limitEdgeFor(roads, vehicle)`; `goldtide.game.world.speedSigns` holds the roadside signs (`spots`, `count`). The HUD
 sign is `#h-veh .limit` (classes `over`, `danger`); a traffic stop emits `wanted:stop`.

@@ -84,6 +84,14 @@ for (const s of steps) {
       console.log('eval', JSON.stringify(r)?.slice(0, 4000));
     } catch (e) { console.log('eval error', e.message.split('\n')[0]); }
   }
+  // {"save": "file.ext", "from": "js"}: write the expression's result to <outDir>/file.ext (a string of base64 is
+  // decoded to bytes, e.g. an audio recording; anything else is written as JSON)
+  if (s.save) {
+    const r = await page.evaluate(c => (0, eval)(c), s.from);
+    const f = path.join(out, s.save);
+    fs.writeFileSync(f, typeof r === 'string' && s.base64 !== false ? Buffer.from(r, 'base64') : JSON.stringify(r, null, 1));
+    console.log('save', f, fs.statSync(f).size, 'bytes');
+  }
   if (s.frames && !LIVE) await page.evaluate(n => window.goldtide.step(1 / 60, n), s.frames);
   if (s.shot) {
     if (!LIVE) await page.evaluate(() => window.goldtide.render());

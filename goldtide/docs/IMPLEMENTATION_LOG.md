@@ -3,6 +3,27 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-09 · build 0.8.3 · Sounds made with ElevenLabs
+
+- `assets/audio/` (14 files, 1.6 MB, README lists each prompt): made with ElevenLabs Sound Effects v2. Footsteps on
+  pavement (4 clips) and sand (1 clip of 4 steps), loops for a V8 car at idle and at high revs, a racing motorbike,
+  tyre screech, police siren wail and yelp, city traffic (12 s) and two 15 s crowd recordings (many people talking in
+  Arabic and English). Loops were generated with ElevenLabs' seamless-loop option.
+- `src/audio/samples.js`: `SampleBank` loads them after the first click, normalizes loops to the same loudness, and
+  cuts footstep clips into their separate steps (9 pavement steps, 7 sand steps); `loop(k, bus)` starts a looping
+  source at a random point.
+- `src/audio/audio.js`: footsteps play a random step at a random pitch, sand in the desert, on beaches and off-road,
+  pavement elsewhere. Cars crossfade the idle and high-revs loops and pitch them by rpm (a little synth stays under
+  for gear changes); motorbikes pitch their loop by rpm; skids play the screech. The nearest police car with its
+  siren on wails, switches to the yelp within about 80 m, and gets a Doppler shift from its closing speed. Crowd
+  chatter follows the people around you (each person within 12 m counts fully, fading to none at 70 m; a second
+  recording joins past 5), restaurants inside count as a packed room; traffic follows the cars within 140 m (half as
+  loud in a car). Every sound falls back to the old synthesis when its file is missing.
+- Run skill driver: a `{"save": file, "from": js}` step writes long results (like an audio recording) to a file.
+- Tested: a real 80 s in-browser recording (walking a busy street, driving to 118 km/h, a skid, a 4-star chase) with
+  levels between -28 and -18 dB RMS, no clipping; hard braking at 188 km/h brings the screech to full; autopilot 18/18
+  and free roam pass with the sound on.
+
 ## 2026-12-06 · build 0.8.2 · Speed limits on every road
 
 - `src/world/speed_signs.js`: `speedLimitKmh(edge)` (the road's traffic speed rounded to 10 km/h: street and dirt 50,

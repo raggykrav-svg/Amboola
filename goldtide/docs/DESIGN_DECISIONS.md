@@ -49,9 +49,13 @@ same steps build the street races, and a retry from a checkpoint replays exactly
 Hand-placed mission coordinates are pushed out of building footprints at run time (`world.snapOut`), so moving a
 building does not strand a mission target inside a wall.
 
-## 6. Sound is synthesized
+## 6. Sound: ElevenLabs recordings plus synthesis
 
-Engines, gunfire, sirens, weather, waves, insects and gulls are WebAudio graphs. Radio music is generated live from
+Footsteps, car and motorbike engines, tyre screech, police sirens, city traffic and crowd chatter are sounds made for
+the game with ElevenLabs sound effects (`assets/audio`, 1.6 MB, listed in its README), mixed live by the game: engine
+loops are crossfaded and pitched by rpm, sirens get a Doppler shift, the crowd grows with the number of people near
+you. Gunfire, explosions, impacts, weather, waves, insects, gulls and UI blips are still WebAudio graphs, and every
+recorded sound falls back to its synthesized version if its file has not loaded. Radio music is generated live from
 each station's style (tempo, scale, chords, drum pattern, instruments); the track titles are labeled placeholders a
 developer can replace with licensed or original recordings. DJ lines are shown as subtitles and can be spoken by the
 device's speech voice (a setting).
