@@ -7,7 +7,9 @@ import CONFIG from './config.js';
 import { INTERESTS, GREETINGS, CODING_STARTERS, buildSystemPrompt, cleanName, firstName } from './brain.js';
 import { APPS, APP_NAMES, appIcon } from './apps.js';
 import { HOUR, getUsage, limitFor, addMessage, refundMessage, formatDuration, formatClock } from './usage.js';
-import { renderMarkdown, escapeHtml } from './markdown.js';
+import { renderMarkdown, escapeHtml, plural, NOT_APPLIED } from './markdown.js';
+import { programHistory, failedChanges, programTitle } from './program.js';
+import { guardLoops } from './loopguard.js';
 import { providerReady, preloadProviders, signInWith, PROVIDER_NAMES } from './auth.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -86,8 +88,15 @@ function saveProfile() {
 function loadUserData() {
   chats = store.get(`chats:${profile.id}`, []);
   localUsage = store.get(`usage:${profile.id}`, {});
+  const froze = frozenTest();
   // A reply that was still arriving when the page closed counts as stopped.
-  for (const c of chats) for (const m of c.messages) if (m.status === 'thinking' || m.status === 'streaming') m.status = 'stopped';
+  for (const c of chats) {
+    for (const m of c.messages) {
+      if (m.status === 'thinking' || m.status === 'streaming') m.status = 'stopped';
+      if (m.test && (m.test.state === 'waiting' || m.test.state === 'running')) delete m.test; // never finished
+    }
+  }
+  if (froze) saveChats();
   loadPrefs();
 }
 function saveChats() {
@@ -114,6 +123,22 @@ const levelFor = (modelId) => (needsGitHub(prefs.levels[modelId]) && !hasGitHub(
 const choice = () => ({ model: prefs.model, level: levelFor(prefs.model), mode: prefs.mode });
 // Coding mode and MEGAcode count toward the coding limit for chats answering at once.
 const isCoding = (c) => c.mode === 'coding' || c.level === 'megacode';
+// A test report the app sends to Amboola after testing a program (see Tests below).
+const isReport = (m) => m?.role === 'user' && m.kind === 'test';
+
+// The newest program in a chat and how each reply made or changed it (program.js).
+// Worked out again only when the chat's messages change.
+const programCache = new WeakMap();
+function programsOf(chat) {
+  const msgs = chat.messages;
+  const last = msgs[msgs.length - 1];
+  const key = { n: msgs.length, last, len: last?.text?.length || 0, copy: last?.program || '' };
+  const hit = programCache.get(chat)?.key;
+  if (hit && hit.n === key.n && hit.last === key.last && hit.len === key.len && hit.copy === key.copy) return programCache.get(chat).value;
+  const value = programHistory(msgs);
+  programCache.set(chat, { key, value });
+  return value;
+}
 
 // ---------- The brain ----------
 async function detectBrain() {
@@ -149,6 +174,8 @@ const ui = {
   menu: { view: 'models', model: null, timer: 0 }, // the model button's menu
   wantMega: null, // { model, level } to switch on once GitHub is connected
   runCode: '', // the page shown in the Run preview
+  runFrom: null, // { chat, reply } the Run preview's program came from
+  run: null, // { token, errors }: what the probe in the Run preview reported
   lastFocus: null,
 };
 const currentChat = () => chats.find((c) => c.id === ui.currentId) || null;
@@ -249,6 +276,7 @@ function signOut() {
   ui.running.clear();
   closeMenu(false);
   stopRun();
+  stopTests();
   store.remove('session');
   profile = null;
   prefs = null;
@@ -415,8 +443,11 @@ function aiInner(chat, m, i) {
     return `<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'MEGAcode is planning your build')} · ${elapsedHtml(since)}</span></div>` +
       '<p class="note">MEGAcode can take about 10 minutes. Keep this tab open while it builds; you can use other chats meanwhile.</p>';
   }
-  let html = m.text ? `<div class="md">${renderMarkdown(m.text, MD)}</div>` : '';
+  // Edit blocks show as cards that say what changed in the program (program.js).
+  const edits = /```|~~~/.test(m.text || '') ? programsOf(chat).steps.get(i)?.edits || [] : [];
+  let html = m.text ? `<div class="md">${renderMarkdown(m.text, { ...MD, edits })}</div>` : '';
   if (live && mega) html += `<div class="thinking building">${DOTS}<span>MEGAcode is building · ${elapsedHtml(since)}</span></div>`;
+  if (m.test && !live) html += testHtml(chat, m, i);
   if (m.refused) html += '<p class="note">Amboola can\'t help with that one. Try asking another way.</p>';
   if (m.cut) html += '<p class="note">This reply was cut off. Ask Amboola to keep going.</p>';
   if (m.status === 'stopped') html += '<p class="note">Stopped.</p>';
@@ -443,9 +474,25 @@ function aiInner(chat, m, i) {
 function renderThread() {
   const chat = currentChat();
   if (!chat) return;
-  $('#thread').innerHTML = chat.messages.map((m, i) => m.role === 'user'
-    ? `<div class="msg user"><div class="bubble">${escapeHtml(m.text)}</div></div>`
-    : `<div class="msg ai" data-i="${i}">${icon('mark')}<div class="ai-body">${aiInner(chat, m, i)}</div></div>`).join('');
+  $('#thread').innerHTML = chat.messages.map((m, i) => {
+    if (isReport(m)) return `<div class="msg report" data-i="${i}">${reportHtml(chat, m, i)}</div>`;
+    if (m.role === 'user') return `<div class="msg user"><div class="bubble">${escapeHtml(m.text)}</div></div>`;
+    return `<div class="msg ai" data-i="${i}">${icon('mark')}<div class="ai-body">${aiInner(chat, m, i)}</div></div>`;
+  }).join('');
+}
+
+// Draws one message of the open chat again (a reply whose test just finished, say).
+function paintMessage(chat, m) {
+  if (chat.id !== ui.currentId) return;
+  const i = chat.messages.indexOf(m);
+  if (i < 0) return;
+  const body = $(`#thread .msg.ai[data-i="${i}"] .ai-body`);
+  const report = $(`#thread .msg.report[data-i="${i}"]`);
+  const stick = nearBottom();
+  if (body) swapHtml(body, aiInner(chat, m, i));
+  else if (report) report.innerHTML = reportHtml(chat, m, i);
+  else renderThread();
+  if (stick) scrollToBottom();
 }
 
 const scroller = () => $('#scroller');
@@ -456,7 +503,16 @@ const scrollToBottom = () => { const s = scroller(); s.scrollTop = s.scrollHeigh
 // flicker while the rest of a reply streams in.
 function swapHtml(el, html) {
   const old = new Map($$('.pic img', el).map((img) => [img.getAttribute('src'), img]));
+  // Panels the person opened (a picture's code, an edit's changes) stay open.
+  const opened = (root) => $$('.pic-code, .edit-toggle', root).map((b) => b.getAttribute('aria-expanded') === 'true');
+  const wasOpen = opened(el);
   el.innerHTML = html;
+  $$('.pic-code, .edit-toggle', el).forEach((b, k) => {
+    if (!wasOpen[k]) return;
+    const panel = b.classList.contains('pic-code') ? b.closest('.pic').querySelector('.code') : b.closest('.edit-card').querySelector('.edit-diff');
+    panel.hidden = false;
+    b.setAttribute('aria-expanded', 'true');
+  });
   for (const img of $$('.pic img', el)) {
     const keep = old.get(img.getAttribute('src'));
     if (!keep) continue;
@@ -486,13 +542,61 @@ function paintSoon(chat) {
   });
 }
 
+// What Amboola reads of a message. A message can carry a copy of the newest program
+// (m.program), so Amboola sees it exactly as it is now before changing it.
+function contentOf(m) {
+  if (!m.program) return m.text;
+  const label = isReport(m) ? 'The program as it is now' : '(The app attached the newest version of the program, as it is now, so you can change it exactly.)';
+  return `${m.text}\n\n${label}\n\n\`\`\`html\n${m.program}\n\`\`\``;
+}
+
+// Older copies of a program, left out when a chat gets very long.
+const elidePrograms = (text) => text.replace(/^( {0,3})(`{3,}|~{3,})[ \t]*html?\b[^\n]*\n[\s\S]*?\n {0,3}\2[ \t]*$/gim,
+  (_, pad, fence) => `${pad}${fence}html\n<!-- An older version of the program, left out to save space. The newest version is further down. -->\n${pad}${fence}`);
+
+// About 150,000 words of code at most, so long coding chats stay fast and affordable.
+const HISTORY_CHARS = 600000;
+
+// The conversation as Amboola reads it: the last 40 messages, starting with one of the
+// person's. It only grows at the end, so the server can cache the start (cheaper and
+// faster). Only a chat over HISTORY_CHARS leaves out older copies of its programs.
 function historyFor(chat) {
-  const msgs = chat.messages.slice(0, -1)
-    .filter((m) => m.role === 'user' || (m.text && m.status !== 'notice'))
-    .map((m) => ({ role: m.role, content: m.text }));
-  let recent = msgs.slice(-40);
-  while (recent.length && recent[0].role !== 'user') recent = recent.slice(1);
-  return recent;
+  let list = chat.messages.slice(0, -1)
+    .map((m, i) => ({ m, i }))
+    .filter(({ m }) => m.role === 'user' || (m.text && m.status !== 'notice'))
+    .slice(-40);
+  while (list.length && list[0].m.role !== 'user') list = list.slice(1);
+  const out = list.map(({ m, i }) => ({ role: m.role, content: contentOf(m), i }));
+  let total = out.reduce((n, x) => n + x.content.length, 0);
+  if (total > HISTORY_CHARS) {
+    const { base } = programsOf(chat);
+    for (const x of out) {
+      if (total <= HISTORY_CHARS || x.i >= base) break;
+      const slim = elidePrograms(x.content);
+      total -= x.content.length - slim.length;
+      x.content = slim;
+    }
+    while (total > HISTORY_CHARS && out.length > 1) {
+      total -= out.shift().content.length;
+      while (out.length > 1 && out[0].role !== 'user') total -= out.shift().content.length;
+    }
+  }
+  return out.map(({ role, content }) => ({ role, content }));
+}
+
+// True when Amboola should get a fresh copy of the newest program with the next
+// message: some of its changes didn't fit, it made several changes since it last saw
+// the whole program, or that was long ago.
+function needsProgramCopy(chat) {
+  const { current, base, steps } = programsOf(chat);
+  if (!current) return false;
+  let edits = 0;
+  for (const [i, step] of steps) {
+    if (i < base) continue;
+    if (failedChanges(step).length) return true;
+    if (i > base && step.edits.length) edits += 1;
+  }
+  return edits >= 3 || base < chat.messages.length - 24;
 }
 
 async function send(text) {
@@ -506,49 +610,57 @@ async function send(text) {
     openChat(chat.id);
     if (hadFocus) $('#input').focus();
   }
-  chat.messages.push({ role: 'user', text });
+  const msg = { role: 'user', text };
+  chat.messages.push(msg);
+  if (isCoding(choice()) && needsProgramCopy(chat)) msg.program = programsOf(chat).current;
   $('#input').value = '';
   autoGrow();
   await ask(chat);
 }
 
 // Up to 10 chats can answer at the same time, and 5 of them can be coding
-// (CONFIG.parallel). Says so and returns false when one more would be too many.
-function canStart() {
+// (CONFIG.parallel). Says so (unless quiet) and returns false when one more would be too many.
+function canStart(c = choice(), quiet = false) {
   const most = CONFIG.parallel;
   if (ui.running.size >= most.chats) {
-    toast(`${most.chats} chats are already answering at the same time, and that's the most. Wait for one to finish, or stop one.`);
+    if (!quiet) toast(`${most.chats} chats are already answering at the same time, and that's the most. Wait for one to finish, or stop one.`);
     return false;
   }
   const coding = [...ui.running.values()].filter((r) => r.coding).length;
-  if (isCoding(choice()) && coding >= most.coding) {
-    toast(`${most.coding} coding chats are already building at the same time, and that's the most. Wait for one to finish, or stop one.`);
+  if (isCoding(c) && coding >= most.coding) {
+    if (!quiet) toast(`${most.coding} coding chats are already building at the same time, and that's the most. Wait for one to finish, or stop one.`);
     return false;
   }
   return true;
 }
 
-// True when the usage limits leave room for one message at the chosen level
-// (MEGAcode counts as 5). Otherwise says why and returns false.
-function canAfford() {
-  const level = levelOf(choice().level);
+// What one message costs from the usage limits: MEGAcode counts as 5, and a fix
+// (Amboola fixing the problems a test found) always counts as 1.
+const costOf = (c, kind = 'chat') => (kind === 'fix' ? 1 : levelOf(c.level).cost);
+
+// True when the usage limits leave room for one message that costs this much.
+// Otherwise says why (unless quiet) and returns false.
+function canAfford(cost = costOf(choice()), quiet = false) {
   const usage = usageNow();
-  const which = limitFor(usage, level.cost);
+  const which = limitFor(usage, cost);
   if (!which) return true;
   renderUsage();
+  if (quiet) return false;
   if (usage.blockedBy) toast(limitSentence(usage));
   else {
     const w = which === 'weekly' ? usage.weekly : usage.session;
     const wait = w.resetsAt ? `, or wait until it resets ${resetPhrase(w.resetsAt)}` : '';
-    toast(`${level.name} uses ${level.cost} messages, and you have ${w.remaining} left in your ${limitName(which)}. Pick another level${wait}.`);
+    toast(`${levelOf(choice().level).name} uses ${cost} messages, and you have ${w.remaining} left in your ${limitName(which)}. Pick another level${wait}.`);
   }
   return false;
 }
 
-async function ask(chat) {
-  const c = choice();
+// kind 'fix': Amboola answers a test report (see Tests), with the model and level
+// that wrote the program, and it counts as 1 message.
+async function ask(chat, { kind = 'chat', choice: c = choice() } = {}) {
   const owner = profile;
   const reply = { role: 'assistant', text: '', status: 'thinking', ...c, startedAt: Date.now() };
+  if (kind === 'fix') reply.fix = true;
   chat.messages.push(reply);
   chat.updatedAt = Date.now();
   // Running first, so the new reply is drawn as "Thinking", never as a finished reply.
@@ -562,8 +674,8 @@ async function ask(chat) {
   const history = historyFor(chat);
   try {
     const b = await brain;
-    if (b.kind === 'server') await askServer(history, chat, reply, controller.signal, c);
-    else if (b.kind === 'artifact') await askArtifact(b.sample, history, chat, reply, controller.signal, c);
+    if (b.kind === 'server') await askServer(history, chat, reply, controller.signal, c, kind);
+    else if (b.kind === 'artifact') await askArtifact(b.sample, history, chat, reply, controller.signal, c, kind);
     else { reply.status = 'notice'; reply.text = NO_BRAIN; }
     if (reply.status === 'thinking' || reply.status === 'streaming') reply.status = 'done';
   } catch (err) {
@@ -579,11 +691,13 @@ async function ask(chat) {
     if (ui.running.get(chat.id)?.controller === controller) ui.running.delete(chat.id);
     if (profile === owner) { // not signed out meanwhile
       chat.updatedAt = Date.now();
+      // A program Amboola wrote or changed in Coding mode gets tested before the reply counts as finished.
+      const testing = reply.status === 'done' && isCoding(reply) && chats.includes(chat) && testReply(chat, reply);
       saveChats();
       renderChatList();
       paintLast(chat);
       renderUsage();
-      if (chat.id !== ui.currentId && chats.includes(chat)) finishedElsewhere(chat, reply);
+      if (!testing && chat.id !== ui.currentId && chats.includes(chat)) finishedElsewhere(chat, reply);
     }
   }
 }
@@ -599,15 +713,21 @@ function finishedElsewhere(chat, reply) {
 }
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && unseen) { unseen = 0; document.title = PAGE_TITLE; }
+  // A hidden tab pauses the test window, so a test that was running starts again later.
+  if (document.hidden) { if (tests.current) endTest(tests.current, true); } else nextTest();
 });
 
+// Asks again. An answer to a test report is asked again as a fix.
 function retry() {
   const chat = currentChat();
   if (!chat || ui.running.has(chat.id)) return;
   const last = chat.messages[chat.messages.length - 1];
-  if (last?.role !== 'assistant' || !canStart() || !canAfford()) return;
+  if (last?.role !== 'assistant') return;
+  const fix = isReport(chat.messages[chat.messages.length - 2]);
+  const c = fix ? fixChoice(last) : choice();
+  if (!canStart(c) || !canAfford(costOf(c, fix ? 'fix' : 'chat'))) return;
   chat.messages.pop();
-  ask(chat);
+  ask(chat, { kind: fix ? 'fix' : 'chat', choice: c });
 }
 
 function describeError(err) {
@@ -701,12 +821,13 @@ function serverError(status, info) {
 }
 
 // The Amboola server streams events: text, status, sources, usage, refusal, done, error.
-async function askServer(history, chat, reply, signal, c) {
+async function askServer(history, chat, reply, signal, c, kind) {
   const body = {
     messages: history,
     model: c.model,
     level: c.level,
     mode: c.mode,
+    kind,
     timeZone: TIME_ZONE,
     user: { id: profile.id, name: profile.name, provider: profile.provider, demo: profile.demo, interests: profile.interests, apps: profile.apps },
   };
@@ -782,14 +903,14 @@ function onServerEvent(evt, chat, reply) {
 }
 
 // Inside Claude (as an artifact), the page asks Claude directly with `sample`.
-async function askArtifact(sample, history, chat, reply, signal, c) {
+async function askArtifact(sample, history, chat, reply, signal, c, kind) {
   const { core, coding, context } = buildSystemPrompt(brainProfile(), { webSearch: false, ...c, timeZone: TIME_ZONE });
   const input = [
     { role: 'user', content: `${[core, coding, context].filter(Boolean).join('\n\n')}\n\nYour conversation with this person starts with the next message. Reply as Amboola.` },
     { role: 'assistant', content: 'Understood.' },
     ...history,
   ];
-  const cost = levelOf(c.level).cost;
+  const cost = costOf(c, kind);
   localUsage = addMessage(localUsage, CONFIG.limits, Date.now(), cost);
   saveLocalUsage();
   renderUsage();
@@ -943,7 +1064,7 @@ function levelRow(m, l, current) {
   if (l.cost > 1) tags += `<span class="tag">Counts as ${l.cost} messages</span>`;
   return `<button type="button" class="menu-row level${on ? ' on' : ''}${locked ? ' locked' : ''}${l.id === 'megacode' ? ' mega' : ''}" data-level="${l.id}" data-for="${m.id}" aria-pressed="${on}">` +
     `<span class="level-icon">${icon(LEVEL_ICONS[l.id] || 'i-gauge')}</span>` +
-    `<span class="menu-text"><strong>${escapeHtml(l.name)}</strong><small>${escapeHtml(l.blurb)}</small>${tags ? `<span class="tags">${tags}</span>` : ''}</span>` +
+    `<span class="menu-text"><strong>${escapeHtml(l.name)}</strong><small>${escapeHtml(m.levelBlurbs?.[l.id] || l.blurb)}</small>${tags ? `<span class="tags">${tags}</span>` : ''}</span>` +
     `${on ? `<span class="menu-check">${icon('i-check')}</span>` : ''}</button>`;
 }
 
@@ -1073,19 +1194,26 @@ const RUN_SHIM = '<script>(()=>{const mem=()=>{const m=new Map();return{get leng
   "for(const n of['localStorage','sessionStorage']){try{window[n].length}catch{try{Object.defineProperty(window,n,{value:mem(),configurable:true})}catch{}}}" +
   "try{document.cookie}catch{try{Object.defineProperty(document,'cookie',{get:()=>'',set:()=>{},configurable:true})}catch{}}})();</script>";
 
-function runDoc(code) {
+// The page to run: the program with its loops guarded (see loopguard.js) and the shim
+// (and the probe, see Tests) put in right after <head>, on the same line, so error
+// line numbers match the program's lines.
+function runDoc(program, probe = '') {
+  const code = guardLoops(program);
+  const add = RUN_SHIM + probe;
   const after = (re) => {
     const at = code.search(re);
     if (at < 0) return null;
     const end = code.indexOf('>', at) + 1;
-    return code.slice(0, end) + RUN_SHIM + code.slice(end);
+    return code.slice(0, end) + add + code.slice(end);
   };
-  return after(/<head[\s>]/i) ?? after(/<html[\s>]/i) ?? after(/<!doctype[\s>]/i) ?? RUN_SHIM + code;
+  return after(/<head[\s>]/i) ?? after(/<html[\s>]/i) ?? after(/<!doctype[\s>]/i) ?? add + code;
 }
-const runTitle = () => (ui.runCode.match(/<title[^>]*>([^<]{1,80})<\/title>/i)?.[1] || '').trim();
+const runTitle = () => programTitle(ui.runCode);
 
-function openRun(code) {
+// from: { chat, reply } when the program came from a reply, so Fix can send its errors.
+function openRun(code, from = null) {
   ui.runCode = code;
+  ui.runFrom = from;
   $('#run-heading').textContent = runTitle() || 'Preview';
   openModal('run-modal');
   startRun();
@@ -1093,10 +1221,15 @@ function openRun(code) {
 function startRun() {
   const frame = $('#run-frame');
   frame.removeAttribute('srcdoc');
-  frame.srcdoc = runDoc(ui.runCode);
+  ui.run = { token: uid(), errors: [] };
+  renderRunErrors();
+  frame.srcdoc = runDoc(ui.runCode, probeScript(ui.run.token, false));
 }
 function stopRun() {
   $('#run-frame').removeAttribute('srcdoc');
+  ui.run = null;
+  ui.runFrom = null;
+  $('#run-errors').hidden = true;
 }
 async function runFullscreen() {
   const frame = $('#run-frame');
@@ -1140,6 +1273,381 @@ async function downloadRun() {
     toast("Couldn't download here. Copy the code instead.");
   }
 }
+
+// ---------- Tests ----------
+// Like a coding agent running what it wrote, the app tests every program Amboola
+// writes or changes in Coding mode. It opens the program in a small test window,
+// and the probe below plays it for a few seconds: it types into the first text box,
+// clicks Start, presses Enter, Space, the arrow keys and W A S D, and taps and drags,
+// while it reports every error. When the test finds problems (or some of Amboola's
+// changes didn't fit the program), the app sends Amboola a test report and Amboola
+// fixes the program: up to CONFIG.coding.autoFixRounds times in a row on its own, and
+// after that when the person presses Fix. Each fix counts as 1 message.
+// The test window stays on the screen while it runs, because browsers pause
+// animations in frames nobody can see, and tests wait while the tab is hidden.
+
+// The probe, a one-line script put into the page after the shim. It reports errors
+// to the app (with the token, so other frames can't pretend to be it) and, in a test,
+// plays the page once it has loaded. It never runs in Amboola's own page.
+// It also defines the loop guard (see loopguard.js): when one stretch of the page's
+// code (one task, ended by a message posted to itself) keeps a loop going for over
+// 3 seconds, the guard stops it with an EndlessLoop error naming the loop's line, and
+// that loop stops at once if it runs again, so the page (and Amboola) keeps responding.
+const PROBE = String.raw`(()=>{
+const T=__TOKEN__,TEST=__TEST__;
+const say=(kind,o)=>{try{parent.postMessage(Object.assign({amboolaTest:T,kind:kind},o||{}),'*');}catch(e){}};
+const str=(x)=>{try{if(x instanceof Error){return x.name&&x.message?x.name+': '+x.message:String(x);}if(x&&typeof x==='object'){return JSON.stringify(x).slice(0,300);}return String(x);}catch(e){return String(x);}};
+let lpArmed=false,lpSince=0,lpN=0,lpAny=false;const lpStopped={};
+const lpCh=new MessageChannel();lpCh.port1.onmessage=()=>{lpArmed=false;};
+const lpStop=(line)=>{lpStopped[line]=1;lpAny=true;const e=new Error('the loop on line '+line+' ran for over 3 seconds without finishing, so the app stopped it');e.name='EndlessLoop';e.amboolaLine=line;return e;};
+try{Object.defineProperty(window,'__amboolaLoop',{value:(line)=>{if(lpAny&&lpStopped[line]){throw lpStop(line);}if(!lpArmed){lpArmed=true;lpSince=performance.now();lpCh.port2.postMessage(0);}else if((++lpN&127)===0&&performance.now()-lpSince>3000){throw lpStop(line);}return true;}});}catch(e){}
+const lineOf=(x)=>{try{return x&&x.amboolaLine||0;}catch(e){return 0;}};
+say('hello');
+addEventListener('error',(e)=>{
+const t=e.target;
+if(t&&t!==window&&t.tagName){
+if(t.tagName==='SCRIPT'){say('load',{message:t.src?"Couldn't load the script "+t.src:"A module script couldn't load one of the files it imports"});}
+else if(t.tagName==='LINK'&&/stylesheet/i.test(t.rel||'')){say('load',{message:"Couldn't load the stylesheet "+t.href});}
+return;
+}
+const L=lineOf(e.error);
+say('error',{message:String(e.message||str(e.error)||'Error'),line:L||e.lineno||0,col:L?0:e.colno||0,file:String(e.filename||'')});
+},true);
+addEventListener('unhandledrejection',(e)=>{const L=lineOf(e.reason);say('error',Object.assign({message:'Uncaught (in promise) '+str(e.reason)},L?{line:L,file:'about:srcdoc'}:{}));});
+document.addEventListener('securitypolicyviolation',(e)=>{say('blocked',{message:String(e.blockedURI||e.violatedDirective||'')});});
+const ce=console.error;
+console.error=function(){say('console',{message:[].map.call(arguments,str).join(' ').slice(0,500)});return ce.apply(this,arguments);};
+for(const n of ['alert','confirm','prompt']){const f=window[n];window[n]=function(){say('modal',{message:n});return f?f.apply(window,arguments):undefined;};}
+let poked=false;
+addEventListener('load',()=>{say('loaded');if(TEST){setTimeout(poke,700);}});
+if(!TEST){return;}
+setInterval(()=>say('alive'),400);
+setTimeout(()=>poke(),6000);
+const vis=(el)=>{if(!el||!el.getBoundingClientRect){return false;}const r=el.getBoundingClientRect();if(r.width<4||r.height<4||r.bottom<0||r.right<0||r.top>innerHeight||r.left>innerWidth){return false;}const s=getComputedStyle(el);return s.visibility!=='hidden'&&s.display!=='none'&&Number(s.opacity)>0.05;};
+const mid=(el)=>{const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];};
+const ptr=(el,type,x,y)=>{try{const P=type.indexOf('pointer')===0&&window.PointerEvent?PointerEvent:MouseEvent;el.dispatchEvent(new P(type,{bubbles:true,cancelable:true,composed:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:/down|move/.test(type)?1:0,pointerId:1,pointerType:'mouse',isPrimary:true}));}catch(e){}};
+const tap=(el)=>{if(!el){return;}const p=mid(el);ptr(el,'pointerdown',p[0],p[1]);ptr(el,'mousedown',p[0],p[1]);ptr(el,'pointerup',p[0],p[1]);ptr(el,'mouseup',p[0],p[1]);try{if(typeof el.click==='function'){el.click();}else{ptr(el,'click',p[0],p[1]);}}catch(e){}};
+const KC={Enter:13,' ':32,ArrowLeft:37,ArrowUp:38,ArrowRight:39,ArrowDown:40,a:65,d:68,s:83,w:87};
+const KN={Enter:'Enter',' ':'Space',ArrowLeft:'ArrowLeft',ArrowUp:'ArrowUp',ArrowRight:'ArrowRight',ArrowDown:'ArrowDown',a:'KeyA',d:'KeyD',s:'KeyS',w:'KeyW'};
+const key=(type,k,el)=>{try{const ev=new KeyboardEvent(type,{key:k,code:KN[k],bubbles:true,cancelable:true,composed:true,view:window});Object.defineProperty(ev,'keyCode',{get:()=>KC[k]});Object.defineProperty(ev,'which',{get:()=>KC[k]});(el||document.activeElement||document.body||document).dispatchEvent(ev);}catch(e){}};
+const press=(k,ms,el)=>{key('keydown',k,el);setTimeout(()=>key('keyup',k,el),ms||90);};
+const START=/\b(start|play|begin|go|new game|tap|click|launch|continue|ready|restart|again|starten|jugar|jouer|iniciar)\b/i;
+const label=(el)=>String(el.textContent||el.value||el.getAttribute('aria-label')||el.title||'').slice(0,80);
+const startButton=()=>[...document.querySelectorAll('button,[role=button],a,input[type=button],input[type=submit],.btn,.button,[onclick]')].find((el)=>vis(el)&&!el.disabled&&START.test(label(el)));
+const mainEl=()=>[...document.querySelectorAll('canvas')].filter(vis).sort((a,b)=>b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight)[0]||document.elementFromPoint(innerWidth/2,innerHeight/2)||document.body;
+const typeIn=()=>{
+const f=[...document.querySelectorAll('input,textarea')].find((el)=>vis(el)&&!el.disabled&&!el.readOnly&&(el.tagName==='TEXTAREA'||el.type==='text'||el.type==='search'));
+if(!f){return;}
+try{const d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(f),'value');if(d&&d.set){d.set.call(f,'Test');}else{f.value='Test';}}catch(e){f.value='Test';}
+f.dispatchEvent(new Event('input',{bubbles:true}));
+f.dispatchEvent(new Event('change',{bubbles:true}));
+press('Enter',60,f);
+if(f.form){f.form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));}
+else{const b=[...document.querySelectorAll('button,[role=button],input[type=button]')].find((el)=>vis(el)&&/^\s*(\+|add|save|ok|create|send|submit|go)\b/i.test(label(el)));if(b){tap(b);}}
+};
+const drag=()=>{const el=mainEl();const p=mid(el);ptr(el,'pointerdown',p[0],p[1]);ptr(el,'mousedown',p[0],p[1]);for(let k=1;k<=4;k++){setTimeout(()=>{ptr(el,'pointermove',p[0]+k*15,p[1]+k*8);ptr(el,'mousemove',p[0]+k*15,p[1]+k*8);},k*40);}setTimeout(()=>{ptr(el,'pointerup',p[0]+60,p[1]+32);ptr(el,'mouseup',p[0]+60,p[1]+32);},220);};
+const seen=()=>{const b=document.body;if(!b){return false;}if(String(b.innerText||'').trim()){return true;}return [...document.querySelectorAll('canvas,svg,img,video,iframe,input,button,textarea,select,object,embed')].some((el)=>{const r=el.getBoundingClientRect();return r.width>=16&&r.height>=16;});};
+function poke(){
+if(poked){return;}
+poked=true;
+const steps=[[0,typeIn],[250,()=>{const b=startButton();tap(b||document.elementFromPoint(innerWidth/2,innerHeight/2)||document.body);}],[550,()=>{press('Enter');press(' ');}],[800,()=>press('ArrowUp',450)],[1300,()=>press('ArrowRight',400)],[1750,()=>press('ArrowLeft',300)],[2100,()=>{press('w',200);press('d',200);}],[2400,()=>{press('s',150);press('a',150);press('ArrowDown',150);}],[2650,drag],[3100,()=>{const b=startButton();if(b){tap(b);}tap(mainEl());}],[3500,()=>say('look',{visible:seen()})]];
+for(const s of steps){setTimeout(()=>{try{s[1]();}catch(e){}},s[0]);}
+}
+})();`.replace(/\n/g, '');
+const probeScript = (token, test) => `<script>${PROBE.replace('__TOKEN__', JSON.stringify(token)).replace('__TEST__', String(Boolean(test)))}</script>`;
+
+// Problems that come from the preview, not from the program: sound and full screen
+// need a real click, pointer lock and saving are blocked in the sealed box, and
+// some graphics cards can't make a WebGL context.
+const HARMLESS = /NotAllowedError|user (gesture|activation)|pointer ?lock|fullscreen|permissions check failed|play\(\)|autoplay|ResizeObserver loop|^(uncaught )?script error\.?$|webgl context|creating webgl|audiocontext|sandboxed|allow-same-origin|allow-modals/i;
+
+// The probe's raw reports as a short list of problems: harmless ones left out,
+// repeats counted, at most 6, each with the line of the program it happened on.
+function cleanErrors(raw, code) {
+  const lines = String(code).split('\n');
+  const found = new Map();
+  for (const e of raw) {
+    let message = String(e.message || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (!message || HARMLESS.test(message)) continue;
+    if (e.kind === 'console') message = `console.error: ${message}`;
+    if (e.kind === 'modal') message = `${message}() was called, but the preview doesn't show pop-ups`;
+    const inPage = /^about:srcdoc/.test(e.file || ''); // the program's own page, so its lines match
+    const line = inPage && e.line > 0 && e.line <= lines.length ? e.line : 0;
+    const key = `${message}|${line}`;
+    const old = found.get(key);
+    if (old) { old.count += 1; continue; }
+    found.set(key, {
+      kind: e.kind,
+      message,
+      line,
+      at: line ? lines[line - 1].trim().slice(0, 160) : '',
+      file: e.file && !inPage ? String(e.file).slice(0, 200) : '',
+      count: 1,
+    });
+  }
+  return [...found.values()].slice(0, 6);
+}
+
+const tests = { queue: [], current: null, focusBack: null };
+
+// Tests the program a finished reply wrote or changed. Returns false when the reply
+// has no program to test. Changes that didn't fit go to Amboola even when nothing changed.
+function testReply(chat, reply) {
+  const step = programsOf(chat).steps.get(chat.messages.indexOf(reply));
+  if (!step?.code?.trim()) return false;
+  const changed = step.whole || step.edits.some((e) => e.results.some((r) => r.ok));
+  reply.test = { state: changed ? 'waiting' : 'skipped', title: programTitle(step.code), errors: [], failed: failedChanges(step) };
+  if (changed) tests.queue.push({ chat, reply, code: step.code });
+  setTimeout(() => (changed ? nextTest() : afterTest(chat, reply)), 0);
+  return true;
+}
+
+// While a test runs, a note in storage says which reply it is for. If the page is
+// opened again and the note is still there, the test froze the page for good (in a
+// way the loop guard couldn't stop), so that test fails instead of running again.
+const testingKey = () => `testing:${profile.id}`;
+const FROZE = 'The test froze the page and never finished (an endless loop, or code that is far too slow)';
+function frozenTest() {
+  const note = store.get(testingKey(), null);
+  if (!note) return false;
+  store.remove(testingKey());
+  const reply = chats.find((c) => c.id === note.chat)?.messages.find((m) => m.role === 'assistant' && m.startedAt === note.reply);
+  if (!reply?.test) return false;
+  reply.test = { ...reply.test, state: 'failed', errors: [{ kind: 'frozen', message: FROZE, line: 0, at: '', file: '', count: 1 }], next: 'froze' };
+  return true;
+}
+// Closing the page normally isn't a freeze.
+addEventListener('pagehide', () => { if (tests.current && profile) store.remove(testingKey()); });
+
+function nextTest() {
+  if (tests.current || document.hidden || !profile) return;
+  const job = tests.queue.shift();
+  if (!job) return;
+  if (!chats.includes(job.chat) || !job.chat.messages.includes(job.reply)) { nextTest(); return; } // deleted meanwhile
+  Object.assign(job, { token: uid(), raw: [], blocked: [], heard: 0, alive: 0, loaded: false, visible: null, started: Date.now() });
+  tests.current = job;
+  store.set(testingKey(), { chat: job.chat.id, reply: job.reply.startedAt });
+  job.reply.test.state = 'running';
+  paintMessage(job.chat, job.reply);
+  const title = job.reply.test.title || 'the program';
+  $('#test-bay-name').textContent = `Testing “${title}”`;
+  $('#test-bay-chat').textContent = job.chat.id === ui.currentId ? 'Playing it for a few seconds' : `In “${job.chat.title}”`;
+  $('#test-bay').hidden = false;
+  $('#test-frame').srcdoc = runDoc(job.code, probeScript(job.token, true));
+  job.deadline = setTimeout(() => endTest(job), 14000);
+}
+
+function onTestProbe(job, d) {
+  job.heard = Date.now();
+  switch (d.kind) {
+    case 'alive': job.alive = Date.now(); break;
+    case 'loaded': job.loaded = true; break;
+    case 'blocked': job.blocked.push(String(d.message || '')); break;
+    case 'look':
+      job.visible = d.visible !== false;
+      clearTimeout(job.deadline);
+      job.deadline = setTimeout(() => endTest(job), 1200); // errors from the last taps still count
+      break;
+    case 'error': case 'console': case 'load': case 'modal':
+      if (job.raw.length < 300) job.raw.push(d);
+      break;
+    default: break;
+  }
+}
+
+// Ends a test. again: put it back in the queue (the tab was hidden, so the test
+// window was paused and the result wouldn't be fair).
+function endTest(job, again = false) {
+  if (tests.current !== job) return;
+  clearTimeout(job.deadline);
+  tests.current = null;
+  store.remove(testingKey());
+  $('#test-frame').removeAttribute('srcdoc');
+  $('#test-bay').hidden = true;
+  const t = job.reply.test;
+  if (again) {
+    t.state = 'waiting';
+    tests.queue.unshift(job);
+    paintMessage(job.chat, job.reply);
+    return;
+  }
+  const raw = [...job.raw];
+  if (job.heard && Date.now() - Math.max(job.alive, job.heard) > 2500) {
+    raw.push({ kind: 'frozen', message: 'The page stopped responding during the test (an endless loop, or code that is far too slow)' });
+  }
+  if (job.visible === false) raw.push({ kind: 'blank', message: 'Nothing showed on the page: it stayed blank' });
+  t.errors = cleanErrors(raw, job.code);
+  t.blocked = [...new Set(job.blocked.map((u) => { try { return new URL(u).hostname; } catch { return u; } }).filter(Boolean))].slice(0, 3);
+  t.state = !job.heard ? 'skipped' : t.blocked.length ? 'limited' : t.errors.length ? 'failed' : 'passed';
+  afterTest(job.chat, job.reply);
+  nextTest();
+}
+
+function stopTests() {
+  tests.queue = [];
+  if (tests.current) {
+    clearTimeout(tests.current.deadline);
+    tests.current = null;
+    store.remove(testingKey());
+  }
+  $('#test-frame').removeAttribute('srcdoc');
+  $('#test-bay').hidden = true;
+}
+
+// How many fixes in a row came before this reply (counted from the person's last message).
+function roundOf(chat, reply) {
+  const prev = chat.messages[chat.messages.indexOf(reply) - 1];
+  return isReport(prev) ? Number(prev.round) || 0 : 0;
+}
+
+// A fix is asked with the model and level that wrote the program, in Coding mode.
+function fixChoice(reply) {
+  const model = MODELS.some((m) => m.id === reply?.model) ? reply.model : prefs.model;
+  let level = LEVELS.some((l) => l.id === reply?.level) ? reply.level : levelFor(model);
+  if (needsGitHub(level) && !hasGitHub()) level = 'high';
+  return { model, level, mode: 'coding' };
+}
+
+// After a test: send Amboola the problems to fix, or say the reply is ready.
+function afterTest(chat, reply) {
+  const t = reply.test;
+  if (!t || !profile || !chats.includes(chat)) return;
+  const problems = (t.state === 'failed' ? t.errors.length : 0) + t.failed.length;
+  const last = chat.messages[chat.messages.length - 1] === reply && !ui.running.has(chat.id);
+  if (problems && last) {
+    const round = roundOf(chat, reply) + 1;
+    const c = fixChoice(reply);
+    if (round > CONFIG.coding.autoFixRounds) t.next = 'gave-up';
+    else if (!canStart(c, true)) t.next = 'busy';
+    else if (!canAfford(1, true)) t.next = 'no-room';
+    else {
+      sendFix(chat, reply, { auto: true, round });
+      return;
+    }
+  }
+  saveChats();
+  paintMessage(chat, reply);
+  if (chat.id !== ui.currentId) finishedElsewhere(chat, reply);
+}
+
+// The test report, as Amboola reads it.
+function reportText(r) {
+  const name = r.title ? `“${r.title}”` : 'your program';
+  const out = [r.source === 'run'
+    ? `[Automatic message from the Amboola app, not typed by the person] The person ran ${name} with the Run button, and these problems happened while they used it:`
+    : `[Automatic test report from the Amboola app, not typed by the person] The app ran ${name} in a test window for a few seconds: it loaded the page, typed into the first text box, clicked anything that looked like a Start or Play button, pressed Enter, Space, the arrow keys and W A S D, and tapped and dragged on the screen.${r.errors.length ? ` It found ${plural(r.errors.length, 'problem')}:` : ''}`];
+  if (r.errors.length) {
+    out.push(r.errors.map((e, k) => `${k + 1}. ${e.message}${e.line ? ` (line ${e.line}: ${e.at})` : e.file ? ` (in ${e.file})` : ''}${e.count > 1 ? `, ${e.count} times` : ''}`).join('\n'));
+  }
+  if (r.failed.length) {
+    out.push(`${r.failed.length === 1 ? 'One of your changes' : `${r.failed.length} of your changes`} couldn't be applied, so the program doesn't have ${r.failed.length === 1 ? 'it' : 'them'}: ${r.failed.map((f) => `change ${f.n} (${NOT_APPLIED[f.why] || NOT_APPLIED.missing})`).join(', ')}.`);
+  }
+  out.push(`${r.program ? 'The program as it is now is below. ' : ''}Find the root cause of each problem, not just the line where it shows up, and fix it without breaking anything else. Send the fix as an \`\`\`edit block whose SEARCH text is copied exactly from the program as it is now, or as a whole new \`\`\`html program if most of it has to change. Then say in a sentence or two what was wrong.`);
+  return out.join('\n\n');
+}
+
+// Sends Amboola a test report and asks it to fix the program (counts as 1 message).
+function sendFix(chat, reply, { auto, round, source = 'test', errors = reply.test?.errors || [], failed = reply.test?.failed || [] }) {
+  const report = { role: 'user', kind: 'test', auto, round, source, title: programTitle(programsOf(chat).current), errors, failed, text: '' };
+  chat.messages.push(report);
+  if (needsProgramCopy(chat)) report.program = programsOf(chat).current;
+  report.text = reportText(report);
+  ask(chat, { kind: 'fix', choice: fixChoice(reply) });
+}
+
+// The Fix button under a test that found problems.
+function manualFix(i) {
+  const chat = currentChat();
+  const reply = chat?.messages[i];
+  if (!reply?.test || ui.running.has(chat.id) || chat.messages[chat.messages.length - 1] !== reply) return;
+  const c = fixChoice(reply);
+  if (!canStart(c) || !canAfford(1)) return;
+  delete reply.test.next;
+  sendFix(chat, reply, { auto: false, round: roundOf(chat, reply) + 1 });
+}
+
+const errorItem = (e) => `<li><code>${escapeHtml(e.message)}</code>${e.line ? `<span class="where">line ${e.line}</span>` : ''}` +
+  `${e.count > 1 ? `<span class="times">×${e.count}</span>` : ''}</li>`;
+
+// Under a reply: how its program's test went.
+function testHtml(chat, m, i) {
+  const t = m.test;
+  const name = `“${escapeHtml(t.title || 'the program')}”`;
+  if (t.state === 'waiting') return `<div class="test-strip wait">${DOTS}<span>Testing ${name} next</span></div>`;
+  if (t.state === 'running') return `<div class="test-strip run">${DOTS}<span>Testing ${name}: playing it for a few seconds</span></div>`;
+  const errors = t.errors || [];
+  const failed = t.failed || [];
+  const fixable = (errors.length || failed.length) && i === chat.messages.length - 1 && !ui.running.has(chat.id);
+  let head;
+  if (t.state === 'skipped') head = failed.length ? '' : `${icon('i-alert')}<span>Couldn't test ${name} here</span>`;
+  else if (t.state === 'passed') head = `${icon('i-check')}<span>Tested ${name}: no errors</span>`;
+  else if (t.state === 'limited') head = `${icon('i-alert')}<span>Tested ${name}, but this preview blocked files from ${escapeHtml((t.blocked || []).join(', '))}, so the test couldn't check everything</span>`;
+  else head = `${icon('i-alert')}<span>Tested ${name}: ${plural(errors.length, 'problem')}</span>`;
+  let html = head ? `<div class="test-head">${head}</div>` : '';
+  if (errors.length) html += `<ol class="test-errors">${errors.map(errorItem).join('')}</ol>`;
+  if (fixable) {
+    const why = {
+      'gave-up': `Amboola tried to fix it ${CONFIG.coding.autoFixRounds} times in a row. Press Fix to try again, or tell Amboola what you see.`,
+      busy: "It wasn't fixed on its own because other chats are busy.",
+      'no-room': "It wasn't fixed on its own because your usage limit is nearly reached.",
+      froze: 'The test froze the page, so it wasn\'t fixed on its own. Press Fix to send Amboola the problem.',
+    }[t.next];
+    html += `<div class="test-foot">${why ? `<span>${why}</span>` : ''}<button type="button" class="fix-btn" data-fix="${i}">${icon('i-wrench')}<span>Fix it</span></button><small>1 message</small></div>`;
+  }
+  if (!html) return '';
+  return `<div class="test-strip ${t.state === 'passed' && !failed.length ? 'ok' : 'bad'}">${html}</div>`;
+}
+
+// A test report in the chat: a small card instead of a message bubble.
+function reportHtml(chat, m) {
+  const parts = [];
+  if (m.errors?.length) parts.push(`${plural(m.errors.length, 'problem')} ${m.source === 'run' ? 'from your Run' : 'the test found'}`);
+  if (m.failed?.length) parts.push(`${plural(m.failed.length, 'change')} that didn't fit`);
+  const head = m.auto ? `Auto-fix ${m.round} of ${CONFIG.coding.autoFixRounds}` : 'Fix';
+  return `<div class="report-card">${icon('i-wrench')}<div class="report-text"><strong>${head}</strong>` +
+    `<span>Sent Amboola ${escapeHtml(parts.join(' and ') || 'a test report')}${m.program ? ', with the program as it is now' : ''}. Counts as 1 message.</span></div></div>`;
+}
+
+// Problems while the person plays in the Run preview show in a bar with a Fix button.
+let runErrorsFrame = 0;
+function onRunProbe(d) {
+  if (!['error', 'console', 'load', 'modal'].includes(d.kind) || ui.run.errors.length >= 300) return;
+  ui.run.errors.push(d);
+  if (!runErrorsFrame) runErrorsFrame = requestAnimationFrame(() => { runErrorsFrame = 0; renderRunErrors(); });
+}
+// Fix works when the preview shows the newest program of a chat that isn't answering.
+function runFixable() {
+  const from = ui.runFrom;
+  return Boolean(from && chats.includes(from.chat) && !ui.running.has(from.chat.id) && programsOf(from.chat).current === ui.runCode);
+}
+function renderRunErrors() {
+  const errors = ui.run ? cleanErrors(ui.run.errors, ui.runCode) : [];
+  $('#run-errors').hidden = !errors.length;
+  if (!errors.length) return;
+  const e = errors[0];
+  $('#run-errors-text').textContent = `${e.message}${e.line ? ` (line ${e.line})` : ''}${errors.length > 1 ? `, and ${plural(errors.length - 1, 'more problem')}` : ''}`;
+  $('#run-fix').hidden = !runFixable();
+}
+function runFix() {
+  if (!ui.run || !runFixable()) return;
+  const { chat } = ui.runFrom;
+  const errors = cleanErrors(ui.run.errors, ui.runCode);
+  const reply = [...chat.messages].reverse().find((m) => m.role === 'assistant');
+  const c = fixChoice(reply);
+  if (!errors.length || !canStart(c) || !canAfford(1)) return;
+  closeModal($('#run-modal'));
+  if (ui.currentId !== chat.id) openChat(chat.id);
+  sendFix(chat, reply, { auto: false, round: 1, source: 'run', errors, failed: [] });
+}
+
+// Messages from the probes. Each frame's token and window must match.
+addEventListener('message', (e) => {
+  const d = e.data;
+  if (!d || typeof d !== 'object' || typeof d.amboolaTest !== 'string') return;
+  const job = tests.current;
+  if (job && d.amboolaTest === job.token && e.source === $('#test-frame').contentWindow) onTestProbe(job, d);
+  else if (ui.run && d.amboolaTest === ui.run.token && e.source === $('#run-frame').contentWindow) onRunProbe(d);
+});
 
 // ---------- Pictures ----------
 // Amboola draws pictures as SVG, and markdown.js shows each one as an <img>.
@@ -1363,6 +1871,14 @@ function bindApp() {
   $('#run-restart').addEventListener('click', startRun);
   $('#run-full').addEventListener('click', runFullscreen);
   $('#run-download').addEventListener('click', downloadRun);
+  $('#run-fix').addEventListener('click', runFix);
+  // A program in the test window must not take the keyboard from the message box.
+  document.addEventListener('focusin', (e) => { if (e.target !== $('#test-frame')) tests.focusBack = e.target; });
+  $('#test-frame').addEventListener('focus', () => {
+    const back = tests.focusBack;
+    if (back && back !== document.body && document.contains(back)) back.focus({ preventScroll: true });
+    else $('#test-frame').blur();
+  });
   $('#pic-save').addEventListener('click', () => savePicture($('#pic-big')));
   $('#pic-share').addEventListener('click', () => sharePicture($('#pic-big')));
   $('#pic-share').hidden = !CAN_SHARE;
@@ -1420,10 +1936,26 @@ function bindApp() {
         return;
       }
     }
+    // In an edit card, Run and Copy work on the whole updated program kept hidden in it.
+    const codeOf = (button) => (button.closest('.edit-card')?.querySelector(':scope > .code') || button.closest('.code')).querySelector('code').textContent;
     const code = e.target.closest('.copy-code');
-    if (code) { copyText(code.closest('.code').querySelector('code').textContent, code); return; }
+    if (code) { copyText(codeOf(code), code); return; }
     const run = e.target.closest('.run-code');
-    if (run) { openRun(run.closest('.code').querySelector('code').textContent); return; }
+    if (run) {
+      const chat = currentChat();
+      const reply = chat?.messages[Number(run.closest('.msg.ai')?.dataset.i)];
+      openRun(codeOf(run), reply ? { chat, reply } : null);
+      return;
+    }
+    const changes = e.target.closest('.edit-toggle');
+    if (changes) {
+      const diff = changes.closest('.edit-card').querySelector('.edit-diff');
+      diff.hidden = !diff.hidden;
+      changes.setAttribute('aria-expanded', String(!diff.hidden));
+      return;
+    }
+    const fix = e.target.closest('[data-fix]');
+    if (fix) { manualFix(Number(fix.dataset.fix)); return; }
     if (e.target.closest('[data-connect]')) {
       openApps('github');
       ui.wantMega = { model: prefs.model, level: 'megacode' };

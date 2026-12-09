@@ -6,6 +6,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { programHistory } from '../program.js';
+import { guardLoops } from '../loopguard.js';
 
 const AI_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 let child;
@@ -22,6 +24,7 @@ before(async () => {
       AMBOOLA_FAKE_BRAIN: '1',
       AMBOOLA_DATA_DIR: dataDir,
       AMBOOLA_SESSION_MESSAGES: '6',
+      AMBOOLA_IP_LIMIT_FACTOR: '100', // every test user calls from the same network
       AMBOOLA_ALLOWED_ORIGINS: 'https://example.github.io',
     },
     stdio: ['ignore', 'pipe', 'inherit'],
@@ -148,4 +151,66 @@ test('only allowed websites may call the API from a browser', async () => {
   assert.equal(ok.headers.get('access-control-allow-origin'), 'https://example.github.io');
   const no = await fetch(`${base}/api/health`, { headers: { Origin: 'https://evil.example' } });
   assert.equal(no.headers.get('access-control-allow-origin'), null);
+});
+
+// What a coding reply says, for a chat so far.
+async function say(id, messages, extra = {}) {
+  const res = await chat(id, { mode: 'coding', messages, ...extra });
+  assert.equal(res.status, 200);
+  return events(await res.text()).filter((e) => e.type === 'text').map((e) => e.text).join('');
+}
+const REPORT = '[Automatic test report from the Amboola app, not typed by the person] The app ran your program in a test window.';
+const history = (messages) => programHistory(messages.map((m) => ({ role: m.role, text: m.content })));
+
+test('a fix counts as 1 message, but only when it answers a test report', async () => {
+  const messages = [{ role: 'user', content: 'Make a game' }, { role: 'assistant', content: 'Here it is.' }, { role: 'user', content: REPORT }];
+  const fix = await chat('demo.fix001', { mode: 'coding', level: 'megacode', kind: 'fix', messages }, ['github']);
+  assert.equal(fix.status, 200);
+  assert.equal(events(await fix.text())[0].usage.record.session.count, 1);
+  // Calling something a fix doesn't make it one: without a report it costs what its level costs.
+  const fake = await chat('demo.fix001', { mode: 'coding', level: 'megacode', kind: 'fix', messages: [{ role: 'user', content: 'Fix it' }] }, ['github']);
+  assert.equal(fake.status, 200);
+  assert.equal(events(await fake.text())[0].usage.record.session.count, 6);
+});
+
+test('demo: a buggy game is fixed and changed with edits that apply', async () => {
+  const m = [{ role: 'user', content: 'Make a buggy game' }];
+  m.push({ role: 'assistant', content: await say('demo.flow01', m) });
+  assert.match(history(m).current, /drawTrail\(g\);/);
+  m.push({ role: 'user', content: `${REPORT} 1. Uncaught ReferenceError: drawTrail is not defined` });
+  m.push({ role: 'assistant', content: await say('demo.flow01', m, { kind: 'fix' }) });
+  let h = history(m);
+  assert.deepEqual(h.steps.get(3).edits[0].results.map((r) => r.ok), [true]);
+  assert.match(h.current, /function drawTrail\(g\)/);
+  m.push({ role: 'user', content: 'make it faster with more dots' });
+  m.push({ role: 'assistant', content: await say('demo.flow01', m) });
+  h = history(m);
+  assert.deepEqual(h.steps.get(5).edits[0].results.map((r) => r.ok), [true, true]);
+  assert.match(h.current, /const a = 1\.3 \* R;/);
+  assert.match(h.current, /i < 18; i\+\+/);
+});
+
+test('demo: a game with an endless loop, guarded, then fixed', async () => {
+  const m = [{ role: 'user', content: 'Make a game that freezes' }];
+  m.push({ role: 'assistant', content: await say('demo.loop01', m) });
+  const program = history(m).current;
+  assert.match(program, /\} while \(Math\.hypot\(d\.x - me\.x, d\.y - me\.y\) < W \* 2\);/);
+  const line = program.split('\n').findIndex((l) => l.includes('< W * 2);')) + 1;
+  assert.ok(guardLoops(program).includes(`__amboolaLoop(${line})`), 'the endless loop gets a check naming its line');
+  m.push({ role: 'user', content: `${REPORT} 1. Uncaught EndlessLoop: the loop on line ${line} ran for over 3 seconds` });
+  m.push({ role: 'assistant', content: await say('demo.loop01', m, { kind: 'fix' }) });
+  const h = history(m);
+  assert.deepEqual(h.steps.get(3).edits[0].results.map((r) => r.ok), [true]);
+  assert.match(h.current, /< 60 \* R\);/);
+  // A change afterwards still fits the fixed program.
+  m.push({ role: 'user', content: 'more dots please' });
+  m.push({ role: 'assistant', content: await say('demo.loop01', m) });
+  assert.deepEqual(history(m).steps.get(5).edits[0].results.map((r) => r.ok), [true, true]);
+});
+
+test('a long program fits in a message', async () => {
+  const program = `<!DOCTYPE html><title>Big</title><script>\n${'const x = 1;\n'.repeat(25000)}</script>`;
+  const res = await chat('demo.big001', { mode: 'coding', messages: [{ role: 'user', content: `Fix this:\n\`\`\`html\n${program}\n\`\`\`` }] });
+  assert.equal(res.status, 200);
+  await res.text();
 });

@@ -16,6 +16,7 @@ import CONFIG from './config.js';
 import { buildSystemPrompt, cleanName, firstName } from './brain.js';
 import { APP_NAMES } from './apps.js';
 import { getUsage, limitFor, addMessage, refundMessage, isExpired } from './usage.js';
+import { programHistory } from './program.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 try { process.loadEnvFile(path.join(ROOT, '.env')); } catch { /* no .env file, or an older Node */ }
@@ -27,13 +28,24 @@ const CLAUDE_MODELS = {
   '4.4': env.AMBOOLA_MODEL_44 || env.AMBOOLA_MODEL || 'claude-opus-5-5',
   '2.1': env.AMBOOLA_MODEL_21 || 'claude-haiku-5-5',
 };
+// MEGAcode on Amboola 4.4 runs on the most capable Claude model open to everyone
+// ('off' keeps it on Amboola 4.4's model). When this server's Claude account can't
+// use that model, Amboola 4.4's model answers instead.
+const MEGACODE_MODEL = env.AMBOOLA_MODEL_MEGACODE === 'off' ? '' : env.AMBOOLA_MODEL_MEGACODE || 'claude-fable-5-2';
+let megacodeDownUntil = 0; // after that model failed, Amboola 4.4's model answers until then
+const modelFor = (choice) => (choice.level === 'megacode' && choice.model === '4.4' && MEGACODE_MODEL && Date.now() > megacodeDownUntil
+  ? MEGACODE_MODEL : CLAUDE_MODELS[choice.model]);
 // How hard each level thinks (effort) and how long its answer may be, thinking included.
+// MEGAcode uses xhigh, the effort meant for the hardest long coding work (max is slower
+// and rarely better). A fix (Amboola answering a test report) needs less room than a
+// whole build, so a MEGAcode fix runs with High's settings.
 const LEVEL_SETTINGS = {
   fast: { effort: 'low', maxTokens: 16000 },
   medium: { effort: 'medium', maxTokens: 32000 },
   high: { effort: 'high', maxTokens: 64000 },
-  megacode: { effort: 'max', maxTokens: 128000 },
+  megacode: { effort: 'xhigh', maxTokens: 128000 },
 };
+const settingsFor = (choice) => (choice.kind === 'fix' && choice.level === 'megacode' ? LEVEL_SETTINGS.high : LEVEL_SETTINGS[choice.level]);
 const MAX_TOKENS_CAP = Number(env.AMBOOLA_MAX_TOKENS) || Infinity;
 const LEVELS = Object.fromEntries(CONFIG.levels.map((l) => [l.id, l]));
 const MODEL_IDS = CONFIG.models.map((m) => m.id);
@@ -136,7 +148,7 @@ function clientIp(req) {
   return req.socket.remoteAddress || 'unknown';
 }
 
-function readJson(req, limit = 600 * 1024) {
+function readJson(req, limit = 2 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
@@ -179,16 +191,26 @@ function cleanChoice(body) {
   return { model, level, mode };
 }
 
+// Messages can hold whole programs (MEGAcode writes very long ones), so each may be
+// up to 500,000 characters and all of them together 800,000; older ones go first.
+const MESSAGE_CHARS = 500000;
+const HISTORY_CHARS = 800000;
 function cleanMessages(list) {
   if (!Array.isArray(list)) return null;
   let msgs = list
     .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
-    .map((m) => ({ role: m.role, content: m.content.slice(0, 40000) }))
+    .map((m) => ({ role: m.role, content: m.content.slice(0, MESSAGE_CHARS) }))
     .slice(-40);
+  let total = msgs.reduce((n, m) => n + m.content.length, 0);
+  while (total > HISTORY_CHARS && msgs.length > 1) total -= msgs.shift().content.length;
   while (msgs.length && msgs[0].role !== 'user') msgs = msgs.slice(1);
   if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return null;
   return msgs;
 }
+
+// A fix answers a test report the app wrote (see app.js, Tests). It counts as 1 message.
+const REPORT_RE = /^\[Automatic (test report|message) from the Amboola app\b/;
+const kindOf = (body, messages) => (body.kind === 'fix' && REPORT_RE.test(messages[messages.length - 1].content) ? 'fix' : 'chat');
 
 function friendlyError(err) {
   if (err instanceof Anthropic.CredentialsError) {
@@ -221,10 +243,32 @@ const pickSources = (sources) => [...sources.values()]
   .slice(0, 6)
   .map(({ url, title }) => ({ url, title }));
 
-async function askClaude({ system, messages, choice, out, send, signal }) {
+// True when a model can't be used right now by this server's Claude account: it
+// doesn't exist for it, isn't allowed, needs a data-retention setting, or is busy.
+const unavailable = (err) => err instanceof Anthropic.NotFoundError || err instanceof Anthropic.PermissionDeniedError ||
+  err instanceof Anthropic.RateLimitError || err?.status === 529 ||
+  (err instanceof Anthropic.BadRequestError && /model|retention|zdr|not available|not supported/i.test(String(err.message)));
+
+async function askClaude(opts) {
+  const { choice, out } = opts;
+  const model = modelFor(choice);
+  const usual = CLAUDE_MODELS[choice.model];
+  if (model === usual) return askModel(model, opts);
+  let wrote = false;
+  try {
+    return await askModel(model, { ...opts, out: (text) => { wrote = true; out(text); } });
+  } catch (err) {
+    if (wrote || opts.signal.aborted || !unavailable(err)) throw err;
+    const lasting = !(err instanceof Anthropic.RateLimitError || err?.status === 529);
+    megacodeDownUntil = Date.now() + (lasting ? 6 * 3600000 : 120000);
+    console.warn(`MEGAcode: ${model} can't answer right now (${err?.status || ''} ${String(err?.message || err).slice(0, 160)}), so ${usual} answers instead${lasting ? ' for the next 6 hours' : ''}.`);
+    return askModel(usual, opts);
+  }
+}
+
+async function askModel(model, { system, messages, choice, out, send, signal }) {
   const tools = WEB_SEARCH ? [{ type: 'web_search_20260318', name: 'web_search', max_uses: 5 }] : undefined;
-  const model = CLAUDE_MODELS[choice.model];
-  const level = LEVEL_SETTINGS[choice.level];
+  const level = settingsFor(choice);
   const systemBlocks = [{ type: 'text', text: system.core, cache_control: { type: 'ephemeral' } }];
   if (system.coding) systemBlocks.push({ type: 'text', text: system.coding, cache_control: { type: 'ephemeral' } });
   systemBlocks.push({ type: 'text', text: system.context });
@@ -387,6 +431,109 @@ const DEMO_PICTURE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 
 <use href="#pine" x="40" y="560" width="60" height="165"/><use href="#pine" x="110" y="600" width="44" height="122"/><use href="#pine" x="170" y="630" width="34" height="94"/><use href="#pine" x="0" y="610" width="40" height="110"/>
 </svg>`;
 
+const DEMO_NOTE = '**Demo reply.** The server is running with `AMBOOLA_FAKE_BRAIN=1`, so this answer is canned and no AI was asked.';
+
+// The demo game's endless loop: new dots must be two screens away from the ball, which never happens.
+const DEMO_ENDLESS = '  } while (Math.hypot(d.x - me.x, d.y - me.y) < W * 2);';
+
+// Demo coding replies, so Run, the tests and the fixes can be tried without Claude:
+// a whole game (with one bug on purpose when the message says "bug" or "broken", or
+// an endless loop when it says "freeze" or "endless"), the fix for that bug when a
+// test report comes in, and a small change, sent as an edit, for any other message
+// in a chat that already has the game.
+function demoCoding(messages, user, choice) {
+  const last = messages[messages.length - 1].content;
+  const asked = last.replace(/\s+/g, ' ').slice(0, 120);
+  const { current } = programHistory(messages.map((m) => ({ role: m.role, text: m.content })));
+  if (choice.kind === 'fix' || REPORT_RE.test(last)) {
+    if (current.includes(DEMO_ENDLESS)) {
+      return `${DEMO_NOTE}
+
+The test found an endless loop: \`place()\` keeps picking spots until a dot is two whole screens away from the ball, which can never happen on one screen, so the loop never ended and the app stopped it. A dot only has to be a little way from the ball:
+
+\`\`\`edit
+<<<<<<< SEARCH
+${DEMO_ENDLESS}
+=======
+${DEMO_ENDLESS.replace('W * 2', '60 * R')}
+>>>>>>> REPLACE
+\`\`\`
+
+Now the dots appear right away and the game starts.`;
+    }
+    if (current.includes('drawTrail(g);') && !current.includes('function drawTrail')) {
+      return `${DEMO_NOTE}
+
+The test found the bug: \`loop()\` calls \`drawTrail()\`, but that function was never written, so the game stopped on its first frame. This change adds it:
+
+\`\`\`edit
+<<<<<<< SEARCH
+function loop() {
+=======
+function drawTrail(g) {
+  g.fillStyle = 'rgba(229, 19, 43, 0.25)';
+  g.beginPath(); g.arc(me.x - me.vx * 2, me.y - me.vy * 2, 13 * R, 0, 7); g.fill();
+}
+function loop() {
+>>>>>>> REPLACE
+\`\`\`
+
+Now the game runs again, and the red ball leaves a soft trail as it moves.`;
+    }
+    return `${DEMO_NOTE}\n\nIn demo mode Amboola can only fix the demo game's own bug. Start the server without \`AMBOOLA_FAKE_BRAIN\` and the real Amboola fixes whatever the test finds.`;
+  }
+  const speed = current.match(/const a = ([\d.]+) \* R;/);
+  const count = current.match(/for \(let i = 0; i < (\d+); i\+\+\) (dots\.push\(.*\);)/);
+  const fresh = !current || /\b(new|another|different)\b/i.test(asked) || /\b(make|build|create|write|code)\s+(me\s+)?an?\b/i.test(asked);
+  if (!fresh && speed && count) {
+    const dots = count[2];
+    return `${DEMO_NOTE}
+
+Done: the ball is faster and there are more dots to collect. Here are the changes:
+
+\`\`\`edit
+<<<<<<< SEARCH
+  const a = ${speed[1]} * R;
+=======
+  const a = ${(Number(speed[1]) + 0.4).toFixed(1)} * R;
+>>>>>>> REPLACE
+<<<<<<< SEARCH
+for (let i = 0; i < ${count[1]}; i++) ${dots}
+=======
+for (let i = 0; i < ${Number(count[1]) + 6}; i++) ${dots}
+>>>>>>> REPLACE
+\`\`\`
+
+Press **Run** on the card to play the new version.`;
+  }
+  const endless = /\b(freez(e|es|ing)|frozen|endless|infinite|hangs?)\b/i.test(asked);
+  const buggy = !endless && /\b(bugs?|buggy|broken)\b/i.test(asked);
+  let game = DEMO_GAME;
+  if (buggy) game = game.replace('  requestAnimationFrame(loop);', '  drawTrail(g);\n  requestAnimationFrame(loop);');
+  if (endless) {
+    game = game.replace('for (let i = 0; i < 12; i++) dots.push({ x: Math.random() * W, y: Math.random() * H });', [
+      'function place(d) {',
+      '  do {',
+      '    d.x = Math.random() * W; d.y = Math.random() * H;',
+      DEMO_ENDLESS,
+      '  return d;',
+      '}',
+      'for (let i = 0; i < 12; i++) dots.push(place({}));',
+    ].join('\n'));
+  }
+  const why = buggy ? ' It has one bug on purpose, so you can watch the app test it and Amboola fix it.'
+    : endless ? ' It has an endless loop on purpose, so you can watch the app stop it and Amboola fix it.' : '';
+  return `${DEMO_NOTE}
+
+Hi ${firstName(user.name)}! You asked: "${asked}". Here's a tiny game that shows what a coding answer looks like. Press **Run** at the top of the code to play it right here.${why}
+
+\`\`\`html
+${game}
+\`\`\`
+
+**How to play:** move the red ball with the arrow keys (or hold and drag on a phone) and collect the yellow dots.`;
+}
+
 async function fakeReply(messages, user, out, send, signal, choice) {
   const asked = messages[messages.length - 1].content.replace(/\s+/g, ' ').slice(0, 120);
   const coding = choice.mode === 'coding' || choice.level === 'megacode';
@@ -411,16 +558,7 @@ A red sunset over the mountains, with the sun shining on a lake. Want it at nigh
   }
   if (coding) {
     await sleep(choice.level === 'megacode' ? 1500 : 500, signal);
-    const reply = `**Demo reply.** The server is running with \`AMBOOLA_FAKE_BRAIN=1\`, so this answer is canned and no AI was asked.
-
-Hi ${firstName(user.name)}! You asked: "${asked}". Here's a tiny game that shows what a coding answer looks like. Press **Run** at the top of the code to play it right here.
-
-\`\`\`html
-${DEMO_GAME}
-\`\`\`
-
-**How to play:** move the red ball with the arrow keys (or hold and drag on a phone) and collect the yellow dots.`;
-    for (const chunk of reply.match(/[\s\S]{1,24}/g)) {
+    for (const chunk of demoCoding(messages, user, choice).match(/[\s\S]{1,24}/g)) {
       if (signal.aborted) throw new Error('aborted');
       out(chunk);
       await sleep(8, signal);
@@ -510,7 +648,7 @@ async function handleChat(req, res) {
       return sendJson(res, 409, { code: 'no_channel', message: "Lost the live connection to Amboola's server. Try again." });
     }
   }
-  const choice = cleanChoice(body);
+  const choice = { ...cleanChoice(body), kind: kindOf(body, messages) };
   const level = LEVELS[choice.level];
   if (level.needs === 'github' && !user.appIds.includes('github')) {
     return sendJson(res, 403, {
@@ -518,7 +656,7 @@ async function handleChat(req, res) {
       message: `${level.name} needs GitHub. Connect GitHub with the apps button in the bottom-left corner, then try again.`,
     });
   }
-  const cost = Math.max(1, Math.round(Number(level.cost) || 1));
+  const cost = choice.kind === 'fix' ? 1 : Math.max(1, Math.round(Number(level.cost) || 1));
   const coding = choice.mode === 'coding' || choice.level === 'megacode';
   const system = buildSystemPrompt(user, { webSearch: WEB_SEARCH, ...choice, timeZone: body.timeZone });
 
@@ -665,6 +803,7 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`\n  Amboola AI is running at http://localhost:${server.address().port}\n`);
   console.log(`  Brain:  ${FAKE ? 'demo replies (AMBOOLA_FAKE_BRAIN=1), no AI' : `Amboola 4.4 = ${CLAUDE_MODELS['4.4']}, Amboola 2.1 = ${CLAUDE_MODELS['2.1']}, web search ${WEB_SEARCH ? 'on' : 'off'}`}`);
+  if (!FAKE) console.log(`  MEGAcode on Amboola 4.4: ${MEGACODE_MODEL || CLAUDE_MODELS['4.4']}`);
   console.log(`  Limits: ${LIMITS.sessionMessages} messages per ${LIMITS.sessionHours} hours, ${LIMITS.weeklyMessages} per ${LIMITS.weeklyDays} days`);
   console.log(`  At once: ${PARALLEL.chats} chats answering, ${PARALLEL.coding} of them coding`);
   if (!FAKE && !env.ANTHROPIC_API_KEY && !env.ANTHROPIC_AUTH_TOKEN) {

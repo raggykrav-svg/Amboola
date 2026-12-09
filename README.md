@@ -21,15 +21,17 @@ A chat app in red and black: sign in with Google, Microsoft or Apple, pick what 
 ![Chatting with Amboola, with the models button under the message box](media/amboola-ai-chat.jpg)
 ![Coding mode, with the levels of Amboola 4.4 open: Fast, Medium, High and MEGAcode](media/amboola-ai-coding.jpg)
 ![Run: a game playing right in the chat](media/amboola-ai-run.jpg)
+![The app tested the game, found a bug, and Amboola fixed it with an edit](media/amboola-ai-tests.jpg)
 ![A picture drawn in the chat, while 5 other chats are still answering](media/amboola-ai-pictures.jpg)
 ![Connect apps: search, then sign in to the app on the web](media/amboola-ai-apps.jpg)
 ![On a phone: sign-in, Coding mode with MEGAcode, and the 5-hour and weekly limits](media/amboola-ai-phone.jpg)
 
-*The pictures come from the demo mode, so the game and the sunset are small demos built into the server, not made by the AI.*
+*The pictures come from the demo mode, so the game, its bug and its fix, and the sunset are small demos built into the server, not made by the AI.*
 
 - **Taught to help:** Amboola runs on Claude, an AI model made by Anthropic, and [`ai/brain.js`](ai/brain.js) teaches it its name, personality and skills: explaining, planning, book picks, homework, coding, writing, languages, honesty and safety. It can search the web for news and live info.
-- **Models:** the models button under the message box picks **Amboola 2.1** (quick and light) or **Amboola 4.4** (the smartest). Double-click a model to pick its level: **Fast** for easy things, **Medium** for most things, **High** for long texts and deeper thinking, and **MEGAcode** for coding whole apps and realistic games. MEGAcode unlocks when you connect GitHub, takes about 10 minutes and counts as 5 messages.
+- **Models:** the models button under the message box picks **Amboola 2.1** (quick and light) or **Amboola 4.4** (the smartest). Double-click a model to pick its level: **Fast** for easy things, **Medium** for most things, **High** for long texts and deeper thinking, and **MEGAcode** for coding whole apps and realistic games. MEGAcode unlocks when you connect GitHub, takes about 10 minutes and counts as 5 messages; on Amboola 4.4 it uses Anthropic's most capable model open to everyone.
 - **Coding mode:** the switch at the top of the sidebar. Amboola has a big coding playbook (3D with Three.js, realistic lighting and materials, car and character physics, sound, touch controls), writes the whole app or game, and the **Run** button on the code plays it right in the chat. Download it to keep it or put it online.
+- **Tests and fixes, like a coding agent:** the app tests every program Amboola writes, in a small test window that plays it for a few seconds. When it finds a bug, Amboola fixes it on its own (up to 2 times in a row, then with a **Fix it** button), and errors you hit in **Run** get a **Fix it** button too. Changes come as small edits you can see with **Changes**, and a loop that never ends is stopped after 3 seconds instead of freezing the app. Each fix counts as 1 message.
 - **Pictures:** ask Amboola to draw a poster, a logo, a card or a wallpaper and the picture appears right in the chat, with no code to paste. Tap it to see it big, **Save** it as a PNG, or **Share** it from a phone. Amboola draws with code, so its pictures are illustrations, not photos.
 - **10 chats at once:** start new chats while others are still answering. Up to 10 can answer at the same time, and 5 of them can be coding. A red dot shows which ones are working.
 - **Connect apps:** the picture button in the bottom-left corner opens a search of 29 apps (Gmail, Spotify, Notion, YouTube and more). Pick one and its own sign-in page opens on the web; if you're already signed in there, it recognizes you.

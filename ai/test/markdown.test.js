@@ -135,3 +135,35 @@ test('cleanSvg adds what browsers need to draw a picture', () => {
   assert.equal(svgTitle('<svg><title> Fox &amp; hound &lt;3 </title></svg>'), 'Fox & hound <3');
   assert.equal(svgTitle('<svg></svg>'), '');
 });
+
+test('an edit block shows as a card with the result of each change', () => {
+  const block = '```edit\n<<<<<<< SEARCH\nconst a = 1;\n=======\nconst a = 2;\n>>>>>>> REPLACE\n<<<<<<< SEARCH\nnope\n=======\n<b>x</b>\n>>>>>>> REPLACE\n```';
+  const edits = [{
+    changes: [{ search: 'const a = 1;', replace: 'const a = 2;' }, { search: 'nope', replace: '<b>x</b>' }],
+    results: [{ ok: true, line: 3 }, { ok: false, why: 'missing' }],
+    code: '<title>Game</title><script>const a = 2;</script>',
+    title: 'Game',
+  }];
+  const html = renderMarkdown(`Done.\n\n${block}`, { edits });
+  assert.match(html, /class="edit-card partly"/);
+  assert.match(html, /Changed “Game” · 1 of 2 changes/);
+  assert.match(html, /Not applied: change 2 \(its text isn&#39;t in the program\)/);
+  assert.match(html, /class="run-code"/);
+  assert.match(html, /<span class="del">- const a = 1;<\/span><span class="ins">\+ const a = 2;<\/span>/);
+  assert.ok(!html.includes('<b>x</b>'), 'the changes are escaped');
+  assert.match(html, /&lt;b&gt;x&lt;\/b&gt;/);
+});
+
+test('an edit block still arriving shows progress, and one with nothing applied has no Run', () => {
+  const drafting = renderMarkdown('```edit\n<<<<<<< SEARCH\na\n=======\nb\n>>>>>>> REPLACE\n<<<<<<< SEARCH\n');
+  assert.match(drafting, /edit-card drafting/);
+  assert.match(drafting, /Changing the program · 1 change so far/);
+  const none = renderMarkdown('```edit\n<<<<<<< SEARCH\na\n=======\nb\n>>>>>>> REPLACE\n```', {
+    edits: [{ changes: [{ search: 'a', replace: 'b' }], results: [{ ok: false, why: 'noprogram' }], code: '', title: '' }],
+  });
+  assert.match(none, /Couldn't change the program/);
+  assert.match(none, /there was no program to change/);
+  assert.ok(!none.includes('run-code'));
+  // Without the app's results (as in a quoted reply), it's plain code.
+  assert.match(renderMarkdown('```edit\nx\n```'), /<pre/);
+});

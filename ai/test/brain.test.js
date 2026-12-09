@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BRAIN, GREETINGS, INTERESTS, cleanName, firstName, buildContext, buildSystemPrompt } from '../brain.js';
+import { BRAIN, CODING, MEGACODE, GREETINGS, INTERESTS, cleanName, firstName, buildContext, buildSystemPrompt } from '../brain.js';
 import { APPS, APP_NAMES } from '../apps.js';
 
 test('new chats greet the person by name', () => {
@@ -57,4 +57,17 @@ test('every app has a real sign-in page and a unique id', () => {
     assert.match(a.url, /^https:\/\//, a.id);
     assert.equal(APP_NAMES[a.id], a.name);
   }
+});
+
+test('Coding mode teaches how to work, test, fix and change programs like a coding agent', () => {
+  for (const heading of ['## How you work on a coding request', '## The app tests your programs', '## Fixing bugs like a pro', '## Changing a program you already wrote']) {
+    assert.ok(CODING.includes(heading), heading);
+  }
+  assert.match(CODING, /```edit\n<<<<<<< SEARCH\n[\s\S]*?\n=======\n[\s\S]*?\n>>>>>>> REPLACE\n```/);
+  assert.match(CODING, /\[Automatic test report from the Amboola app/);
+  assert.match(CODING, /EndlessLoop/);
+  assert.match(MEGACODE, /edit/i);
+  assert.equal(buildSystemPrompt({ name: 'Sam' }, { mode: 'coding' }).coding, CODING);
+  assert.ok(buildSystemPrompt({ name: 'Sam' }, { mode: 'coding', level: 'megacode' }).coding.endsWith(MEGACODE));
+  assert.equal(buildSystemPrompt({ name: 'Sam' }, { mode: 'chat' }).coding, '', 'chat mode stays short');
 });

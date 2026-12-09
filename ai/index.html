@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Amboola AI</title>
-<meta name="claude:search" content="Amboola AI is a red and black chat app: sign in, pick interests (reading, planning, discovering) and chat with an AI assistant, up to 10 chats at once. It draws pictures right in the chat that you can save or share, and has a Chat and a Coding mode, a model button with Amboola 2.1 and 4.4 and their levels (Fast, Medium, High, and MEGAcode, which builds whole games once GitHub is connected), a Run button that plays the games it writes, a picture button to connect apps like Gmail or Spotify, and settings showing 5-hour and weekly usage limits. It resembles AI chatbot apps.">
+<meta name="claude:search" content="Amboola AI is a red and black chat app: sign in, pick interests and chat with an AI assistant, up to 10 chats at once. It draws pictures you can save or share, and has a Coding mode that writes whole games and apps, plays them with Run, tests each one in a small window, and fixes the bugs it finds with edits, with an endless-loop guard. A model button picks Amboola 2.1 or 4.4 and a level (Fast, Medium, High, MEGAcode). It also connects apps like Gmail and shows usage limits. It resembles AI chatbot apps.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Chat with Amboola, an AI that helps you read, plan and discover.">
 <meta name="theme-color" content="#0a0a0b">
@@ -70,6 +70,8 @@
     <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.8"/><path d="m4 17.5 5-5 3.5 3.5 2.5-2.5 5 4.5"/></symbol>
     <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M13.5 2.5 5 13.5h6l-1 8 8.5-11h-6z"/></symbol>
     <symbol id="i-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3.8 17.5a9 9 0 1 1 16.4 0"/><path d="m12 15.5 3.6-5"/><circle cx="12" cy="15.5" r="1.6" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 4.3 2.7 17.4A2 2 0 0 0 4.4 20.4h15.2a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z"/><path d="M12 9.5V14M12 17.2v.1"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15.6 3.6a5 5 0 0 0-4.9 6.3L3.9 16.7a2.1 2.1 0 0 0 3 3l6.8-6.8a5 5 0 0 0 6.6-5.7l-3 3-2.8-.6-.7-2.9 3-3z"/></symbol>
     <symbol id="i-mega" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7.5 7-5 5 5 5M16.5 7l5 5-5 5"/><path d="M12 6.5l1.3 3.2 3.2 1.3-3.2 1.3L12 15.5l-1.3-3.2L7.5 11l3.2-1.3z" fill="currentColor"/></symbol>
     <symbol id="g-google" viewBox="0 0 48 48">
       <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
@@ -244,6 +246,11 @@
       <button class="icon-btn" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
     </div>
     <div class="run-stage"><iframe id="run-frame" title="Preview of the code" sandbox="allow-scripts allow-pointer-lock allow-forms" allow="fullscreen; gamepad; autoplay; accelerometer; gyroscope" allowfullscreen referrerpolicy="no-referrer"></iframe></div>
+    <div class="run-errors" id="run-errors" role="status" hidden>
+      <svg aria-hidden="true"><use href="#i-alert"/></svg>
+      <span id="run-errors-text"></span>
+      <button class="fix-btn" type="button" id="run-fix"><svg aria-hidden="true"><use href="#i-wrench"/></svg><span>Fix it</span></button>
+    </div>
     <p class="fine run-note">The code runs in a sealed box: it can't see your chats or your account, and anything it saves is forgotten when you close it.</p>
   </div>
 </div>
@@ -290,6 +297,12 @@
     <div class="sheet-foot" id="account"></div>
   </div>
 </div>
+
+<!-- The test window: Amboola's newest program, played for a few seconds to catch errors -->
+<aside class="test-bay" id="test-bay" aria-hidden="true" hidden>
+  <div class="test-bay-head"><span class="dots"><i></i><i></i><i></i></span><span class="test-bay-text"><strong id="test-bay-name">Testing</strong><small id="test-bay-chat"></small></span></div>
+  <div class="test-bay-screen"><iframe id="test-frame" title="Test window" tabindex="-1" sandbox="allow-scripts allow-pointer-lock allow-forms" allow="gamepad; accelerometer; gyroscope" referrerpolicy="no-referrer"></iframe></div>
+</aside>
 
 <div class="toast" id="toast" role="status" hidden></div>
 

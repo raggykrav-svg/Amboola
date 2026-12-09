@@ -32,10 +32,14 @@ function startServer() {
   });
 }
 
+// Errors the demo programs make on purpose in the test and Run frames (Playwright reports
+// frame errors as page errors too): the buggy game, the error put into Run, the endless loop.
+const EXPECTED = /drawTrail is not defined|reading 'score'|the loop on line \d+ ran for over 3 seconds/;
 const watch = (page, tag) => {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`${tag} console: ${m.text()}`); });
-  page.on('pageerror', (e) => errors.push(`${tag} pageerror: ${e.message}`));
+  page.on('pageerror', (e) => { if (!EXPECTED.test(e.message)) errors.push(`${tag} pageerror: ${e.message}`); });
 };
+const text = async (page, sel) => (await page.textContent(sel)).replace(/\s+/g, ' ').trim();
 
 (async () => {
   const { child, url } = await startServer();
@@ -114,10 +118,51 @@ const watch = (page, tag) => {
     }));
     await page.click('#run-modal [data-close]');
 
-    // Many chats at once: up to 10 answer together, and 5 of them can be coding.
+    // Tests and fixes: the app tests every program Amboola writes, in the test window at
+    // the top right, and sends the problems back to Amboola (2 fixes on its own, 1 message each).
     await page.click('#model-btn');
     await page.click('[data-levels="4.4"]');
     await page.click('[data-level="medium"]');                 // Medium uses 1 message, MEGAcode 5
+    await page.waitForSelector('.msg.ai .test-strip.ok', { timeout: 60000 }); // the MEGAcode game's test
+    await page.click('#new-chat');
+    await page.fill('#input', 'Make a buggy game with a red ball'); // "buggy": the demo game gets a bug
+    await page.click('#send');
+    await page.waitForSelector('#test-bay:not([hidden])', { timeout: 30000 });
+    await shot(page, '14-testing');
+    await page.waitForSelector('.msg.report', { timeout: 30000 });
+    console.log('test:', await text(page, '.msg.ai .test-strip'), '|', await text(page, '.msg.report'));
+    await page.waitForSelector('.msg.ai:last-child .test-strip.ok', { timeout: 60000 });
+    console.log('after the fix:', await text(page, '.msg.ai:last-child .edit-name'), '|', await text(page, '.msg.ai:last-child .test-strip'));
+    await page.evaluate(() => document.querySelector('.msg.ai .test-strip').scrollIntoView({ block: 'start' }));
+    await shot(page, '15-test-and-auto-fix');
+    // A change comes as an edit (only the changed lines), applied to the newest program.
+    await page.fill('#input', 'make it faster with more dots');
+    await page.click('#send');
+    await page.waitForSelector('.msg.ai:last-child .edit-card:not(.drafting)', { timeout: 30000 });
+    await page.waitForSelector('.msg.ai:last-child .test-strip.ok', { timeout: 60000 });
+    await page.click('.msg.ai:last-child .edit-toggle');
+    await page.evaluate(() => document.querySelector('.msg.ai:last-child .edit-card').scrollIntoView({ block: 'center' }));
+    await shot(page, '16-edit');
+    // A problem while playing in Run shows in a bar with Fix.
+    await page.click('.msg.ai:last-child .edit-card .run-code');
+    await page.frameLocator('#run-frame').locator('#hud').waitFor();
+    await page.frame('run-frame').evaluate(() => { setTimeout(() => { null.score += 1; }, 50); });
+    await page.waitForSelector('#run-errors:not([hidden])', { timeout: 5000 });
+    console.log('run error bar:', await text(page, '#run-errors-text'));
+    await shot(page, '17-run-error');
+    await page.click('#run-fix');
+    await page.waitForSelector('.msg.ai:last-child .actions', { timeout: 30000 });
+    // An endless loop is stopped after 3 seconds (the app pauses, it doesn't freeze), reported and fixed.
+    await page.click('#new-chat');
+    await page.fill('#input', 'Make a game that freezes');     // "freezes": the demo game gets an endless loop
+    await page.click('#send');
+    await page.waitForSelector('.msg.report', { timeout: 40000 });
+    console.log('endless loop:', await text(page, '.msg.ai .test-strip'));
+    await page.waitForSelector('.msg.ai:last-child .test-strip.ok', { timeout: 60000 });
+    await page.evaluate(() => document.querySelector('.msg.ai .test-strip').scrollIntoView({ block: 'start' }));
+    await shot(page, '18-endless-loop');
+
+    // Many chats at once: up to 10 answer together, and 5 of them can be coding.
     const send = async (text) => { await page.click('#new-chat'); await page.fill('#input', text); await page.click('#send'); };
     for (let i = 1; i <= 5; i++) await send(`Build me game number ${i}`);
     await send('Build me game number 6');                      // a 6th coding chat has to wait
@@ -126,13 +171,13 @@ const watch = (page, tag) => {
     await send('Plan my week');
     await send('Draw me a picture of a dragon flying over a city at night');
     console.log('chats:', await page.textContent('#chats-label'), '| live dots:', await page.locator('.chat-item .live-dot').count());
-    await shot(page, '14-many-chats');
+    await shot(page, '19-many-chats');
 
     // Pictures: drawn as SVG, shown as a picture, saved as a PNG, opened big.
     await page.waitForSelector('.pic img', { timeout: 20000 });
     console.log('picture:', JSON.stringify(await page.$eval('.pic img', (img) => [img.alt, img.naturalWidth, img.naturalHeight])),
       '| buttons:', (await page.$$eval('.pic-bar button', (bs) => bs.map((b) => b.textContent.trim()))).join(', '));
-    await shot(page, '15-picture');
+    await shot(page, '20-picture');
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('.pic-save')]);
     const saved = path.join(OUT, download.suggestedFilename());
     await download.saveAs(saved);
@@ -140,7 +185,7 @@ const watch = (page, tag) => {
     console.log('saved:', path.basename(saved), png.slice(1, 4).toString() === 'PNG' ? `PNG ${png.readUInt32BE(16)}x${png.readUInt32BE(20)}` : 'NOT A PNG');
     await page.click('.pic-open');
     await page.waitForSelector('#pic-modal:not([hidden])');
-    await shot(page, '16-picture-viewer');
+    await shot(page, '21-picture-viewer');
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('.chat-item .live-dot'), null, { timeout: 60000 });
     console.log('all answered:', await page.textContent('#chats-label'));
@@ -150,22 +195,22 @@ const watch = (page, tag) => {
     watch(p, 'phone');
     await p.goto(url, { waitUntil: 'networkidle' });
     await p.evaluate(() => document.fonts.ready);
-    await shot(p, '17-phone-home');
+    await shot(p, '22-phone-home');
     await p.click('#model-btn');
     await p.click('[data-levels="2.1"]');
-    await shot(p, '18-phone-levels');
+    await shot(p, '23-phone-levels');
     await p.click('[data-level="fast"]');
     await p.click('#nav-open');
-    await shot(p, '19-phone-menu');
+    await shot(p, '24-phone-menu');
     await p.click('.chat-item:has-text("Draw me a picture")');
     await p.waitForSelector('.pic img');
     await p.evaluate(() => document.querySelector('.pic').scrollIntoView({ block: 'center' }));
-    await shot(p, '20-phone-picture');
+    await shot(p, '25-phone-picture');
     await p.click('#nav-open');
     await p.click('.chat-item:has-text("game number 1")');
     await p.click('.msg.ai .run-code');
     await p.frameLocator('#run-frame').locator('#hud').waitFor();
-    await shot(p, '21-phone-run');
+    await shot(p, '26-phone-run');
   } finally {
     await browser.close();
     child.kill();

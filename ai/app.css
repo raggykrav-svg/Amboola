@@ -349,6 +349,62 @@ h1 { font-family: var(--display); font-weight: 700; letter-spacing: -0.02em; lin
 .account strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .account small { color: var(--faint); font-size: 13px; }
 
+/* Changes Amboola made to a program (```edit blocks) */
+.md .edit-card { background: #0d0d10; border: 1px solid var(--line); border-radius: 12px; margin: 0 0 12px; overflow: hidden; }
+.md .edit-card.partly { border-color: #6b4316; }
+.md .edit-card > .code-bar { gap: 8px; }
+.md .edit-name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink); font-weight: 700; }
+.md .edit-name svg { width: 16px; height: 16px; flex: none; color: var(--red-hi); }
+.md .edit-name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.md .edit-card .code-acts { flex: none; }
+.md .edit-toggle { font-size: 13px; font-weight: 600; color: var(--muted); padding: 4px 10px; border-radius: 7px; }
+.md .edit-toggle:hover, .md .edit-toggle[aria-expanded="true"] { background: var(--panel-2); color: var(--ink); }
+.md .edit-warn { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 9px 14px; font-size: 13.5px; color: #ffcf9e; background: #1c140c; border-bottom: 1px solid var(--line); }
+.md .edit-warn svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.md .edit-diff .hunk + .hunk { border-top: 1px solid var(--line); }
+.md .hunk-head { padding: 8px 14px 4px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); }
+.md .hunk.bad .hunk-head { color: #ffb36b; }
+.md .hunk pre { padding-top: 4px; max-height: 360px; }
+.md .hunk .del, .md .hunk .ins { display: block; min-width: max-content; padding: 0 6px; border-radius: 4px; }
+.md .hunk .del { color: #ffa3ad; background: rgba(229, 19, 43, .12); }
+.md .hunk .ins { color: #a9efbd; background: rgba(46, 160, 67, .14); }
+.md .edit-card.drafting { display: flex; align-items: center; gap: 12px; padding: 14px 16px; color: var(--muted); font-size: 14px; font-weight: 600; }
+
+/* Tests of the programs Amboola writes */
+.test-strip { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); font-size: 14px; color: var(--muted); }
+.test-strip.wait, .test-strip.run { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.test-strip.ok { border-color: #1f4a2c; background: #0c1710; color: #b6efc6; }
+.test-strip.bad { border-color: #5a1a24; background: #1d0d10; color: #ffc2c8; }
+.test-head { display: flex; align-items: flex-start; gap: 8px; font-weight: 700; }
+.test-head svg { width: 17px; height: 17px; flex: none; margin-top: 1px; }
+.test-errors { margin: 8px 0 0; padding-left: 24px; display: grid; gap: 4px; }
+.test-errors li::marker { color: var(--faint); }
+.test-errors code { font: 12.5px/1.5 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color: #ffe1e4; overflow-wrap: anywhere; }
+.test-errors .where, .test-errors .times { margin-left: 8px; font-size: 12px; font-weight: 700; color: var(--faint); white-space: nowrap; }
+.test-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-top: 10px; }
+.test-foot > span { flex: 1 1 220px; color: #e9c9cd; }
+.test-foot small { color: var(--faint); font-size: 12px; }
+.fix-btn { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px 0 11px; border-radius: 9px; background: var(--red); color: #fff; font-size: 14px; font-weight: 700; flex: none; }
+.fix-btn:hover { background: var(--red-hi); }
+.fix-btn svg { width: 16px; height: 16px; }
+
+/* A test report the app sent to Amboola */
+.msg.report { display: flex; justify-content: center; }
+.report-card { display: flex; align-items: flex-start; gap: 10px; max-width: min(92%, 560px); padding: 9px 14px; border: 1px dashed var(--line-2); border-radius: 12px; font-size: 13.5px; color: var(--muted); }
+.report-card > svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--red-hi); }
+.report-text strong { margin-right: 6px; color: var(--ink); }
+
+/* The test window, on the screen while a program is tested */
+.test-bay { position: fixed; z-index: 35; top: 70px; right: 16px; width: 242px; overflow: hidden; pointer-events: none; background: var(--panel); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: 0 16px 40px rgba(0, 0, 0, .5); }
+.test-bay-head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+.test-bay .dots i { width: 6px; height: 6px; }
+.test-bay-text { display: grid; min-width: 0; }
+.test-bay-text strong, .test-bay-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.test-bay-text strong { font-size: 13px; }
+.test-bay-text small { font-size: 11.5px; color: var(--faint); }
+.test-bay-screen { width: 240px; height: 150px; overflow: hidden; background: #fff; border-top: 1px solid var(--line); }
+.test-bay iframe { display: block; width: 480px; height: 300px; border: 0; background: #fff; transform: scale(.5); transform-origin: 0 0; }
+
 /* Run: the preview of a web page from a reply */
 .run-sheet { width: min(1180px, 100%); height: min(840px, calc(100dvh - 32px)); max-height: calc(100dvh - 32px); }
 .run-sheet .sheet-head { gap: 4px; padding: 12px 10px 10px 16px; }
@@ -356,6 +412,9 @@ h1 { font-family: var(--display); font-weight: 700; letter-spacing: -0.02em; lin
 .run-stage { flex: 1; margin: 0 12px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #fff; }
 .run-stage iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
 .run-note { margin: 8px 16px 12px; }
+.run-errors { display: flex; align-items: center; gap: 10px; margin: 8px 12px 0; padding: 6px 6px 6px 12px; border: 1px solid #5a1a24; border-radius: 12px; background: #1d0d10; color: #ffc2c8; }
+.run-errors > svg { width: 18px; height: 18px; flex: none; }
+.run-errors > span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 13px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
 
 /* Pictures Amboola draws: shown as pictures, with Save, Share and Code under them */
 .md .pic { margin: 4px 0 14px; max-width: 560px; background: #0d0d10; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
@@ -420,6 +479,10 @@ h1 { font-family: var(--display); font-weight: 700; letter-spacing: -0.02em; lin
   .pic-sheet .sheet-icon { display: none; }
   .pic-sheet .sheet-head h2 { margin-left: 0; }
   .run-stage { margin: 0 8px; }
+  .run-errors { margin: 8px 8px 0; }
+  .test-bay { top: calc(62px + env(safe-area-inset-top)); right: 8px; width: 182px; }
+  .test-bay-screen { width: 180px; height: 112px; }
+  .test-bay iframe { transform: scale(.375); }
   .model-menu { left: 8px; right: 8px; top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 72px); border-radius: 20px; }
 }
 @media (max-width: 400px) {
