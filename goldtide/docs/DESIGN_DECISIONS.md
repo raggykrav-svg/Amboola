@@ -60,6 +60,13 @@ each station's style (tempo, scale, chords, drum pattern, instruments); the trac
 developer can replace with licensed or original recordings. DJ lines are shown as subtitles and can be spoken by the
 device's speech voice (a setting).
 
+Characters' lines are recorded voices (`assets/voice`, 123 clips, 5.1 MB), not the device's speech voice: 20
+ElevenLabs voices cast by character (the two leads, Rooker, Inez, July and the other regulars each get their own;
+minor speakers share one with somebody they never meet). A clip is found by speaker plus the exact line text, so a
+changed line simply goes silent until it is recorded again, and it plays the same in the conversation box and in
+subtitles. Text messages, the player's own lines, objectives and TV, radio and audio-tour chatter stay unvoiced: they
+are read, not heard, and recording them would have spent most of the remaining voice budget on background lines.
+
 ## 7. Money is whole dollars
 
 Cash on hand plus a stash at safehouses (document 6.8): a death or arrest costs a bill taken from cash first, never a

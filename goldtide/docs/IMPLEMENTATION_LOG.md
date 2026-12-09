@@ -3,6 +3,24 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-09 · build 0.8.4 · Character voices made with ElevenLabs
+
+- `assets/voice/` (123 clips, 5.1 MB, `index.json` manifest, README with the cast): every line a named character speaks
+  in the 18 Act 1 missions and in the lost-van challenge, made with ElevenLabs text to speech (Eleven v4) in 20 voices.
+  Each character's lines were generated in one take and cut into one clip per line on ElevenLabs' word timestamps
+  (two takes came back without timestamps and were aligned locally with Whisper, then snapped to the pauses); every
+  clip was then transcribed and checked against its line.
+- `src/audio/voices.js`: `VoiceLines` loads the manifest, finds a clip by speaker + text (FNV hash), fetches and
+  decodes clips on demand (a talk preloads all of its lines), plays one line at a time on the voice bus, and runs
+  phone calls and voicemails through a narrow band filter.
+- `src/audio/audio.js`: `voice(who, text)` now plays the clip and returns its length; the radio drops to a quarter and
+  the ambience to about half while somebody speaks. `src/ui/dialogue.js`: subtitle lines stay up until the voice has
+  finished, conversations preload their clips, and closing or skipping stops the voice. `src/activities/challenges.js`:
+  challenge lines are voiced and wait for their clip.
+- Tested (`.claude/skills/run-goldtide/tests/voices.js`): all 119 named mission lines as the game shows them, plus the
+  challenge lines, have clips; a line plays, holds its subtitle for the clip (7.9 s clip, 8.3 s line), ducks the radio,
+  stops on finish, and records at -26 dB RMS.
+
 ## 2026-12-09 · build 0.8.3 · Sounds made with ElevenLabs
 
 - `assets/audio/` (14 files, 1.6 MB, README lists each prompt): made with ElevenLabs Sound Effects v2. Footsteps on

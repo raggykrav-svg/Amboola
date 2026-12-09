@@ -3,6 +3,7 @@
 // Buses: sfx, ambient, radio, voice, ui. Ducking is musical: the radio dips under dialogue and sirens.
 import { clamp, lerp } from '../core/math.js';
 import { SampleBank } from './samples.js';
+import { VoiceLines } from './voices.js';
 
 export class AudioService {
   constructor(game) {
@@ -37,6 +38,7 @@ export class AudioService {
     this.buildEngine(); this.buildAmbience(); this.buildSirens();
     this.ready = true;
     this.g.radio?.attach(c, this.bus.radio);
+    this.vox = new VoiceLines(c, this.bus.voice);
     this.bank = new SampleBank(c);
     this.bank.load().then(info => { this.sampleInfo = info; this.buildSampleLoops(); });
   }
@@ -137,7 +139,11 @@ export class AudioService {
       case 'go': return this.blip(1320, 0.35, 'square', 0.07);
     }
   }
-  voice() {}
+  // a character's line: plays its recorded voice (src/audio/voices.js); returns the clip's length, 0 if it has none
+  voice(who, text) { return this.vox ? this.vox.play(who, text) : 0; }
+  voiceLength(who, text) { return this.vox?.duration(who, text) || 0; }
+  preloadVoices(lines) { this.vox?.preload(lines); }
+  stopVoice() { this.vox?.stop(); }
   bark() {}
   // ------------------------------------------------------------------ loops: engine, ambience, sirens
   buildEngine() {
@@ -273,8 +279,9 @@ export class AudioService {
         S.siren_wail.s.playbackRate.setTargetAtTime(own ? 1 : dop, t, 0.1); S.siren_yelp?.s.playbackRate.setTargetAtTime(own ? 1 : dop, t, 0.1);
       } else { S.siren_wail.g.gain.setTargetAtTime(0, t, 0.3); S.siren_yelp?.g.gain.setTargetAtTime(0, t, 0.3); }
     }
-    // duck the radio under dialogue
-    const duck = g.dialogue?.cur ? 0.35 : 1;
-    this.bus.radio.gain.setTargetAtTime(g.config.get('volRadio') * g.config.get('volMusic') * duck, t, 0.3);
+    // duck the radio (and a little of the street) under dialogue and while someone is speaking
+    const talking = this.vox?.playing, duck = g.dialogue?.cur || talking ? 0.35 : 1;
+    this.bus.radio.gain.setTargetAtTime(g.config.get('volRadio') * g.config.get('volMusic') * (talking ? 0.25 : duck), t, 0.3);
+    this.bus.ambient.gain.setTargetAtTime(g.config.get('volAmbient') * 0.6 * (talking ? 0.55 : 1), t, 0.25);
   }
 }

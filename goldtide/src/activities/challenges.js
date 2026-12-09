@@ -465,7 +465,8 @@ export class Challenges {
     if (T.t > 0) return;
     if (T.i >= T.lines.length) { this.talk = null; T.then?.(); return; }
     const [who, text] = T.lines[T.i++];
-    this.g.hud.subtitle(who, text, 3800); T.t = 3.9;
+    const said = this.g.audio?.voice(who, text) || 0, d = Math.max(3.9, said + 0.5);
+    this.g.hud.subtitle(who, text, d * 1000 - 100); T.t = d;
   }
   retarget() { if (this.tracked) { this._tgtKey = null; const t = this.target(this.tracked); if (t) this.g.setWaypoint(t.x, t.z); } }
   openLot() {
