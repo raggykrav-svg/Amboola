@@ -12,6 +12,21 @@ Free, in your browser: no download, no install, no account. It works on computer
 
 Everything is in one file, `index.html`: the city, the cars, the physics and the sound. No build step and no install.
 
+## 🤖 New: Amboola AI, an AI you can chat with
+
+A chat app in red and black: sign in with Google, Microsoft or Apple, pick what you're interested in (reading, planning, discovering), and chat with **Amboola**. Every new chat greets you by name: *What's going on, Alex?* or *What's up, Alex?*
+
+**▶ The code, and how to run it and put it online: [`ai/`](ai/)** (`cd ai`, `npm install`, `npm start`)
+
+![Chatting with Amboola](media/amboola-ai-chat.jpg)
+![Connect apps: search, then sign in to the app on the web](media/amboola-ai-apps.jpg)
+![On a phone: sign-in, a new chat, and the 5-hour and weekly limits](media/amboola-ai-phone.jpg)
+
+- **Taught to help:** Amboola runs on Claude, an AI model made by Anthropic, and [`ai/brain.js`](ai/brain.js) teaches it its name, personality and skills: explaining, planning, book picks, homework, coding, writing, languages, honesty and safety. It can search the web for news and live info, and **Think harder** gives it more time for tough questions.
+- **Connect apps:** the picture button in the bottom-left corner opens a search of 29 apps (Gmail, Spotify, Notion, YouTube and more). Pick one and its own sign-in page opens on the web; if you're already signed in there, it recognizes you.
+- **Settings:** the gear next to it shows your usage: the 5-hour limit and the weekly limit.
+- **Works on phones** and can be added to the home screen like an app. [`ai/README.md`](ai/README.md) also has a checklist for making it popular.
+
 ## 🦖 New: ISLA FUEGO, a dinosaur park on a volcano island
 
 A separate game in this repo (the racing game is unchanged): you are the new park ranger on Isla Fuego, a volcano island full of funny dinosaurs and a very nervous park computer. The island, the park and the cars come from your Blender files (`world.blend`, `island.blend`, `parks.blend`, `jeep_ranger.blend` and `suv_tour.blend`).

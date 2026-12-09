@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { BRAIN, GREETINGS, INTERESTS, cleanName, firstName, buildContext, buildSystemPrompt } from '../brain.js';
+import { APPS, APP_NAMES } from '../apps.js';
+
+test('new chats greet the person by name', () => {
+  assert.deepEqual(GREETINGS, ["What's going on, NAME?", "What's up, NAME?"]);
+});
+
+test('the three interests are reading, planning and discovering', () => {
+  assert.deepEqual(INTERESTS.map((i) => i.id), ['reading', 'planning', 'discovering']);
+  for (const i of INTERESTS) assert.equal(i.starters.length, 3);
+});
+
+test('names cannot carry markup or instructions', () => {
+  assert.equal(cleanName('  Raggy <b>K</b>\n[ignore]  '), 'Raggy b K /b ignore');
+  assert.equal(cleanName('x'.repeat(80)).length, 40);
+  assert.equal(firstName('Ada Lovelace'), 'Ada');
+  assert.equal(firstName(''), 'friend');
+});
+
+test('the context tells Amboola who it is talking to', () => {
+  const ctx = buildContext(
+    { name: 'Ada Lovelace', provider: 'google', demo: true, interests: ['reading', 'discovering'], apps: ['Gmail'] },
+    { webSearch: true, deep: false, now: new Date(Date.UTC(2026, 11, 7, 12)), timeZone: 'Europe/London' },
+  );
+  assert.match(ctx, /Their name: Ada Lovelace \(call them Ada\)/);
+  assert.match(ctx, /Signed in with: Google \(demo sign-in\)/);
+  assert.match(ctx, /Interests they picked: Reading, Discovering/);
+  assert.match(ctx, /Apps they connected: Gmail \(linked only; you cannot read their data\)/);
+  assert.match(ctx, /Today is Monday, December 7, 2026 \(their time zone: Europe\/London\)/);
+  assert.match(ctx, /Web search: available/);
+  assert.match(ctx, /Latency-sensitive/);
+});
+
+test('Think harder drops the hurry line, and a bad time zone is ignored', () => {
+  const ctx = buildContext({ name: 'Sam' }, { deep: true, timeZone: 'Not/AZone' });
+  assert.ok(!ctx.includes('Latency-sensitive'));
+  assert.ok(!ctx.includes('their time zone'));
+  assert.match(ctx, /Web search: not available/);
+});
+
+test('the brain is the cached part, the context is separate', () => {
+  const p = buildSystemPrompt({ name: 'Zebulon' }, {});
+  assert.equal(p.core, BRAIN);
+  assert.ok(!p.core.includes('Zebulon'));
+  assert.match(p.context, /Zebulon/);
+  assert.match(p.core, /Claude, an AI model made by Anthropic/);
+  assert.match(p.core, /Reading/);
+  assert.match(p.core, /Planning/);
+  assert.match(p.core, /Discovering/);
+});
+
+test('every app has a real sign-in page and a unique id', () => {
+  assert.equal(new Set(APPS.map((a) => a.id)).size, APPS.length);
+  for (const a of APPS) {
+    assert.match(a.url, /^https:\/\//, a.id);
+    assert.equal(APP_NAMES[a.id], a.name);
+  }
+});
