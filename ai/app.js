@@ -933,7 +933,7 @@ async function askArtifact(sample, history, chat, reply, signal, c, kind) {
     if (!signal.aborted && !reply.text) { localUsage = refundMessage(localUsage, cost); saveLocalUsage(); }
     if (e?.text && !reply.text) reply.text = e.text;
     if (e?.code === 'not_granted') throw new Error('Amboola needs your OK to use Claude here. Allow it when Claude asks, then try again.');
-    if (e?.code === 'rate_limited') throw new Error('Too many messages at once. Wait a minute, then try again.');
+    if (e?.code === 'rate_limited') throw new Error("Claude asked Amboola to slow down: there were too many messages at once, or your Claude plan's usage limit is reached. Wait a little, then try again.");
     throw e;
   }
 }
@@ -991,7 +991,7 @@ function renderMeters() {
     const reset = w.resetsAt ? `Resets ${resetPhrase(w.resetsAt)}` : 'Starts when you send a message';
     return `<div class="meter${w.remaining <= 0 ? ' full' : ''}">` +
       `<div class="meter-top"><div><div class="meter-name">${name}</div><div class="meter-reset">${reset}</div></div>` +
-      `<div><div class="meter-pct">${w.percent}%</div><div class="meter-count">${w.used} of ${w.limit} messages</div></div></div>` +
+      `<div><div class="meter-pct">${w.percent}%</div><div class="meter-count">${w.used.toLocaleString()} of ${w.limit.toLocaleString()} messages</div></div></div>` +
       `<div class="bar" role="progressbar" aria-label="${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${w.percent}"><i style="width:${w.percent}%"></i></div></div>`;
   };
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -1027,6 +1027,7 @@ function closeModal(m) {
 
 function openSettings() {
   renderMeters();
+  brain.then((b) => { $('#limits-claude').hidden = b.kind !== 'artifact'; });
   $('#account').innerHTML = `<div class="account">${avatarHtml()}<div><strong>${escapeHtml(profile.name)}</strong>` +
     `<small>Signed in with ${PROVIDER_NAMES[profile.provider] || 'demo'}${profile.demo ? ' (demo)' : ''}${profile.email ? ` · ${escapeHtml(profile.email)}` : ''}</small></div></div>` +
     `<button type="button" class="outline" id="sign-out">${icon('i-out')}<span>Sign out</span></button>`;

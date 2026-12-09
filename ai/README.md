@@ -129,7 +129,9 @@ Many chats at once work best when the host runs one copy of the server, which is
 
 ## Usage limits
 
-By default everyone gets **30 messages per 5 hours** and **200 per week**. A MEGAcode message counts as 5, and a fix after a test counts as 1. Each window starts with your first message and resets on its own. Up to **10 chats** can answer at the same time, and **5** of them can be coding. The server enforces all of this for each signed-in person and for each network, and keeps only message counts, never the chats. Change the numbers in `.env` (see `.env.example`) and in `config.js`.
+By default everyone gets **300 messages per 5 hours** and **2,000 per week**, so most people never reach a limit: 300 messages is about one a minute for 5 hours straight. A MEGAcode message counts as 5, and a fix after a test counts as 1. Each window starts with your first message and resets on its own, like Claude's limits. Up to **10 chats** can answer at the same time, and **5** of them can be coding. The server enforces all of this for each signed-in person and for each network, and keeps only message counts, never the chats. Change the numbers in `.env` (see `.env.example`) and in `config.js`.
+
+**What it costs you.** On your own server you pay Anthropic for every message. Roughly: a chat answer from Amboola 4.4 costs 2–5 cents, a whole game 20–50 cents, and a MEGAcode build up to about $5. Most people use far less than the limits, but one person who used all 2,000 messages in a week could cost about $80 just chatting, or several hundred dollars coding all the time. If strangers can use your server, lower the limits (for example back to 30 and 200) with `AMBOOLA_SESSION_MESSAGES` and `AMBOOLA_WEEKLY_MESSAGES`. Inside Claude (the artifact), each person's messages use their own Claude plan, so they cost you nothing, and Claude's own usage limits apply too.
 
 ## How to make Amboola AI popular
 

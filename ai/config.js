@@ -54,11 +54,14 @@ export default {
   // after that the person presses Fix. Each fix counts as 1 message.
   coding: { autoFixRounds: 2 },
 
-  // Usage limits, counted in messages sent. The server enforces the same numbers.
+  // Usage limits, counted in messages sent, like Claude's: a 5-hour limit and a
+  // weekly limit. They are generous: 300 messages is about one a minute for 5 hours
+  // straight. The server enforces the same numbers (or the ones in .env). On your own
+  // server you pay for every message, so lower them if strangers can use it.
   limits: {
     sessionHours: 5,
-    sessionMessages: 30,
+    sessionMessages: 300,
     weeklyDays: 7,
-    weeklyMessages: 200,
+    weeklyMessages: 2000,
   },
 };

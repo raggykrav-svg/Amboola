@@ -35,7 +35,7 @@ A chat app in red and black: sign in with Google, Microsoft or Apple, pick what 
 - **Pictures:** ask Amboola to draw a poster, a logo, a card or a wallpaper and the picture appears right in the chat, with no code to paste. Tap it to see it big, **Save** it as a PNG, or **Share** it from a phone. Amboola draws with code, so its pictures are illustrations, not photos.
 - **10 chats at once:** start new chats while others are still answering. Up to 10 can answer at the same time, and 5 of them can be coding. A red dot shows which ones are working.
 - **Connect apps:** the picture button in the bottom-left corner opens a search of 29 apps (Gmail, Spotify, Notion, YouTube and more). Pick one and its own sign-in page opens on the web; if you're already signed in there, it recognizes you.
-- **Settings:** the gear next to it shows your usage: the 5-hour limit and the weekly limit.
+- **Settings:** the gear next to it shows your usage, like Claude's: a generous 5-hour limit (300 messages) and a weekly limit (2,000 messages).
 - **Works on phones** and can be added to the home screen like an app. [`ai/README.md`](ai/README.md) also has a checklist for making it popular.
 
 ## 🦖 New: ISLA FUEGO, a dinosaur park on a volcano island
