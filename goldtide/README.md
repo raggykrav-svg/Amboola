@@ -24,7 +24,7 @@ The story was first written for an invented city called Solara; its places now s
 Keyboard and mouse, a standard gamepad, and touch screens all work. Pick **Low** graphics in Settings on older
 laptops and phones.
 
-## What is in this build (0.8.4)
+## What is in this build (0.8.5)
 
 - **Dubai, from your Blender file:** about 18 × 8.5 km of city between the Gulf and the desert — the Burj Khalifa
   and Downtown, the Dubai Mall and the lake, Business Bay and its canal, Sheikh Zayed Road with its towers and the
@@ -53,6 +53,13 @@ laptops and phones.
   building is a hotel (marble lobby, reception, sofas, a chandelier; book a room to sleep and heal), a restaurant
   (tables of people eating, a waiter, a chef at the pass; order from its menu) or someone's home (living room with the
   TV on, kitchen, bedroom, and the people who live there). The same door always opens onto the same place.
+- **A trailer for every long challenge:** the first time you track one of the 11 long challenges (#40–#50), a 15–20 s
+  cinematic plays in the game itself: camera shots of its real places at its own time of day (the street-light tour
+  and the roof concert at night, the fishing job at sunrise), a stunt car taking the ramp, the banner plane on the
+  airstrip, the lost van behind its padlock, captions, letterbox bars, an original score and a title card with the
+  reward. Space, Enter or a click skips it, and the **▶ Trailer** button in the Challenges app replays it any time
+  (not during a mission or while wanted). Each trailer is also recorded to an MP4 to share
+  (`.claude/skills/run-goldtide/record_trailer.mjs`).
 - **Characters speak:** every story and challenge line spoken by a character is voiced (123 lines, made with
   ElevenLabs), each character with their own voice. The subtitle stays up until they finish, the radio and the street
   go quieter while they talk, and phone calls and voicemails sound like a phone. Objectives, text messages and TV or

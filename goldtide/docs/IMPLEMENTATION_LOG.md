@@ -3,6 +3,29 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-11 · build 0.8.5 · Challenge trailers
+
+- `data/activities/trailers_data.js`: a trailer for each of the 11 long challenges: time of day, music mood, tagline
+  and 5 shots (target: a challenge place, landmark, ramp, street light, poster, POI or point; an orbit, dolly or
+  chase camera; caption; extra traffic; set-piece vehicles such as the banner plane, the lost van or a fishing skiff;
+  a stunt car sent at a ramp; the title card on the last shot).
+- `src/ui/trailer.js` (`Trailer`): plays one in the running world. It moves the simulation focus (`g.trailerFocus`,
+  read by traffic and pedestrians) to each shot, fills it with traffic and people, drives the camera from a frame
+  hook after the normal camera, and draws captions, letterbox bars and the title card over the hidden HUD. A shot
+  whose subject is blocked by a building cranes up until it can see it; a target out on the water is framed from the
+  nearest quay. It freezes the player (cutscene), sets the hour, ducks radio and street sound, and on finish or skip
+  restores time, camera and cutscene and removes everything it spawned.
+- `src/audio/trailer_music.js`: an original score for each trailer, generated from its cut times (pad chords, pulse
+  bass from the first cut, drums from the second, whooshes into each cut, a riser into the title and a title hit),
+  played live or rendered offline to a WAV (`renderTrailerWav`).
+- `src/activities/challenges.js`: tracking a long challenge for the first time plays its trailer (not while driving
+  fast, during a mission, while wanted or with cinematics skipped); the challenge page gets a **▶ Trailer** button.
+- `.claude/skills/run-goldtide/record_trailer.mjs`: records trailers to MP4 (1280×720, 30 fps, frame by frame so the
+  software renderer still gives a smooth video, with the offline score muxed in).
+- Tested (`.claude/skills/run-goldtide/tests/trailers.js`): every trailer plays all of its shots to the end with the
+  HUD hidden, the player frozen and its hour set, then restores time, camera, cutscene and focus; the first track
+  auto-plays once, a click skips, the button refuses while wanted, and the score renders to sound.
+
 ## 2026-12-09 · build 0.8.4 · Character voices made with ElevenLabs
 
 - `assets/voice/` (123 clips, 5.1 MB, `index.json` manifest, README with the cast): every line a named character speaks

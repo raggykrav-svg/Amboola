@@ -40,7 +40,7 @@ export class PedSystem {
     return Math.round(q.peds * Math.min(1.3, k) * (this.g.weather.cur.rain > 0.5 ? 0.45 : 1));
   }
   update(dt) {
-    const g = this.g, focus = g.player.char.pos;
+    const g = this.g, focus = g.trailerFocus || g.player.char.pos;
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
       this.spawnT = 0.3;

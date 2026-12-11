@@ -280,8 +280,9 @@ export class AudioService {
       } else { S.siren_wail.g.gain.setTargetAtTime(0, t, 0.3); S.siren_yelp?.g.gain.setTargetAtTime(0, t, 0.3); }
     }
     // duck the radio (and a little of the street) under dialogue and while someone is speaking
-    const talking = this.vox?.playing, duck = g.dialogue?.cur || talking ? 0.35 : 1;
-    this.bus.radio.gain.setTargetAtTime(g.config.get('volRadio') * g.config.get('volMusic') * (talking ? 0.25 : duck), t, 0.3);
-    this.bus.ambient.gain.setTargetAtTime(g.config.get('volAmbient') * 0.6 * (talking ? 0.55 : 1), t, 0.25);
+    // a challenge trailer has its own score: the radio goes silent and the street drops under it
+    const talking = this.vox?.playing, duck = g.dialogue?.cur || talking ? 0.35 : 1, trailer = g.trailer?.active;
+    this.bus.radio.gain.setTargetAtTime(trailer ? 0 : g.config.get('volRadio') * g.config.get('volMusic') * (talking ? 0.25 : duck), t, 0.3);
+    this.bus.ambient.gain.setTargetAtTime(g.config.get('volAmbient') * 0.6 * (trailer ? 0.4 : talking ? 0.55 : 1), t, 0.25);
   }
 }

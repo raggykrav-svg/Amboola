@@ -55,7 +55,7 @@ export class TrafficSystem {
     return (REGION_DENSITY[r] || { traffic: 0.4 }).traffic;
   }
   update(dt) {
-    const g = this.g, focus = g.player.char.pos, R = g.quality.simRadius;
+    const g = this.g, focus = g.trailerFocus || g.player.char.pos, R = g.quality.simRadius; // a trailer moves the focus to its shot
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
       this.spawnT = 0.35;
@@ -107,8 +107,8 @@ export class TrafficSystem {
     }
     return null;
   }
-  trySpawn(focus, R) {
-    const spot = this.findLaneSpot(focus, R); if (!spot) return null;
+  trySpawn(focus, R, minD = 110) {
+    const spot = this.findLaneSpot(focus, R, minD); if (!spot) return null;
     const spec = this.pickSpec(spot.x, spot.z);
     const sp = VEH_BY_ID.get(spec);
     if (!sp || sp.kind === 'boat' || sp.kind === 'heli' || sp.kind === 'plane') return null;

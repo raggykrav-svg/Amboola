@@ -67,6 +67,11 @@ changed line simply goes silent until it is recorded again, and it plays the sam
 subtitles. Text messages, the player's own lines, objectives and TV, radio and audio-tour chatter stay unvoiced: they
 are read, not heard, and recording them would have spent most of the remaining voice budget on background lines.
 
+Challenge trailers are shot in the running game rather than pre-rendered video: they cost nothing to download,
+show the city as it looks on the player's own device, and stay true when the world changes. The same frames are
+recorded to MP4 for sharing. Their music is generated from each trailer's cut list, so the hits land on the cuts
+without any recorded audio (and without spending the ElevenLabs budget).
+
 ## 7. Money is whole dollars
 
 Cash on hand plus a stash at safehouses (document 6.8): a death or arrest costs a bill taken from cash first, never a
