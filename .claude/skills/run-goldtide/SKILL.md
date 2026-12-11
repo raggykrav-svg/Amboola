@@ -110,7 +110,9 @@ GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"
 # challenge trailers: all 11 play every shot and restore the game; first-track auto-play, skip, wanted refusal, score
 GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"eval":"@.claude/skills/run-goldtide/tests/trailers.js"}]'
 # record trailers to MP4 (about 10 min each with software rendering; ids or "all")
-node .claude/skills/run-goldtide/record_trailer.mjs /tmp/gt-trailers jumps crown
+node .claude/skills/run-goldtide/record_trailer.mjs /tmp/gt-trailers jumps endurance
+# night trailers (lights, concert, crown) look cleaner at low quality: mid adds a heavy window bloom
+GT_Q=low node .claude/skills/run-goldtide/record_trailer.mjs /tmp/gt-trailers lights concert crown
 # shooting: a traffic car's tire (flat, no fire, driver crashes and runs), bodywork until it explodes, people by gun
 GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"eval":"@.claude/skills/run-goldtide/tests/shooting.js"}]'
 # named screens: set window.SCREEN to drive, drive2, downtown, beach, night, phone, phone_story, map, pause, help, shop, photo
