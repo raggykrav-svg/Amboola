@@ -15,7 +15,7 @@
 export const TRAILERS = {
   jumps: { hour: 17.2, mood: 'drive', tagline: 'Land it clean. Do it a hundred times.', shots: [
     { at: { ramp: 2 }, orbit: [30, 3, 70, 105], look: 3, dur: 3.2, stunt: 2, text: 'Stairs. Ramps. Hills.' },
-    { at: { ramp: 2 }, orbit: [26, 7, 200, 250], look: 4, dur: 3.2, text: 'Half a second in the air' },
+    { at: { ramp: 2 }, orbit: [22, 1.2, 300, 320], look: 2, fov: 58, dur: 3.2, stunt: 2, text: 'Half a second in the air' },
     { at: { lm: 'dubai.burj_khalifa' }, move: [[-900, 240, 700], [-650, 200, 420]], look: 240, fov: 46, dur: 3.4, cars: 6, text: 'Anywhere in the city' },
     { at: { ramp: 4 }, orbit: [34, 4, 290, 250], look: 3, dur: 3.2, stunt: 4, text: '…and a landing that doesn’t wreck you' },
     { at: { lm: 'dubai.burj_khalifa' }, orbit: [1500, 260, 40, 56], look: 220, fov: 44, dur: 4.2, cars: 5, title: true },

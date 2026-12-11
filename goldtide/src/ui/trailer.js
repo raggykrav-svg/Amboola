@@ -120,6 +120,8 @@ export class Trailer {
       }
     }
     if (s.stunt != null) {
+      for (const v of c.stunts) if (!v.removed) g.vehicles.remove(v); // clear the landing zone of the last jump
+      c.stunts = [];
       const r = g.activities.ramps[s.stunt % g.activities.ramps.length];
       const dx = r.end[0] - r.x, dz = r.end[1] - r.z, L = Math.hypot(dx, dz) || 1, fx = dx / L, fz = dz / L, back = 44, v0 = 27;
       const x = r.x - fx * back, z = r.z - fz * back;
@@ -154,6 +156,9 @@ export class Trailer {
       const [a, b] = s.move || [[-30, 12, 30], [-20, 8, 20]];
       px = T.x + a[0] + (b[0] - a[0]) * u; py = T.y + a[1] + (b[1] - a[1]) * u; pz = T.z + a[2] + (b[2] - a[2]) * u;
     }
+    // a stunt shot keeps the jumping car in frame (aim between the car and the ramp)
+    const sv = s.stunt != null && c.stunts[c.stunts.length - 1];
+    if (sv && !sv.removed) { lx = sv.pos.x * 0.75 + T.x * 0.25; ly = sv.pos.y * 0.75 + (T.y + (s.look ?? 2)) * 0.25 + 0.8; lz = sv.pos.z * 0.75 + T.z * 0.25; }
     const r = c.shot.rot || 0;
     if (r && !s.follow) { const dx = px - T.x, dz = pz - T.z, cs = Math.cos(r), sn = Math.sin(r); px = T.x + dx * cs - dz * sn; pz = T.z + dx * sn + dz * cs; }
     return { px, py, pz, lx, ly, lz };
