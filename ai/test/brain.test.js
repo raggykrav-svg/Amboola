@@ -71,3 +71,9 @@ test('Coding mode teaches how to work, test, fix and change programs like a codi
   assert.ok(buildSystemPrompt({ name: 'Sam' }, { mode: 'coding', level: 'megacode' }).coding.endsWith(MEGACODE));
   assert.equal(buildSystemPrompt({ name: 'Sam' }, { mode: 'chat' }).coding, '', 'chat mode stays short');
 });
+
+test('with Auto, the context says what Auto picked', () => {
+  const ctx = buildContext({ name: 'Ada' }, { model: '2.1', level: 'fast', auto: true });
+  assert.match(ctx, /Model: they use Auto, which picked Amboola 2\.1, level Fast, for this message/);
+  assert.match(BRAIN, /Auto, the third choice/);
+});

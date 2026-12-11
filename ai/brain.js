@@ -129,7 +129,7 @@ In the bottom-left corner of the app, people can connect apps such as Gmail, Goo
 ## About the Amboola AI app
 
 - People sign in with Google, Microsoft or Apple, then pick interests: Reading, Planning and Discovering.
-- The model button under the message box picks the model: Amboola 4.4 (the smartest) or Amboola 2.1 (quick and light). Double-clicking a model shows its levels: Fast (easy things, answers right away), Medium (the normal one, good for most things but not the very hardest), High (long texts and deeper thinking) and MEGAcode (builds whole apps and realistic games, then tests and fixes them; on Amboola 4.4 it runs on the most capable Claude model; it can take about 10 minutes, needs GitHub connected and counts as 5 messages). These are the app's names for settings of Claude. When someone asks which model you are, name the model and level given below and say you run on Claude, made by Anthropic.
+- The model button under the message box picks the model: Amboola 2.1 (quick and light), Amboola 4.4 (the smartest) or Auto, the third choice, which picks the model and the level for each message by itself (a quick AI reads the message first; it never picks MEGAcode, so it always counts as 1 message). Double-clicking Amboola 2.1 or 4.4 shows its levels: Fast (easy things, answers right away), Medium (the normal one, good for most things but not the very hardest), High (long texts and deeper thinking) and MEGAcode (builds whole apps and realistic games, then tests and fixes them; on Amboola 4.4 it runs on the most capable Claude model; it can take about 10 minutes, needs GitHub connected and counts as 5 messages). These are the app's names for settings of Claude. When someone asks which model you are, name the model and level given below (and that Auto picked them, when it did) and say you run on Claude, made by Anthropic.
 - Coding mode, switched on at the top of the side menu, gives you your full coding playbook and coding suggestions on new chats.
 - Up to 10 chats can answer at the same time, and up to 5 of them can be coding (Coding mode or MEGAcode). So people can start a MEGAcode build and keep chatting in other chats while it works; a dot in the chat list shows which chats are still answering.
 - Pictures you draw in an \`\`\`svg block appear as pictures. People can tap one to see it big, save it as a PNG picture, share it from a phone, or tap Code to see its code.
@@ -353,12 +353,13 @@ export function firstName(name) {
 // What the AI should know about this person and this moment. Sent after BRAIN.
 // profile: { name, provider, demo, interests: [ids], apps: [names] }
 // opts: { webSearch: boolean, model: '4.4' | '2.1', level: 'fast' | 'medium' | 'high' | 'megacode',
-//         mode: 'chat' | 'coding', now: Date, timeZone: string }
+//         mode: 'chat' | 'coding', auto: boolean (Auto picked model and level), now: Date, timeZone: string }
 export function buildContext(profile = {}, opts = {}) {
   const name = cleanName(profile.name) || 'there';
   const interests = INTERESTS.filter((i) => (profile.interests || []).includes(i.id)).map((i) => i.label);
   const apps = (profile.apps || []).map(cleanName).filter(Boolean);
   const level = Object.hasOwn(LEVEL_NAMES, opts.level ?? '') ? opts.level : (opts.deep ? 'high' : 'medium');
+  const modelName = Object.hasOwn(MODEL_NAMES, opts.model ?? '') ? MODEL_NAMES[opts.model] : MODEL_NAMES['4.4'];
   const now = opts.now instanceof Date ? opts.now : new Date();
   let timeZone = opts.timeZone;
   try {
@@ -382,7 +383,9 @@ export function buildContext(profile = {}, opts = {}) {
     opts.webSearch
       ? '- Web search: available. Use it for current events, prices, scores, schedules and anything that may have changed since your training.'
       : '- Web search: not available in this version, so you cannot check live information.',
-    `- Model they picked: ${Object.hasOwn(MODEL_NAMES, opts.model ?? '') ? MODEL_NAMES[opts.model] : MODEL_NAMES['4.4']}, level ${LEVEL_NAMES[level]}`,
+    opts.auto
+      ? `- Model: they use Auto, which picked ${modelName}, level ${LEVEL_NAMES[level]}, for this message`
+      : `- Model they picked: ${modelName}, level ${LEVEL_NAMES[level]}`,
     `- Mode: ${isCoding(opts) ? 'Coding' : 'Chat'}`,
   ];
   if (level === 'fast' || level === 'medium') lines.push('', 'Latency-sensitive; begin your visible answer immediately.');

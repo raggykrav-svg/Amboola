@@ -121,6 +121,18 @@ test('MEGAcode is refused when fewer than 5 messages are left', async () => {
   assert.match((await res.json()).message, /MEGAcode uses 5 messages/);
 });
 
+test('Auto picks for each message, counts as 1 and never needs GitHub', async () => {
+  const res = await chat('demo.auto01', { model: 'auto', level: 'megacode', messages: [{ role: 'user', content: 'hi!' }] });
+  assert.equal(res.status, 200);
+  const evts = events(await res.text());
+  assert.equal(evts[0].usage.record.session.count, 1);
+  assert.deepEqual(evts.find((e) => e.type === 'auto'), { type: 'auto', model: '2.1', level: 'fast', why: 'a quick hello' });
+  const game = events(await (await chat('demo.auto01', { model: 'auto', mode: 'coding', messages: [{ role: 'user', content: 'Make me a racing game' }] })).text());
+  assert.deepEqual(game.find((e) => e.type === 'auto'), { type: 'auto', model: '4.4', level: 'high', why: 'a whole new program' });
+  assert.match(game.filter((e) => e.type === 'text').map((e) => e.text).join(''), /```html/);
+  assert.equal(game.find((e) => e.type === 'usage').usage.record.session.count, 2);
+});
+
 test('Coding mode answers with a game the Run button can play', async () => {
   const res = await chat('demo.code01', { mode: 'coding', level: 'not-a-level', model: 'constructor' });
   assert.equal(res.status, 200);

@@ -182,6 +182,8 @@ h1 { font-family: var(--display); font-weight: 700; letter-spacing: -0.02em; lin
 .model-btn > svg:last-child { width: 16px; height: 16px; color: var(--muted); }
 .model-level { color: var(--muted); font-weight: 600; }
 .model-level.mega { color: #ff6b7a; font-weight: 800; }
+.model-level.auto { display: grid; color: var(--red-hi); }
+.model-level.auto svg { width: 15px; height: 15px; }
 .mode-chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 9px 0 10px; border-radius: 99px; background: var(--red-tint); border: 1px solid var(--red-line); color: #ffd0d5; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .mode-chip svg { width: 16px; height: 16px; }
 .mode-chip svg.x { width: 14px; height: 14px; opacity: .65; }
@@ -212,10 +214,18 @@ h1 { font-family: var(--display); font-weight: 700; letter-spacing: -0.02em; lin
 .notice-box { background: var(--panel); border: 1px solid var(--line-2); border-radius: 14px; padding: 14px 16px; }
 .actions { display: flex; align-items: center; gap: 4px; margin-top: 8px; }
 .reply-tag { margin-left: auto; padding-left: 8px; font-size: 12px; font-weight: 600; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button.reply-tag { display: inline-flex; align-items: center; gap: 5px; min-width: 0; height: 28px; padding: 0 8px; border-radius: 8px; }
+button.reply-tag:hover { color: var(--ink); background: var(--panel-2); }
+.reply-tag svg { width: 13px; height: 13px; flex: none; color: var(--red-hi); }
+.reply-tag .tag-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* What Auto picked, under "Thinking" */
+.auto-note { display: flex; align-items: center; gap: 7px; margin: 2px 0 0; font-size: 13px; color: var(--faint); }
+.auto-note svg { width: 14px; height: 14px; flex: none; color: var(--red-hi); }
+.auto-note strong { color: var(--muted); font-weight: 700; }
 .thinking.building { height: auto; margin-top: 8px; font-size: 14px; }
 .elapsed { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink); }
 .link-btn { color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; margin-left: 2px; }
-.act { height: 34px; padding: 0 10px; border-radius: 9px; color: var(--faint); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.act { flex: none; height: 34px; padding: 0 10px; border-radius: 9px; color: var(--faint); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
 .act:hover { color: var(--ink); background: var(--panel-2); }
 .act svg { width: 17px; height: 17px; }
 .sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
@@ -266,6 +276,7 @@ h1 { font-family: var(--display); font-weight: 700; letter-spacing: -0.02em; lin
 .menu-item { position: relative; }
 .menu-row { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 10px 12px; border-radius: 13px; border: 1px solid transparent; transition: background .12s, border-color .12s; }
 .menu-item .menu-row { padding-right: 116px; }
+.menu-item .menu-row.auto { padding-right: 12px; }
 .menu-row:hover { background: #1b1b20; }
 .menu-row.on { background: var(--red-tint); border-color: var(--red-line); }
 .menu-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
@@ -273,6 +284,9 @@ h1 { font-family: var(--display); font-weight: 700; letter-spacing: -0.02em; lin
 .menu-text small { font-size: 13px; line-height: 1.4; color: var(--muted); }
 .model-badge { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex: none; font: 700 14px var(--display); background: #1f1f24; border: 1px solid var(--line-2); }
 .menu-row.on .model-badge { background: var(--red); border-color: var(--red); color: #fff; }
+.model-badge svg { width: 21px; height: 21px; }
+.menu-row.auto .model-badge { color: var(--red-hi); }
+.menu-row.auto.on .model-badge { color: #fff; }
 .level-pill { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 2px; height: 32px; padding: 0 5px 0 11px; border-radius: 99px; border: 1px solid var(--line-2); background: #18181c; font-size: 13px; font-weight: 700; color: #ddd5d6; }
 .level-pill svg { width: 15px; height: 15px; color: var(--faint); }
 .level-pill:hover { border-color: var(--red-line); color: #fff; }

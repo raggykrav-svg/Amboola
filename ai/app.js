@@ -10,6 +10,7 @@ import { HOUR, getUsage, limitFor, addMessage, refundMessage, formatDuration, fo
 import { renderMarkdown, escapeHtml, plural, NOT_APPLIED } from './markdown.js';
 import { programHistory, failedChanges, programTitle } from './program.js';
 import { guardLoops } from './loopguard.js';
+import { AUTO, pickInput, quickPick, guessPick, pickPrompt, readPick } from './auto.js';
 import { providerReady, preloadProviders, signInWith, PROVIDER_NAMES } from './auth.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -37,6 +38,9 @@ const needsGitHub = (levelId) => levelOf(levelId).needs === 'github';
 const LEVEL_ICONS = { fast: 'i-bolt', medium: 'i-gauge', high: 'i-think', megacode: 'i-mega' };
 // Inside Claude (as an artifact) the levels become these settings of `sample`.
 const ARTIFACT_EFFORT = { fast: 'low', medium: 'medium', high: 'high', megacode: 'high' };
+// Auto, the third choice on the model button, picks the model and level for each message (auto.js).
+const AUTO_INFO = { name: 'Auto', blurb: 'Picks the model and how hard it thinks, for each message.', ...CONFIG.auto };
+const isModel = (id) => MODELS.some((m) => m.id === id);
 
 // ---------- Saved data (this browser only) ----------
 const PREFIX = 'amboola-ai:';
@@ -77,7 +81,7 @@ let profile = null; // { id, provider, demo, name, email, picture, interests, ap
 let chats = [];
 let localUsage = {};
 let serverUsage = null; // { record, limits } when the server is the brain
-let prefs = null; // { model, levels: { [model id]: level id }, mode: 'chat' | 'coding' }
+let prefs = null; // { model: model id or 'auto', levels: { [model id]: level id }, mode: 'chat' | 'coding' }
 
 function saveProfile() {
   const accounts = store.get('accounts', {});
@@ -111,7 +115,7 @@ function loadPrefs() {
   const levels = {};
   for (const m of MODELS) levels[m.id] = LEVELS.some((l) => l.id === saved.levels?.[m.id]) ? saved.levels[m.id] : CONFIG.defaultLevel;
   prefs = {
-    model: MODELS.some((m) => m.id === saved.model) ? saved.model : CONFIG.defaultModel,
+    model: saved.model === AUTO || isModel(saved.model) ? saved.model : CONFIG.defaultModel,
     levels,
     mode: saved.mode === 'coding' ? 'coding' : 'chat',
   };
@@ -120,7 +124,10 @@ function savePrefs() { store.set(`prefs:${profile.id}`, prefs); }
 const hasGitHub = () => Boolean(profile?.apps.includes('github'));
 // The level a model answers with. MEGAcode works only while GitHub is connected.
 const levelFor = (modelId) => (needsGitHub(prefs.levels[modelId]) && !hasGitHub() ? 'high' : levelOf(prefs.levels[modelId]).id);
-const choice = () => ({ model: prefs.model, level: levelFor(prefs.model), mode: prefs.mode });
+// With Auto the model and level are picked for each message; until then both read 'auto'.
+const choice = () => (prefs.model === AUTO
+  ? { model: AUTO, level: AUTO, mode: prefs.mode, auto: true }
+  : { model: prefs.model, level: levelFor(prefs.model), mode: prefs.mode });
 // Coding mode and MEGAcode count toward the coding limit for chats answering at once.
 const isCoding = (c) => c.mode === 'coding' || c.level === 'megacode';
 // A test report the app sends to Amboola after testing a program (see Tests below).
@@ -171,7 +178,7 @@ const ui = {
   running: new Map(), // chat id → { controller, coding }: replies still arriving, up to 10 at once
   pending: null, // sign-in waiting for a name
   apps: { id: null, waiting: false, query: '' },
-  menu: { view: 'models', model: null, timer: 0 }, // the model button's menu
+  menu: { view: 'models', model: null, timer: 0, pending: null }, // the model button's menu
   wantMega: null, // { model, level } to switch on once GitHub is connected
   runCode: '', // the page shown in the Run preview
   runFrom: null, // { chat, reply } the Run preview's program came from
@@ -424,13 +431,27 @@ const clock = (ms) => {
 };
 const elapsedHtml = (since) => `<span class="elapsed" data-since="${since}">${clock(Date.now() - since)}</span>`;
 
-function replyTag(m) {
+// "Auto picked Amboola 4.4 · High: a whole new game."
+const pickedName = (m) => `${modelOf(m.model).name} · ${levelOf(m.level).name}`;
+const autoSentence = (m) => `Auto picked ${pickedName(m)}${m.why ? `: ${m.why}` : ''}.`;
+const wasPicked = (m) => Boolean(m.auto && isModel(m.model));
+
+function replyTag(m, i) {
   if (!m.model || !m.level) return '';
-  const parts = [modelOf(m.model).name, levelOf(m.level).name];
+  const parts = isModel(m.model) ? [modelOf(m.model).name, levelOf(m.level).name] : [];
+  if (m.auto) parts.unshift(AUTO_INFO.name);
   if (m.mode === 'coding' && m.level !== 'megacode') parts.push('Coding');
   if (m.level === 'megacode' && m.tookMs > 0) parts.push(`took ${clock(m.tookMs)}`);
-  return `<span class="reply-tag">${escapeHtml(parts.join(' · '))}</span>`;
+  // Phones leave out "Amboola ", so the tag fits next to Copy and Retry.
+  const text = parts.map((p) => escapeHtml(p).replace(/^Amboola /, '<span class="wide-only">Amboola </span>')).join(' · ');
+  // What Auto picked, and why: on hover, or in a message when tapped.
+  if (wasPicked(m)) return `<button type="button" class="reply-tag auto" data-auto="${i}" title="${escapeHtml(autoSentence(m))}">${icon('i-auto')}<span class="tag-text">${text}</span></button>`;
+  return `<span class="reply-tag">${text}</span>`;
 }
+
+// Under "Thinking": what Auto picked for this reply.
+const autoNote = (m) => (wasPicked(m)
+  ? `<p class="auto-note">${icon('i-auto')}<span>Auto picked <strong>${escapeHtml(pickedName(m))}</strong>${m.why ? `: ${escapeHtml(m.why)}` : ''}</span></p>` : '');
 
 function aiInner(chat, m, i) {
   const last = i === chat.messages.length - 1;
@@ -439,7 +460,7 @@ function aiInner(chat, m, i) {
   const mega = m.level === 'megacode';
   const since = Number(m.startedAt) || Date.now();
   if (live && !m.text) {
-    if (!mega) return `<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'Thinking')}</span></div>`;
+    if (!mega) return `<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'Thinking')}</span></div>${autoNote(m)}`;
     return `<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'MEGAcode is planning your build')} · ${elapsedHtml(since)}</span></div>` +
       '<p class="note">MEGAcode can take about 10 minutes. Keep this tab open while it builds; you can use other chats meanwhile.</p>';
   }
@@ -465,7 +486,7 @@ function aiInner(chat, m, i) {
     const acts = [];
     if (m.text) acts.push(`<button type="button" class="act" data-copy="${i}">${icon('i-copy')}<span>Copy</span></button>`);
     if (last) acts.push(`<button type="button" class="act" data-retry="${i}">${icon('i-retry')}<span>${m.status === 'error' ? 'Try again' : 'Retry'}</span></button>`);
-    const tag = replyTag(m);
+    const tag = replyTag(m, i);
     if (acts.length || tag) html += `<div class="actions">${acts.join('')}${tag}</div>`;
   }
   return html;
@@ -635,8 +656,9 @@ function canStart(c = choice(), quiet = false) {
 }
 
 // What one message costs from the usage limits: MEGAcode counts as 5, and a fix
-// (Amboola fixing the problems a test found) always counts as 1.
-const costOf = (c, kind = 'chat') => (kind === 'fix' ? 1 : levelOf(c.level).cost);
+// (Amboola fixing the problems a test found) always counts as 1. So does every Auto
+// message: Auto never picks MEGAcode.
+const costOf = (c, kind = 'chat') => (kind === 'fix' || c.auto ? 1 : levelOf(c.level).cost);
 
 // True when the usage limits leave room for one message that costs this much.
 // Otherwise says why (unless quiet) and returns false.
@@ -661,6 +683,7 @@ async function ask(chat, { kind = 'chat', choice: c = choice() } = {}) {
   const owner = profile;
   const reply = { role: 'assistant', text: '', status: 'thinking', ...c, startedAt: Date.now() };
   if (kind === 'fix') reply.fix = true;
+  if (c.auto) reply.activity = 'Auto is picking a model';
   chat.messages.push(reply);
   chat.updatedAt = Date.now();
   // Running first, so the new reply is drawn as "Thinking", never as a finished reply.
@@ -888,6 +911,11 @@ function onServerEvent(evt, chat, reply) {
       serverUsage = evt.usage;
       renderUsage();
       break;
+    case 'auto': {
+      const picked = readPick(evt);
+      if (picked && reply.auto) applyPick(reply, picked);
+      break;
+    }
     case 'refusal':
       reply.refused = true;
       break;
@@ -902,19 +930,50 @@ function onServerEvent(evt, chat, reply) {
   paintSoon(chat);
 }
 
+// What Auto picked for a reply: the model and level it answers with, and why.
+function applyPick(reply, picked) {
+  reply.model = picked.model;
+  reply.level = picked.level;
+  reply.why = picked.why || '';
+  delete reply.activity;
+}
+
+// Inside Claude, Auto asks Claude's quick model to pick (auto.js). When that can't
+// answer, the words of the message decide. Stop, a missing OK and Claude's own limits
+// end the message instead, as they would end the answer itself.
+const PICK_STOPS = new Set(['cancelled', 'not_granted', 'rate_limited', 'sampling_disabled', 'session_expired', 'not_declared', 'capability_disabled']);
+async function artifactPick(sample, history, mode, signal) {
+  const input = pickInput(history, mode);
+  const quick = quickPick(input);
+  if (quick) return quick;
+  if (typeof sample.json !== 'function') return guessPick(input);
+  try {
+    return readPick(await sample.json(pickPrompt(input), { modelTier: 'quick', signal })) || guessPick(input);
+  } catch (e) {
+    // Without e.text: the picker's own words must never show as the reply.
+    if (signal.aborted || PICK_STOPS.has(e?.code)) throw { code: e?.code || 'cancelled', message: String(e?.message || 'Stopped.') };
+    return guessPick(input);
+  }
+}
+
 // Inside Claude (as an artifact), the page asks Claude directly with `sample`.
 async function askArtifact(sample, history, chat, reply, signal, c, kind) {
-  const { core, coding, context } = buildSystemPrompt(brainProfile(), { webSearch: false, ...c, timeZone: TIME_ZONE });
-  const input = [
-    { role: 'user', content: `${[core, coding, context].filter(Boolean).join('\n\n')}\n\nYour conversation with this person starts with the next message. Reply as Amboola.` },
-    { role: 'assistant', content: 'Understood.' },
-    ...history,
-  ];
   const cost = costOf(c, kind);
   localUsage = addMessage(localUsage, CONFIG.limits, Date.now(), cost);
   saveLocalUsage();
   renderUsage();
   try {
+    if (c.auto) {
+      c = { ...c, ...(await artifactPick(sample, history, c.mode, signal)) };
+      applyPick(reply, c);
+      paintSoon(chat);
+    }
+    const { core, coding, context } = buildSystemPrompt(brainProfile(), { webSearch: false, ...c, timeZone: TIME_ZONE });
+    const input = [
+      { role: 'user', content: `${[core, coding, context].filter(Boolean).join('\n\n')}\n\nYour conversation with this person starts with the next message. Reply as Amboola.` },
+      { role: 'assistant', content: 'Understood.' },
+      ...history,
+    ];
     const result = await sample(input, {
       signal,
       cache: false,
@@ -1039,6 +1098,12 @@ function openSettings() {
 // One click on a model picks it. A double-click shows its levels: Fast, Medium,
 // High and MEGAcode. (The level button on each model does the same with one tap.)
 function renderModelButton() {
+  if (prefs.model === AUTO) {
+    $('#model-btn').innerHTML = `${icon('mark')}<span class="model-name"><span class="wide-only">Amboola </span>${escapeHtml(AUTO_INFO.name)}</span>` +
+      `<span class="model-level auto">${icon('i-auto')}</span>${icon('i-down')}`;
+    $('#model-btn').setAttribute('aria-label', `Model: ${AUTO_INFO.name}, picks the model and level for each message. Change model`);
+    return;
+  }
   const c = choice();
   const m = modelOf(c.model);
   const l = levelOf(c.level);
@@ -1055,6 +1120,15 @@ function modelRow(m, c) {
     `<span class="menu-text"><strong>${escapeHtml(m.name)}</strong><small>${escapeHtml(m.blurb)}</small></span></button>` +
     `<button type="button" class="level-pill${l.id === 'megacode' ? ' mega' : ''}" data-levels="${m.id}" aria-label="${escapeHtml(m.name)} levels, now ${escapeHtml(l.name)}">` +
     `${escapeHtml(l.name)}${icon('i-chev')}</button></div>`;
+}
+
+// The third choice: Auto, which has no levels of its own.
+function autoRow(c) {
+  const on = Boolean(c.auto);
+  return `<div class="menu-item"><button type="button" class="menu-row auto${on ? ' on' : ''}" data-model="${AUTO}" aria-pressed="${on}">` +
+    `<span class="model-badge">${icon('i-auto')}</span>` +
+    `<span class="menu-text"><strong>${escapeHtml(AUTO_INFO.name)}</strong><small>${escapeHtml(AUTO_INFO.blurb)}</small>` +
+    `<span class="tags"><span class="tag">Amboola 2.1 or 4.4</span><span class="tag">Fast, Medium or High</span></span></span></button></div>`;
 }
 
 function levelRow(m, l, current) {
@@ -1078,8 +1152,8 @@ function renderModelMenu() {
       `<div class="menu-list">${LEVELS.map((l) => levelRow(m, l, levelFor(m.id))).join('')}</div>`;
   } else {
     const c = choice();
-    menu.innerHTML = `<p class="menu-title">Models</p><div class="menu-list">${MODELS.map((m) => modelRow(m, c)).join('')}</div>` +
-      '<p class="menu-tip">Double-click a model to see its levels.</p>';
+    menu.innerHTML = `<p class="menu-title">Models</p><div class="menu-list">${MODELS.map((m) => modelRow(m, c)).join('')}${autoRow(c)}</div>` +
+      '<p class="menu-tip">Double-click Amboola 2.1 or 4.4 to see its levels.</p>';
   }
 }
 
@@ -1098,6 +1172,8 @@ function focusMenu() {
 }
 function closeMenu(refocus) {
   clearTimeout(ui.menu.timer);
+  // A model clicked once counts even when the menu closes before the double-click wait ends.
+  if (ui.menu.pending) setModel(ui.menu.pending);
   const menu = $('#model-menu');
   if (menu.hidden) return;
   menu.hidden = true;
@@ -1127,23 +1203,34 @@ function placeMenu() {
 
 function modelClick(row, clicks) {
   clearTimeout(ui.menu.timer);
+  ui.menu.pending = null;
   const id = row.dataset.model;
-  if (clicks >= 2) { showLevels(id); return; }
+  // Auto has no levels: a double-click just picks it (the menu stays open in between,
+  // so the second click can't land on whatever is under the menu).
+  if (clicks >= 2) { if (id === AUTO) pickModel(id); else showLevels(id); return; }
   for (const r of $$('#model-menu [data-model]')) {
     r.classList.toggle('on', r === row);
     r.setAttribute('aria-pressed', String(r === row));
   }
   if (clicks === 0) { pickModel(id); return; } // from the keyboard: no double-click to wait for
+  ui.menu.pending = id;
   ui.menu.timer = setTimeout(() => pickModel(id), 300);
 }
-function pickModel(id) {
+function setModel(id) {
+  ui.menu.pending = null;
+  const was = prefs.model;
   prefs.model = id;
   savePrefs();
   renderModelButton();
+  if (id === AUTO && was !== AUTO) toast('Auto is on. For each message it picks Amboola 2.1 or 4.4, and how hard it thinks.');
+}
+function pickModel(id) {
+  setModel(id);
   closeMenu(true);
 }
 function showLevels(id) {
   clearTimeout(ui.menu.timer);
+  ui.menu.pending = null;
   ui.menu.view = 'levels';
   ui.menu.model = id;
   renderModelMenu();
@@ -1501,9 +1588,10 @@ function roundOf(chat, reply) {
   return isReport(prev) ? Number(prev.round) || 0 : 0;
 }
 
-// A fix is asked with the model and level that wrote the program, in Coding mode.
+// A fix is asked with the model and level that wrote the program (the ones Auto
+// picked, when it did), in Coding mode.
 function fixChoice(reply) {
-  const model = MODELS.some((m) => m.id === reply?.model) ? reply.model : prefs.model;
+  const model = isModel(reply?.model) ? reply.model : isModel(prefs.model) ? prefs.model : CONFIG.defaultModel;
   let level = LEVELS.some((l) => l.id === reply?.level) ? reply.level : levelFor(model);
   if (needsGitHub(level) && !hasGitHub()) level = 'high';
   return { model, level, mode: 'coding' };
@@ -1856,7 +1944,7 @@ function bindApp() {
   });
   $('#model-menu').addEventListener('dblclick', (e) => {
     const row = e.target.closest('[data-model]');
-    if (row) showLevels(row.dataset.model);
+    if (row && row.dataset.model !== AUTO) showLevels(row.dataset.model);
   });
   $('#model-menu').addEventListener('focusout', (e) => {
     const to = e.relatedTarget;
@@ -1959,9 +2047,11 @@ function bindApp() {
     if (fix) { manualFix(Number(fix.dataset.fix)); return; }
     if (e.target.closest('[data-connect]')) {
       openApps('github');
-      ui.wantMega = { model: prefs.model, level: 'megacode' };
+      ui.wantMega = { model: isModel(prefs.model) ? prefs.model : CONFIG.defaultModel, level: 'megacode' };
       return;
     }
+    const why = e.target.closest('[data-auto]');
+    if (why) { toast(autoSentence(currentChat().messages[Number(why.dataset.auto)])); return; }
     const copy = e.target.closest('[data-copy]');
     if (copy) { copyText(currentChat().messages[Number(copy.dataset.copy)].text, copy); return; }
     if (e.target.closest('[data-retry]')) retry();

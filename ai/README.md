@@ -11,7 +11,7 @@ A chat app with a red and black look. You sign in, pick what you're interested i
 - **A greeting with your name** on every new chat: *What's going on, Alex?* or *What's up, Alex?*
 - **Connect apps:** the picture button in the bottom-left corner (four tiles and a red plus). It opens a search of 29 apps, such as Gmail, Spotify, Notion and YouTube. Pick one, and the app's own sign-in page opens on the web. If you're already signed in there, it recognizes you, and you come back and tap *I've signed in*.
 - **Settings:** the gear next to it. For now it shows your usage: the **5-hour limit** and the **weekly limit**, with when each one resets.
-- **A models button** under the message box: pick **Amboola 2.1** (quick and light) or **Amboola 4.4** (the smartest). **Double-click a model** (or tap its level) to choose how hard it thinks: **Fast**, **Medium**, **High** or **MEGAcode**. See [Models and levels](#models-and-levels).
+- **A models button** under the message box: pick **Amboola 2.1** (quick and light), **Amboola 4.4** (the smartest) or **Auto**, which picks the model and how hard it thinks for each message. **Double-click a model** (or tap its level) to choose how hard it thinks: **Fast**, **Medium**, **High** or **MEGAcode**. See [Models and levels](#models-and-levels).
 - **Coding mode:** the *Mode* switch at the top of the sidebar, under *New chat*. Describe an app or a game and Amboola writes the whole thing. A finished web page gets a **Run** button: the game or app plays right in the chat, in a sealed box, and you can restart it, play it full screen or download it.
 - **Tests and fixes, like a coding agent:** in Coding mode the app tests every program Amboola writes or changes. A small test window opens at the top right and plays it for a few seconds (it types, clicks Start, presses keys and drags) while it watches for errors. When something breaks, the app sends Amboola a test report, and Amboola finds the cause and fixes it on its own, up to 2 times in a row; after that, a **Fix it** button does it. Problems while you play in **Run** show in a bar with **Fix it** too. Each fix counts as 1 message, even with MEGAcode.
 - **Edits:** to change a program, Amboola sends only the lines that change, and the app puts them into the newest version. Press **Changes** to see exactly what changed, or **Run** to play the new version.
@@ -51,6 +51,19 @@ Double-click a model to pick its level. The level decides how much Amboola think
 | **Medium** (the default) | The normal one. Good for most things, but not the very hardest. | medium | 32,000 tokens |
 | **High** | Long texts and deeper thinking. | high | 64,000 tokens |
 | **MEGAcode** | Coding: whole apps and realistic games, then tests and fixes them. On Amboola 4.4 it uses Anthropic's most capable model open to everyone. Can take about 10 minutes. Needs GitHub connected, and counts as 5 messages. | extra high | 128,000 tokens |
+
+### Auto
+
+**Auto** is the third button in the models menu. Pick it, and for each message Amboola chooses the model (2.1 or 4.4) and the level (Fast, Medium or High) for you:
+
+- A hello, a thank-you or a goodbye goes straight to Amboola 2.1 Fast.
+- Anything else is read first by a quick AI, Amboola 2.1's model, in about a second. It picks the lightest choice that will still answer well: for example 2.1 Fast for "what's the capital of Peru?", 4.4 Medium for a change to your game, and 4.4 High for a hard math problem or a whole new game. It also reads the end of the chat, so a "yes, do it" is judged by what it says yes to.
+- While Amboola thinks you see what Auto picked and why ("Auto picked Amboola 4.4 · High: a whole new game"), and the reply's tag shows it afterwards. Tap the tag to see why again.
+- Auto never picks MEGAcode, so an Auto message always counts as 1 message. Pick MEGAcode yourself for big builds.
+- If the quick AI can't answer in 5 seconds, the words of the message decide, and the quick AI rests for a minute. Inside Claude, Auto asks Claude's quick model the same way.
+- Each pick costs about a hundredth of a cent with Amboola 2.1's model. `AMBOOLA_AUTO_AI=off` in `.env` makes Auto pick from the words of each message only, without asking the quick AI.
+
+### More about the levels
 
 - **GitHub and MEGAcode.** MEGAcode unlocks when you connect GitHub with the apps button in the bottom-left corner. Amboola still can't see or change your GitHub repositories. To put a game online, download it from the Run box and add it to a repository; Amboola explains each step (GitHub Pages hosts it for free).
 - **The most capable model.** On Amboola 4.4, MEGAcode runs on Anthropic's most capable model open to everyone, which costs about twice as much per word as Amboola 4.4's own model. It needs an API account that keeps data for the standard 30 days (accounts with zero data retention can't use it). If it isn't available, MEGAcode uses Amboola 4.4's own model on its own. Set `AMBOOLA_MODEL_MEGACODE` in `.env` to pick another model, or to `off` to always use Amboola 4.4's own model.
@@ -163,8 +176,9 @@ Nobody can promise an app goes viral, but these steps give it the best chance:
 | `apps.js` | The apps you can connect, with their icons and sign-in pages |
 | `auth.js`, `redirect.html` | Google, Microsoft and Apple sign-in |
 | `usage.js` | The 5-hour and weekly limits (used by the app and the server) |
+| `auto.js` | Auto: picks the model and level for each message (used by the app and the server) |
 | `markdown.js` | Shows the AI's answers with headings, lists, tables and code, safely; turns drawings into pictures; adds the Run button to finished web pages; and shows edits as cards with their changes |
-| `server.js` | Keeps the Claude key secret, picks the model and level, streams the answers of many chats over one connection, searches the web, enforces limits |
+| `server.js` | Keeps the Claude key secret, runs the model and level picked (or asks Auto's quick AI to pick), streams the answers of many chats over one connection, searches the web, enforces limits |
 | `config.js` | Public settings: sign-in ids, server address, limits, models and levels |
 | `.env.example` | Private server settings (copy to `.env`) |
 | `icons/`, `og-image.png`, `manifest.webmanifest` | App icons, the link preview picture and the home-screen app settings |

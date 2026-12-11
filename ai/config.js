@@ -42,6 +42,9 @@ export default {
     { id: 'high', name: 'High', blurb: 'For long texts and deeper thinking.', cost: 1 },
     { id: 'megacode', name: 'MEGAcode', blurb: 'For coding. Builds whole apps and realistic games, then tests and fixes them. Can take about 10 minutes.', cost: 5, needs: 'github' },
   ],
+  // Auto, the third choice on the model button: it picks the model and level for each
+  // message (see auto.js). It never picks MEGAcode, so an Auto message counts as 1.
+  auto: { name: 'Auto', blurb: 'Picks the model and how hard it thinks, for each message.' },
   defaultModel: '4.4',
   defaultLevel: 'medium',
 

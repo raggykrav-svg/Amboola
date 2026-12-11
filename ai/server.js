@@ -4,8 +4,8 @@
 //
 // It keeps the Claude credentials on the server (never in the browser), streams
 // replies to the app (up to 10 chats at once), lets Amboola search the web, runs
-// the model and level each person picks, and enforces the 5-hour and weekly usage
-// limits. Settings live in .env (see .env.example).
+// the model and level each person picks (or lets Auto pick), and enforces the 5-hour
+// and weekly usage limits. Settings live in .env (see .env.example).
 
 import http from 'node:http';
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
@@ -17,6 +17,7 @@ import { buildSystemPrompt, cleanName, firstName } from './brain.js';
 import { APP_NAMES } from './apps.js';
 import { getUsage, limitFor, addMessage, refundMessage, isExpired } from './usage.js';
 import { programHistory } from './program.js';
+import { AUTO, PICK_SCHEMA, pickInput, quickPick, guessPick, pickPrompt, readPick } from './auto.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 try { process.loadEnvFile(path.join(ROOT, '.env')); } catch { /* no .env file, or an older Node */ }
@@ -183,11 +184,13 @@ function cleanUser(u) {
   };
 }
 
-// The model, level and mode a chat message asked for, with safe defaults.
+// The model, level and mode a chat message asked for, with safe defaults. With Auto
+// (model 'auto') the model and level are picked later, by pickFor.
 function cleanChoice(body) {
+  const mode = body.mode === 'coding' ? 'coding' : 'chat';
+  if (body.model === AUTO) return { model: AUTO, level: AUTO, mode, auto: true };
   const model = MODEL_IDS.includes(body.model) ? body.model : CONFIG.defaultModel;
   const level = Object.hasOwn(LEVELS, body.level) ? body.level : (body.deep === true ? 'high' : CONFIG.defaultLevel);
-  const mode = body.mode === 'coding' ? 'coding' : 'chat';
   return { model, level, mode };
 }
 
@@ -337,6 +340,45 @@ async function askModel(model, { system, messages, choice, out, send, signal }) 
     return { stopReason: message.stop_reason };
   }
   return { stopReason: 'pause_turn' };
+}
+
+// ---------- Auto ----------
+// Auto picks the model and level for each message (auto.js). A hello or a thank-you
+// is picked at once; anything else is read by Amboola 2.1's model, which answers in
+// about a second with a small JSON pick. If it can't answer in time, the words of the
+// message decide (guessPick), and after a failure the quick model rests for a while.
+// AMBOOLA_AUTO_AI=off always picks from the words, without asking the quick model.
+const AUTO_AI = env.AMBOOLA_AUTO_AI !== 'off' && !FAKE;
+const AUTO_WAIT_MS = 5000;
+let autoDownUntil = 0;
+
+async function pickFor(messages, mode, signal) {
+  const input = pickInput(messages, mode);
+  const quick = quickPick(input);
+  if (quick || !AUTO_AI || Date.now() < autoDownUntil) return quick || guessPick(input);
+  try {
+    const message = await claude().messages.create({
+      model: CLAUDE_MODELS['2.1'],
+      max_tokens: 300,
+      thinking: { type: 'disabled' },
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: PICK_SCHEMA } },
+      messages: [{ role: 'user', content: pickPrompt(input) }],
+    }, { signal, timeout: AUTO_WAIT_MS, maxRetries: 0 });
+    const answer = message.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+    const picked = readPick(answer);
+    if (picked) return picked;
+    throw new Error(`answered ${message.stop_reason === 'refusal' ? 'with a refusal' : `"${answer.slice(0, 80)}"`}`);
+  } catch (err) {
+    if (signal.aborted) throw err;
+    // A setting that can't work (a model this account can't use, say) rests it for an
+    // hour; being slow or busy for a minute.
+    const lasting = err instanceof Anthropic.BadRequestError || err instanceof Anthropic.NotFoundError ||
+      err instanceof Anthropic.PermissionDeniedError || err instanceof Anthropic.AuthenticationError ||
+      err instanceof Anthropic.CredentialsError;
+    autoDownUntil = Date.now() + (lasting ? 3600000 : 60000);
+    console.warn(`Auto: ${CLAUDE_MODELS['2.1']} couldn't pick (${err?.status || ''} ${String(err?.message || err).slice(0, 160)}), so Auto picks from the words of each message for the next ${lasting ? 'hour' : 'minute'}.`);
+    return guessPick(input);
+  }
 }
 
 // A canned reply for testing the app without Claude (AMBOOLA_FAKE_BRAIN=1).
@@ -649,16 +691,16 @@ async function handleChat(req, res) {
     }
   }
   const choice = { ...cleanChoice(body), kind: kindOf(body, messages) };
-  const level = LEVELS[choice.level];
-  if (level.needs === 'github' && !user.appIds.includes('github')) {
+  const level = choice.auto ? null : LEVELS[choice.level];
+  if (level?.needs === 'github' && !user.appIds.includes('github')) {
     return sendJson(res, 403, {
       code: 'needs_github',
       message: `${level.name} needs GitHub. Connect GitHub with the apps button in the bottom-left corner, then try again.`,
     });
   }
-  const cost = choice.kind === 'fix' ? 1 : Math.max(1, Math.round(Number(level.cost) || 1));
+  // A fix counts as 1 message, and so does every Auto message: Auto never picks MEGAcode.
+  const cost = choice.kind === 'fix' || choice.auto ? 1 : Math.max(1, Math.round(Number(level.cost) || 1));
   const coding = choice.mode === 'coding' || choice.level === 'megacode';
-  const system = buildSystemPrompt(user, { webSearch: WEB_SEARCH, ...choice, timeZone: body.timeZone });
 
   const userKey = `u:${user.id}`;
   const ipKey = `ip:${clientIp(req)}`;
@@ -712,6 +754,11 @@ async function handleChat(req, res) {
   const out = (text) => { wrote = true; send({ type: 'text', text }); };
 
   try {
+    if (choice.auto) {
+      Object.assign(choice, await pickFor(messages, choice.mode, abort.signal));
+      send({ type: 'auto', model: choice.model, level: choice.level, why: choice.why });
+    }
+    const system = buildSystemPrompt(user, { webSearch: WEB_SEARCH, ...choice, timeZone: body.timeZone });
     const result = FAKE
       ? await fakeReply(messages, user, out, send, abort.signal, choice)
       : await askClaude({ system, messages, choice, out, send, signal: abort.signal });
@@ -804,6 +851,7 @@ server.listen(PORT, () => {
   console.log(`\n  Amboola AI is running at http://localhost:${server.address().port}\n`);
   console.log(`  Brain:  ${FAKE ? 'demo replies (AMBOOLA_FAKE_BRAIN=1), no AI' : `Amboola 4.4 = ${CLAUDE_MODELS['4.4']}, Amboola 2.1 = ${CLAUDE_MODELS['2.1']}, web search ${WEB_SEARCH ? 'on' : 'off'}`}`);
   if (!FAKE) console.log(`  MEGAcode on Amboola 4.4: ${MEGACODE_MODEL || CLAUDE_MODELS['4.4']}`);
+  console.log(`  Auto:   ${AUTO_AI ? `${CLAUDE_MODELS['2.1']} picks the model and level for each message` : 'picks the model and level from the words of each message'}`);
   console.log(`  Limits: ${LIMITS.sessionMessages} messages per ${LIMITS.sessionHours} hours, ${LIMITS.weeklyMessages} per ${LIMITS.weeklyDays} days`);
   console.log(`  At once: ${PARALLEL.chats} chats answering, ${PARALLEL.coding} of them coding`);
   if (!FAKE && !env.ANTHROPIC_API_KEY && !env.ANTHROPIC_AUTH_TOKEN) {
