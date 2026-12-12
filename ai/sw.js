@@ -1,11 +1,11 @@
 // Lets the installed app open without internet. Files come from the network first, so
 // updates show up straight away; the saved copy is used only when the network fails.
 // Answers (/api/) always go to the server and are never saved.
-const CACHE = 'amboola-v1';
+const CACHE = 'amboola-v2';
 const SHELL = [
   './', 'index.html', 'app.css', 'app.js', 'apps.js', 'auth.js', 'auto.js', 'brain.js', 'config.js',
   'loopguard.js', 'markdown.js', 'program.js', 'usage.js', 'voice.js', 'manifest.webmanifest',
-  'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
+  'icons/icon-64.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
 
 self.addEventListener('install', (e) => {
