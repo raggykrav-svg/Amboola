@@ -31,6 +31,14 @@ export function getUsage(record, limits, now = Date.now()) {
   return { session, weekly, blockedBy, resetsAt };
 }
 
+// Which limit stops a message that uses `cost` messages ('weekly' or 'session'),
+// or null when there is room for it.
+export function limitFor(usage, cost = 1) {
+  if (usage.weekly.remaining < cost) return 'weekly';
+  if (usage.session.remaining < cost) return 'session';
+  return null;
+}
+
 // A new record with one more message counted in both windows.
 export function addMessage(record, limits, now = Date.now(), amount = 1) {
   const bump = (win, durationMs) =>
