@@ -96,7 +96,22 @@ Amboola installs like an app, without an app store (it's a *progressive web app*
 
 `sw.js` keeps a copy of the app's files, so the installed app opens even without internet. It always asks the network first, so updates show up straight away, and it never saves answers (`/api/`). Once installed, the download button hides.
 
-**The installed app needs Amboola's brain like the page does.** Installed from the GitHub Pages site, it says *"My brain isn't switched on yet"*, just like the page there. Install it from a page that runs the Amboola server (your computer or [your own server](#put-it-online)) and it answers.
+**The installed app needs Amboola's brain like the page does.** Where there's no server, as on the GitHub Pages site, switch it on with a Claude API key: see [Switch on the brain with a key](#switch-on-the-brain-with-a-key). Installed from a page that runs the Amboola server (your computer or [your own server](#put-it-online)), it answers without a key.
+
+## Switch on the brain with a key
+
+Where there's no Amboola server (the GitHub Pages site, and the app downloaded from it), Amboola says *"My brain isn't switched on yet"* with a **Switch on my brain** button. It opens Settings, **Amboola's brain**:
+
+1. Open [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys), sign in or make an account, and add a little credit (you pay Anthropic for what you use).
+2. Press **Create Key** and copy it.
+3. Paste it in Settings and press **Switch on**. Amboola checks the key with the smallest possible question first.
+
+Then the page asks Claude straight from the browser (`keybrain.js`), with the same lessons, Auto, Coding mode, pictures and the voice assistant as everywhere else. Web search and the server's usage limits aren't there; the app's own limits in Settings still count.
+
+- **The key stays on that device** (in the browser's storage) and only goes to Claude. Anyone who uses that device and browser can use it, so don't save it on a shared computer. **Remove the key** takes it away.
+- **Cost:** each answer is billed to the key's account, usually a few cents. Set a monthly spend limit at platform.claude.com.
+- Each person uses their own key. To let people use Amboola without a key, run the server instead ([Put it online](#put-it-online)).
+- Phones can keep the installed app's storage apart from the browser's, so the app may ask for the key once more.
 
 ## Run it on your computer
 
@@ -166,7 +181,7 @@ Until you do, each sign-in button uses a quick **demo sign-in** that only asks f
 
 Many chats at once work best when the host runs one copy of the server, which is the usual setting. Each open page gets all its answers over one connection to it. With several copies it still works, but each chat then uses its own connection.
 
-**App on GitHub Pages, AI on a server.** The page at `raggykrav-svg.github.io/Amboola/ai/` can't think on its own, because GitHub Pages can't keep an API key secret. Without a server it says *"My brain isn't switched on yet."* Run the server somewhere else, put its address in `apiBase` in `config.js`, and set `AMBOOLA_ALLOWED_ORIGINS=https://raggykrav-svg.github.io` on the server.
+**App on GitHub Pages, AI on a server.** The page at `raggykrav-svg.github.io/Amboola/ai/` can't think on its own, because GitHub Pages can't keep an API key secret. Without a server it says *"My brain isn't switched on yet."* and each person can [switch it on with their own key](#switch-on-the-brain-with-a-key). Run the server somewhere else, put its address in `apiBase` in `config.js`, and set `AMBOOLA_ALLOWED_ORIGINS=https://raggykrav-svg.github.io` on the server.
 
 ## Usage limits
 
@@ -211,5 +226,6 @@ Nobody can promise an app goes viral, but these steps give it the best chance:
 | `config.js` | Public settings: sign-in ids, server address, limits, models and levels |
 | `.env.example` | Private server settings (copy to `.env`) |
 | `icons/`, `og-image.png`, `manifest.webmanifest` | App icons, the link preview picture and the home-screen app settings |
+| `keybrain.js` | Amboola's brain from a Claude API key saved on the device, for pages with no server |
 | `sw.js` | Keeps a copy of the app's files so the installed app opens without internet |
 | `test/` | Tests (`npm test`) |

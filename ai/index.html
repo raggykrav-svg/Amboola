@@ -299,6 +299,25 @@
       <button class="icon-btn" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
     </div>
     <div class="sheet-body">
+      <div class="brain-settings" id="brain-settings" hidden>
+        <h3 class="sheet-h">Amboola's brain</h3>
+        <p class="brain-state" id="brain-state"></p>
+        <div id="brain-add">
+          <p class="muted">There's no Amboola server here. Add a Claude API key and Amboola thinks on this device, also in the downloaded app.</p>
+          <ol class="install-steps brain-steps">
+            <li>Open <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com/settings/keys</a> and sign in, or make an account. You pay Anthropic for what you use, so add a few dollars of credit there.</li>
+            <li>Press <strong>Create Key</strong>, give it a name like Amboola, and copy it.</li>
+            <li>Paste it here and press <strong>Switch on</strong>.</li>
+          </ol>
+          <form class="brain-form" id="brain-form" autocomplete="off">
+            <input class="set-input" id="brain-key" type="password" placeholder="sk-ant-…" spellcheck="false" autocapitalize="off" aria-label="Claude API key">
+            <button class="primary" type="submit" id="brain-save">Switch on</button>
+          </form>
+          <p class="brain-error" id="brain-error" role="alert" hidden></p>
+        </div>
+        <p class="fine brain-fine">The key stays on this device only. Claude bills the key's account for each answer (usually a few cents); set a monthly spend limit at platform.claude.com to stay safe. Don't use this on a computer other people use.</p>
+        <button class="ghost small" type="button" id="brain-remove" hidden><svg><use href="#i-close"/></svg><span>Remove the key</span></button>
+      </div>
       <h3 class="sheet-h">Usage limits</h3>
       <p class="muted">Amboola counts the messages you send. Each limit resets on its own. A MEGAcode message counts as 5, and a fix after a test counts as 1.</p>
       <p class="muted" id="limits-claude" hidden>Here inside Claude, your Claude plan's own usage limits apply too.</p>

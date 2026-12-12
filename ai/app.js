@@ -12,6 +12,7 @@ import { programHistory, failedChanges, programTitle } from './program.js';
 import { guardLoops } from './loopguard.js';
 import { AUTO, pickInput, quickPick, guessPick, pickPrompt, readPick } from './auto.js';
 import { LANGUAGES, Feeder, browserEars, browserMouth, claudeEars, claudeMouth } from './voice.js';
+import { keySample, looksLikeKey, checkKey, maskKey } from './keybrain.js';
 import { providerReady, preloadProviders, signInWith, PROVIDER_NAMES } from './auth.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -176,13 +177,16 @@ async function detectBrain() {
       }
     } catch { /* no server */ }
   }
+  // No server: a Claude API key saved on this device (Settings, Amboola's brain).
+  const key = store.get('apiKey', '');
+  if (key) return { kind: 'key', sample: keySample(key) };
   return { kind: 'none' };
 }
-const brain = detectBrain();
+let brain = detectBrain();
 
 const NO_BRAIN = `**My brain isn't switched on yet.**
 
-Amboola AI needs its server to think. If this is your copy of Amboola, open the \`ai\` folder and follow **Run it** in \`ai/README.md\`: sign in with \`ant auth login\` (or add an API key), run \`npm start\`, then open the address it prints.`;
+There's no Amboola server here, so I can't think. Switch me on with a Claude API key: press **Switch on my brain** below (it takes a minute). Or use Amboola inside Claude, where Claude is my brain.`;
 
 // ---------- UI state ----------
 const ui = {
@@ -472,7 +476,8 @@ const autoNote = (m) => (wasPicked(m)
 function aiInner(chat, m, i) {
   const last = i === chat.messages.length - 1;
   const live = Boolean(last && ui.running.has(chat.id));
-  if (m.status === 'notice') return `<div class="notice-box md">${renderMarkdown(m.text, MD)}</div>`;
+  if (m.status === 'notice') return `<div class="notice-box md">${renderMarkdown(m.text, MD)}` +
+    `<button class="primary brain-go" type="button" data-brain-setup>${icon('i-bolt')}<span>Switch on my brain</span></button></div>`;
   const mega = m.level === 'megacode';
   const since = Number(m.startedAt) || Date.now();
   if (live && !m.text) {
@@ -735,7 +740,7 @@ async function ask(chat, { kind = 'chat', choice: c = choice(), voice = false, o
   try {
     const b = await brain;
     if (b.kind === 'server') await askServer(history, chat, reply, controller.signal, c, kind);
-    else if (b.kind === 'artifact') await askArtifact(b.sample, history, chat, reply, controller.signal, c, kind);
+    else if (b.kind === 'artifact' || b.kind === 'key') await askArtifact(b.sample, history, chat, reply, controller.signal, c, kind);
     else { reply.status = 'notice'; reply.text = NO_BRAIN; }
     if (reply.status === 'thinking' || reply.status === 'streaming') reply.status = 'done';
   } catch (err) {
@@ -1127,8 +1132,9 @@ function closeModal(m) {
   ui.lastFocus?.focus?.();
 }
 
-function openSettings() {
+function openSettings({ brain: toBrain = false } = {}) {
   renderMeters();
+  renderBrainSettings(toBrain);
   renderVoiceSettings();
   brain.then((b) => { $('#limits-claude').hidden = b.kind !== 'artifact'; });
   $('#account').innerHTML = `<div class="account">${avatarHtml()}<div><strong>${escapeHtml(profile.name)}</strong>` +
@@ -1136,6 +1142,59 @@ function openSettings() {
     `<button type="button" class="outline" id="sign-out">${icon('i-out')}<span>Sign out</span></button>`;
   openModal('settings-modal');
   refreshServerUsage();
+}
+
+
+// ---------- Amboola's brain: a Claude API key on this device ----------
+// Shown where there's no server and no Claude around it (GitHub Pages, the downloaded app).
+async function renderBrainSettings(focus = false) {
+  const b = await brain;
+  const box = $('#brain-settings');
+  box.hidden = !(b.kind === 'none' || b.kind === 'key');
+  if (box.hidden) return;
+  const key = store.get('apiKey', '');
+  const st = $('#brain-state');
+  st.className = `brain-state ${key ? 'on' : 'off'}`;
+  st.innerHTML = key
+    ? `${icon('i-check')}<span>Switched on with your key ${escapeHtml(maskKey(key))}</span>`
+    : `${icon('i-bolt')}<span>Switched off</span>`;
+  $('#brain-add').hidden = Boolean(key);
+  $('#brain-remove').hidden = !key;
+  $('#brain-error').hidden = true;
+  if (focus) setTimeout(() => { box.scrollIntoView({ block: 'start' }); if (!key) $('#brain-key').focus(); }, 30);
+}
+
+async function saveBrainKey(e) {
+  e.preventDefault();
+  const key = $('#brain-key').value.trim();
+  const err = $('#brain-error');
+  const fail = (text) => { err.textContent = text; err.hidden = false; };
+  if (!looksLikeKey(key)) { fail('That doesn\'t look like a Claude API key. It starts with sk-ant- and is long; copy the whole key.'); return; }
+  const btn = $('#brain-save');
+  btn.disabled = true;
+  btn.textContent = 'Checking…';
+  try {
+    await checkKey(key);
+  } catch (x) {
+    btn.disabled = false;
+    btn.textContent = 'Switch on';
+    fail(/failed to fetch|network|load failed/i.test(String(x?.message)) ? "Couldn't reach Claude. Check your internet connection and try again." : String(x?.message || 'That key didn\'t work.'));
+    return;
+  }
+  btn.disabled = false;
+  btn.textContent = 'Switch on';
+  store.set('apiKey', key);
+  $('#brain-key').value = '';
+  brain = Promise.resolve({ kind: 'key', sample: keySample(key) });
+  renderBrainSettings();
+  toast('Amboola\'s brain is switched on. Ask it anything!');
+}
+
+function removeBrainKey() {
+  store.set('apiKey', '');
+  brain = detectBrain();
+  renderBrainSettings();
+  toast('The key is removed from this device.');
 }
 
 // ---------- The model button ----------
@@ -2552,7 +2611,9 @@ async function renderInstall() {
     }[kind];
   }
   if (b.kind === 'none') {
-    html += '<p class="install-note">This copy of Amboola has no server, so the installed app will also say its brain isn\'t switched on. To get answers, install it from a page that runs the Amboola server (see <strong>Run it</strong> in the README), or use Amboola inside Claude.</p>';
+    html += '<p class="install-note">There\'s no Amboola server here, so switch on Amboola\'s brain in the installed app with a Claude API key (Settings, <strong>Amboola\'s brain</strong>). Or use Amboola inside Claude.</p>';
+  } else if (b.kind === 'key') {
+    html += '<p class="install-note">The installed app thinks with the Claude API key saved on this device. Add the key again in the installed app if it asks: on some phones the app keeps its own storage.</p>';
   } else if (b.kind === 'server') {
     html += '<p class="install-note">The app opens even without internet, but Amboola needs the internet to answer.</p>';
   }
@@ -2742,6 +2803,7 @@ function bindApp() {
     if (copy) { copyText(currentChat().messages[Number(copy.dataset.copy)].text, copy); return; }
     const listen = e.target.closest('[data-listen]');
     if (listen) { listenTo(Number(listen.dataset.listen)); return; }
+    if (e.target.closest('[data-brain-setup]')) { openSettings({ brain: true }); return; }
     if (e.target.closest('[data-retry]')) retry();
   });
   $('#nav-open').addEventListener('click', openNav);
@@ -2750,6 +2812,8 @@ function bindApp() {
   $('#open-apps').addEventListener('click', () => openApps());
   $('#open-settings').addEventListener('click', openSettings);
   $('#open-install').addEventListener('click', openInstall);
+  $('#brain-form').addEventListener('submit', saveBrainKey);
+  $('#brain-remove').addEventListener('click', removeBrainKey);
   $('#settings-install')?.addEventListener('click', () => { closeModal($('#settings-modal')); openInstall(); });
   $('#limit-more').addEventListener('click', openSettings);
 

@@ -633,3 +633,18 @@ button.reply-tag:hover { color: var(--ink); background: var(--panel-2); }
 .install-ok svg { width: 20px; height: 20px; flex: none; color: #4cd07d; margin-top: 2px; }
 .install-note { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line-2); color: var(--muted); font-size: 14px; line-height: 1.5; }
 #settings-install { margin-top: 4px; }
+
+/* ---------- Amboola's brain (a Claude API key on this device) ---------- */
+.brain-settings { display: grid; gap: 10px; padding-bottom: 14px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.brain-state { margin: 0; display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.brain-state svg { width: 18px; height: 18px; flex: none; }
+.brain-state.on { color: #4cd07d; }
+.brain-state.off { color: #ff8a95; }
+.brain-steps a { color: #ff6b7a; }
+.brain-form { display: flex; gap: 8px; }
+.set-input { flex: 1; min-width: 0; height: 48px; border-radius: 12px; padding: 0 14px; background: var(--panel); border: 1px solid var(--line-2); color: var(--ink); font: 500 15px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.set-input:focus { outline: none; border-color: var(--red-line); }
+.brain-error { margin: 0; color: #ff8a95; font-size: 14px; }
+.brain-fine { margin: 0; }
+.brain-go { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; height: 44px; }
+.brain-go svg { width: 18px; height: 18px; }
