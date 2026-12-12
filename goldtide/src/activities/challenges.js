@@ -141,7 +141,7 @@ export class Challenges {
       ...CHALLENGES.filter(c => c.id !== 'crown').map(c => [`#${c.n} ${c.name}`, this.done.has(c.id)]),
       ['Every cat', A.cats.size >= CAT_COUNT], ['Every Tide Token', A.tokens.size >= TOKEN_COUNT], ['Every official stunt ramp', A.jumpsDone.size >= JUMPS.length],
       ['Every postcard', A.postcards.size >= g.world.markers.length], ['Every district', g.discovery.districts.size >= g.world.zones.districtCount],
-      ['Act 1 of the story', g.missions.done.size >= 18], ['50 taxi fares', A.fares >= 50], ['25 courier deliveries', A.deliveries >= 25],
+      ['Act 1 of the story', [...g.missions.done].filter(id => id.startsWith('mission.act1.')).length >= 18], ['50 taxi fares', A.fares >= 50], ['25 courier deliveries', A.deliveries >= 25],
       ['Every Night Line race', A.racesWon.size >= RACES.length], ['Catch 100 fish', A.fish >= 100],
     ];
   }
@@ -841,6 +841,7 @@ export class Challenges {
   html(sub) {
     const g = this.g, lvl = this.level(), into = this.xp % XP_PER_LEVEL;
     const head = `<div class="ph-item"><div class="s">Level ${lvl} · ${this.xp.toLocaleString()} XP</div><div class="ch-bar"><i style="width:${Math.round(into / XP_PER_LEVEL * 100)}%"></i></div><div class="s">${(XP_PER_LEVEL - into).toLocaleString()} XP to level ${lvl + 1}</div></div>`;
+    if (sub && sub.startsWith('job.') && g.storyJobs) return head + g.storyJobs.detailHtml(sub);
     if (sub && BY_ID[sub]) {
       const ch = BY_ID[sub], done = this.done.has(ch.id);
       const R = ch.reward;
@@ -864,13 +865,16 @@ export class Challenges {
       if (it.startsWith('veh.')) btn = '<span class="s">In your garage</span>';
       return `<div class="ph-item"><div class="t">${esc(ITEM_NAMES[it] || it)}</div>${btn}</div>`;
     }).join('');
-    return head + `<div class="eyebrow" style="margin:10px 0 6px">Long challenges</div><div class="ph-list">${list}</div>`
+    const jobs = g.storyJobs ? `<div class="eyebrow" style="margin:10px 0 6px">Story jobs · ${g.storyJobs.count()} / 10</div><div class="ph-list">${g.storyJobs.listHtml()}</div>` : '';
+    return head + jobs + `<div class="eyebrow" style="margin:10px 0 6px">Long challenges</div><div class="ph-list">${list}</div>`
       + (rewards ? `<div class="eyebrow" style="margin:12px 0 6px">Rewards</div><div class="ph-list">${rewards}</div>` : '')
       + `<div class="eyebrow" style="margin:12px 0 6px">Collections</div>` + (g.activities.challengesHtml() || '');
   }
   action(v, phone) {
     const g = this.g, [a, id] = String(v).split(':');
     if (a === 'open') { phone.sub = id; return phone.render(); }
+    if (a === 'job') { phone.sub = v.slice(4); return phone.render(); }
+    if (a === 'jobgo') { const why = g.storyJobs.blocked(); if (why) { g.hud.toast(why); return; } phone.close(); return g.storyJobs.start(v.slice(6)); }
     if (a === 'track') { phone.close(); return this.track(id); }
     if (a === 'trailer') { const why = g.trailer.blocked(false); if (why) { g.hud.toast(why); return; } phone.close(); if (!this.S.trailers.includes(id)) this.S.trailers.push(id); return g.trailer.play(id); }
     if (a === 'untrack') { this.untrack(); g.setWaypoint(null); return phone.render(); }

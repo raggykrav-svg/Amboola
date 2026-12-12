@@ -63,6 +63,16 @@
         case 'enter_vehicle': { const v = M.veh(s.veh); if (v && c.vehicle !== v) { if (c.vehicle) G.player.exitVehicle(c, true); G.player.enterVehicle(c, v, 0); } else if (!v) anyCar(); break; }
         case 'exit_vehicle': if (c.vehicle) G.player.exitVehicle(c, true); break;
         case 'talk': if (st.approach) { const n = M.npc(s.npc); if (n) tpPlayer(n.pos.x + 2.5, n.pos.z); } break;
+        case 'need_car': anyCar(); break;
+        // story-job arrival: drop the car 20 m short of the target, then let the scene play (or skip it with AP.skipArrive)
+        case 'arrive': {
+          const n = M.npc(s.npc); if (!n) break;
+          if (!c.vehicle && !st.phase) anyCar();
+          if (!st.placed && c.vehicle) { st.placed = true; const v = c.vehicle, a = Math.atan2(v.pos.x - n.pos.x, v.pos.z - n.pos.z) || 0; tpVeh(v, n.pos.x + Math.sin(a) * 20, n.pos.z + Math.cos(a) * 20, a + Math.PI); v.vel.set(-Math.sin(a) * 6, 0, -Math.cos(a) * 6); }
+          (AP.phases = AP.phases || {})[m.def.id] = [...new Set([...(AP.phases[m.def.id] || []), st.phase || 'drive'])];
+          if (AP.skipArrive && st.phase && st.phase !== 'drive') pressKey('Space');
+          break;
+        }
         case 'interact': if (AP.stepT > 0.2) st.done = true; break;
         case 'photo': {
           M.pos(s.at, P);

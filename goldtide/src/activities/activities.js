@@ -337,7 +337,7 @@ export class Activities {
   challengesHtml() {
     const g = this.g;
     const rows = [
-      [t('ch.story'), `${g.missions.done.size} / 18`], [t('ch.postcards'), `${this.postcards.size} / ${g.world.markers.length}`], [t('ch.cats'), `${this.cats.size} / ${CAT_COUNT}`],
+      [t('ch.story'), `${[...g.missions.done].filter(id => id.startsWith('mission.act1.')).length} / 18`], [t('ch.postcards'), `${this.postcards.size} / ${g.world.markers.length}`], [t('ch.cats'), `${this.cats.size} / ${CAT_COUNT}`],
       [t('ch.tokens'), `${this.tokens.size} / ${TOKEN_COUNT}`], [t('ch.jumps'), `${this.jumpsDone.size} / ${this.ramps.length}`], [t('ch.races'), `${this.racesWon.size} / ${RACES.length}`],
       [t('ch.districts'), `${g.discovery.districts.size} / ${g.world.zones.districtCount}`], [t('ch.landmarks'), `${g.discovery.landmarks.size} / ${g.world.markers.length}`], [t('ch.fares'), this.fares], [t('ch.deliveries'), this.deliveries], [t('ch.fish'), this.fish], [t('ch.events'), this.events],
     ];

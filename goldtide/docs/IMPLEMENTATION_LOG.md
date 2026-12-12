@@ -3,6 +3,24 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-12 · build 0.9.0 · Story jobs with arrival scenes
+
+- `data/activities/story_jobs_data.js`: 10 story jobs (#51–#60), each a mission def with its own cast, lines, steps,
+  pay and XP; three have a time window (night race, dawn smugglers, sunset photographer), skipped to on start.
+- `src/missions/steps.js`: two new steps. `need_car` parks a car on the nearest road when you are on foot. `arrive`
+  is the arrival scene: once you drive within 26 m of the target it takes the camera (cutscene, letterbox, title
+  card), brakes the car, takes the lead out, walks them toward the target (a `c.script` input that
+  `src/actors/player.js` reads during a cutscene) while the target walks up too, plays the target's lines over the
+  shoulder, then a close-up of their reaction line. Skip finishes it; any end restores the camera, HUD and input.
+- `src/activities/story_jobs.js` (`StoryJobs`): registers the jobs as challenge missions (no start markers on the
+  map), pays XP once per job, and builds the list and job card in the Challenges app (`src/activities/challenges.js`).
+  Story counts (crown goals, stats, activities) now count only Act 1 missions.
+- Tested (`.claude/skills/run-goldtide/tests/story_jobs.js`, after `tests/autopilot.js`, which learned `need_car` and
+  `arrive`): all 10 jobs play from the app to the debrief through every arrival phase (drive, pull up, step out,
+  look, react), pay their XP once, and leave no cutscene, scripted walk or overlay; a skipped replay cleans up too;
+  jobs refuse while wanted and are listed in the app. Regressions: Act 1 autopilot 18/18, free roam, trailers and
+  voices pass.
+
 ## 2026-12-11 · build 0.8.5 · Challenge trailers
 
 - `data/activities/trailers_data.js`: a trailer for each of the 11 long challenges: time of day, music mood, tagline

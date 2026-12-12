@@ -37,7 +37,7 @@ export class MissionService {
     if (!d) return 'unbuilt';
     return (d.requires || []).every(r => this.done.has(r)) ? 'available' : 'locked';
   }
-  available() { return [...this.defs.values()].filter(d => !d.activity && this.status(d.id) === 'available'); }
+  available() { return [...this.defs.values()].filter(d => !d.activity && !d.challenge && this.status(d.id) === 'available'); }
   completedList() { return [...this.done].map(id => ({ id, title: this.defs.get(id)?.title || id, lead: this.defs.get(id)?.leadName || '' })); }
   lastTitle() { return this.active ? this.active.def.title : ''; }
   knowsPlace(poiId) { return [...this.defs.values()].some(d => (this.status(d.id) === 'available' || this.done.has(d.id)) && JSON.stringify(d.start || {}).includes(poiId)); }

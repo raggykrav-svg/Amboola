@@ -33,7 +33,7 @@ export class Stats {
     const g = this.g, s = this.s, h = Math.floor(s.play / 3600), m = Math.floor(s.play / 60) % 60;
     const km = v => (v / 1000).toFixed(1) + ' km';
     return {
-      [t('stats.play')]: `${h} h ${m} min`, [t('stats.story')]: `${g.missions.done.size} / ${g.missions.defs.size ? [...g.missions.defs.values()].filter(d => !d.activity).length : 0}`,
+      [t('stats.play')]: `${h} h ${m} min`, [t('stats.story')]: `${[...g.missions.done].filter(id => !g.missions.defs.get(id)?.challenge).length} / ${g.missions.defs.size ? [...g.missions.defs.values()].filter(d => !d.activity && !d.challenge).length : 0}`,
       [t('stats.foot')]: km(s.foot), [t('stats.drive')]: km(s.drive), [t('stats.swim')]: km(s.swim), [t('stats.top')]: Math.round(s.top) + ' mph',
       [t('stats.earned')]: fmtMoney(s.earned), [t('stats.spent')]: fmtMoney(s.spent), [t('stats.shots')]: s.shots, [t('stats.takedowns')]: s.takedowns,
       [t('stats.heat')]: s.maxHeat, [t('stats.clinic')]: s.deaths, [t('stats.arrests')]: s.arrests, [t('stats.crashes')]: s.crashes,
