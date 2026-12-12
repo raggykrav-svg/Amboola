@@ -30,6 +30,7 @@ Steps (JSON array, 3rd argument), each processed in the order click → key → 
 | `{"eval": "js"}` / `{"eval": "@path.js"}` | run JS in the page; promises are awaited and the result printed |
 | `{"frames": n}` | simulate n ticks of 1/60 s (test mode only) |
 | `{"shot": "name"}` | render and save `<outDir>/name.png` |
+| `{"save": "rec.webm", "from": "window.__rec"}` | save a long result to `<outDir>/rec.webm` (a base64 string is decoded to bytes; `"base64": false` writes JSON) |
 
 Env: `GT_PARAMS="&start=new"` (extra query; `start=new|free|continue` skips the title screen and the "Who are you?"
 picker; add `&who=zoe` to play as one of the seven characters), `GT_Q=low|mid|high`
@@ -48,6 +49,10 @@ goes in (`.burjDoor` is the Burj Khalifa), `.leave()` comes out, `.ride('l122' |
 the Burj elevator (charges the ticket; add cash first). Rooms stand at x -12350, z -5050, y 320. A shot right after
 `enter`, `leave` or `ride` catches the fade: add `{"wait": 1}` before `{"shot"}`.
 
+Sound: `goldtide.game.audio.unlock()` starts audio in a test; `audio.sampleInfo` lists the loaded ElevenLabs files
+(`assets/audio`), `audio.S` the loops (each `{ s, g }`; read `g.gain.value`), `audio.density` the people and cars
+counted near the camera. Audio updates in `goldtide.step` (the frame), not in `game.step`. To hear a run, connect
+`audio.master` to a `MediaStreamDestination`, record it with `MediaRecorder`, and save it with the `save` step.
 Speed limits: `src/world/speed_signs.js` exports `speedLimitKmh(edge)`, `policeLimitKmh(edge)` and
 `limitEdgeFor(roads, vehicle)`; `goldtide.game.world.speedSigns` holds the roadside signs (`spots`, `count`). The HUD
 sign is `#h-veh .limit` (classes `over`, `danger`); a traffic stop emits `wanted:stop`.
@@ -100,6 +105,14 @@ GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"
 GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"eval":"@.claude/skills/run-goldtide/tests/autopilot.js"},{"eval":"@.claude/skills/run-goldtide/tests/free_roam.js"}]'
 # driving: airborne hops on the longest roads (window.SPECS, window.NROADS); expect hops 0
 GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"eval":"@.claude/skills/run-goldtide/tests/driving.js"}]'
+# character voices: every named line has a clip, plays, holds its subtitle, ducks the radio
+GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"eval":"@.claude/skills/run-goldtide/tests/voices.js"}]'
+# challenge trailers: all 11 play every shot and restore the game; first-track auto-play, skip, wanted refusal, score
+GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"eval":"@.claude/skills/run-goldtide/tests/trailers.js"}]'
+# record trailers to MP4 (about 10 min each with software rendering; ids or "all")
+node .claude/skills/run-goldtide/record_trailer.mjs /tmp/gt-trailers jumps endurance
+# night trailers (lights, concert, crown) look cleaner at low quality: mid adds a heavy window bloom
+GT_Q=low node .claude/skills/run-goldtide/record_trailer.mjs /tmp/gt-trailers lights concert crown
 # shooting: a traffic car's tire (flat, no fire, driver crashes and runs), bodywork until it explodes, people by gun
 GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"eval":"@.claude/skills/run-goldtide/tests/shooting.js"}]'
 # named screens: set window.SCREEN to drive, drive2, downtown, beach, night, phone, phone_story, map, pause, help, shop, photo

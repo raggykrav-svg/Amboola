@@ -36,6 +36,7 @@ import { AudioService } from './audio/audio.js';
 import { Radio } from './audio/radio.js';
 import { Activities } from './activities/activities.js';
 import { Challenges } from './activities/challenges.js';
+import { Trailer } from './ui/trailer.js';
 import { Interiors } from './world/interiors.js';
 import { Sandline } from './ui/sandline.js';
 import { t } from './core/i18n.js';
@@ -122,6 +123,7 @@ export async function installSystems(game, params) {
   game.vehicles.spawn('veh.cami.starter', sc.x, sc.z, Math.PI / 2, { owner: 'player', paint: '#2fb3a6' });
   game.activities = new Activities(game);
   game.challenges = new Challenges(game);
+  game.trailer = new Trailer(game);
   game.interiors = new Interiors(game);
   game.sandline = new Sandline(game);
 
@@ -159,6 +161,7 @@ export async function installSystems(game, params) {
     game.missions,
     game.activities,
     game.challenges,
+    game.trailer,
     game.interiors,
     game.sandline,
     game.discovery,
@@ -211,6 +214,8 @@ export async function installSystems(game, params) {
       game.radio.update();
     },
   });
+  // a challenge trailer takes the camera after the rig has placed it
+  game.frameHooks.push({ frame: () => game.trailer.frame() });
   // audio may only start after a user gesture
   const unlock = () => { game.audio.unlock(); removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); };
   addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);

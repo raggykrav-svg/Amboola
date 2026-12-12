@@ -49,12 +49,28 @@ same steps build the street races, and a retry from a checkpoint replays exactly
 Hand-placed mission coordinates are pushed out of building footprints at run time (`world.snapOut`), so moving a
 building does not strand a mission target inside a wall.
 
-## 6. Sound is synthesized
+## 6. Sound: ElevenLabs recordings plus synthesis
 
-Engines, gunfire, sirens, weather, waves, insects and gulls are WebAudio graphs. Radio music is generated live from
+Footsteps, car and motorbike engines, tyre screech, police sirens, city traffic and crowd chatter are sounds made for
+the game with ElevenLabs sound effects (`assets/audio`, 1.6 MB, listed in its README), mixed live by the game: engine
+loops are crossfaded and pitched by rpm, sirens get a Doppler shift, the crowd grows with the number of people near
+you. Gunfire, explosions, impacts, weather, waves, insects, gulls and UI blips are still WebAudio graphs, and every
+recorded sound falls back to its synthesized version if its file has not loaded. Radio music is generated live from
 each station's style (tempo, scale, chords, drum pattern, instruments); the track titles are labeled placeholders a
 developer can replace with licensed or original recordings. DJ lines are shown as subtitles and can be spoken by the
 device's speech voice (a setting).
+
+Characters' lines are recorded voices (`assets/voice`, 123 clips, 5.1 MB), not the device's speech voice: 20
+ElevenLabs voices cast by character (the two leads, Rooker, Inez, July and the other regulars each get their own;
+minor speakers share one with somebody they never meet). A clip is found by speaker plus the exact line text, so a
+changed line simply goes silent until it is recorded again, and it plays the same in the conversation box and in
+subtitles. Text messages, the player's own lines, objectives and TV, radio and audio-tour chatter stay unvoiced: they
+are read, not heard, and recording them would have spent most of the remaining voice budget on background lines.
+
+Challenge trailers are shot in the running game rather than pre-rendered video: they cost nothing to download,
+show the city as it looks on the player's own device, and stay true when the world changes. The same frames are
+recorded to MP4 for sharing. Their music is generated from each trailer's cut list, so the hits land on the cuts
+without any recorded audio (and without spending the ElevenLabs budget).
 
 ## 7. Money is whole dollars
 

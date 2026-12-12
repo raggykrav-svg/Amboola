@@ -3,6 +3,68 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-11 · build 0.8.5 · Challenge trailers
+
+- `data/activities/trailers_data.js`: a trailer for each of the 11 long challenges: time of day, music mood, tagline
+  and 5 shots (target: a challenge place, landmark, ramp, street light, poster, POI or point; an orbit, dolly or
+  chase camera; caption; extra traffic; set-piece vehicles such as the banner plane, the lost van or a fishing skiff;
+  a stunt car sent at a ramp; the title card on the last shot).
+- `src/ui/trailer.js` (`Trailer`): plays one in the running world. It moves the simulation focus (`g.trailerFocus`,
+  read by traffic and pedestrians) to each shot, fills it with traffic and people, drives the camera from a frame
+  hook after the normal camera, and draws captions, letterbox bars and the title card over the hidden HUD. A shot
+  whose subject is blocked by a building cranes up until it can see it; a target out on the water is framed from the
+  nearest quay. It freezes the player (cutscene), sets the hour, ducks radio and street sound, and on finish or skip
+  restores time, camera and cutscene and removes everything it spawned.
+- `src/audio/trailer_music.js`: an original score for each trailer, generated from its cut times (pad chords, pulse
+  bass from the first cut, drums from the second, whooshes into each cut, a riser into the title and a title hit),
+  played live or rendered offline to a WAV (`renderTrailerWav`).
+- `src/activities/challenges.js`: tracking a long challenge for the first time plays its trailer (not while driving
+  fast, during a mission, while wanted or with cinematics skipped); the challenge page gets a **▶ Trailer** button.
+- `.claude/skills/run-goldtide/record_trailer.mjs`: records trailers to MP4 (1280×720, 30 fps, frame by frame so the
+  software renderer still gives a smooth video, with the offline score muxed in).
+- Tested (`.claude/skills/run-goldtide/tests/trailers.js`): every trailer plays all of its shots to the end with the
+  HUD hidden, the player frozen and its hour set, then restores time, camera, cutscene and focus; the first track
+  auto-plays once, a click skips, the button refuses while wanted, and the score renders to sound.
+
+## 2026-12-09 · build 0.8.4 · Character voices made with ElevenLabs
+
+- `assets/voice/` (123 clips, 5.1 MB, `index.json` manifest, README with the cast): every line a named character speaks
+  in the 18 Act 1 missions and in the lost-van challenge, made with ElevenLabs text to speech (Eleven v4) in 20 voices.
+  Each character's lines were generated in one take and cut into one clip per line on ElevenLabs' word timestamps
+  (two takes came back without timestamps and were aligned locally with Whisper, then snapped to the pauses); every
+  clip was then transcribed and checked against its line.
+- `src/audio/voices.js`: `VoiceLines` loads the manifest, finds a clip by speaker + text (FNV hash), fetches and
+  decodes clips on demand (a talk preloads all of its lines), plays one line at a time on the voice bus, and runs
+  phone calls and voicemails through a narrow band filter.
+- `src/audio/audio.js`: `voice(who, text)` now plays the clip and returns its length; the radio drops to a quarter and
+  the ambience to about half while somebody speaks. `src/ui/dialogue.js`: subtitle lines stay up until the voice has
+  finished, conversations preload their clips, and closing or skipping stops the voice. `src/activities/challenges.js`:
+  challenge lines are voiced and wait for their clip.
+- Tested (`.claude/skills/run-goldtide/tests/voices.js`): all 119 named mission lines as the game shows them, plus the
+  challenge lines, have clips; a line plays, holds its subtitle for the clip (7.9 s clip, 8.3 s line), ducks the radio,
+  stops on finish, and records at -26 dB RMS.
+
+## 2026-12-09 · build 0.8.3 · Sounds made with ElevenLabs
+
+- `assets/audio/` (14 files, 1.6 MB, README lists each prompt): made with ElevenLabs Sound Effects v2. Footsteps on
+  pavement (4 clips) and sand (1 clip of 4 steps), loops for a V8 car at idle and at high revs, a racing motorbike,
+  tyre screech, police siren wail and yelp, city traffic (12 s) and two 15 s crowd recordings (many people talking in
+  Arabic and English). Loops were generated with ElevenLabs' seamless-loop option.
+- `src/audio/samples.js`: `SampleBank` loads them after the first click, normalizes loops to the same loudness, and
+  cuts footstep clips into their separate steps (9 pavement steps, 7 sand steps); `loop(k, bus)` starts a looping
+  source at a random point.
+- `src/audio/audio.js`: footsteps play a random step at a random pitch, sand in the desert, on beaches and off-road,
+  pavement elsewhere. Cars crossfade the idle and high-revs loops and pitch them by rpm (a little synth stays under
+  for gear changes); motorbikes pitch their loop by rpm; skids play the screech. The nearest police car with its
+  siren on wails, switches to the yelp within about 80 m, and gets a Doppler shift from its closing speed. Crowd
+  chatter follows the people around you (each person within 12 m counts fully, fading to none at 70 m; a second
+  recording joins past 5), restaurants inside count as a packed room; traffic follows the cars within 140 m (half as
+  loud in a car). Every sound falls back to the old synthesis when its file is missing.
+- Run skill driver: a `{"save": file, "from": js}` step writes long results (like an audio recording) to a file.
+- Tested: a real 80 s in-browser recording (walking a busy street, driving to 118 km/h, a skid, a 4-star chase) with
+  levels between -28 and -18 dB RMS, no clipping; hard braking at 188 km/h brings the screech to full; autopilot 18/18
+  and free roam pass with the sound on.
+
 ## 2026-12-06 · build 0.8.2 · Speed limits on every road
 
 - `src/world/speed_signs.js`: `speedLimitKmh(edge)` (the road's traffic speed rounded to 10 km/h: street and dirt 50,

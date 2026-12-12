@@ -18,6 +18,7 @@ export class Dialogue {
     document.getElementById('hud').appendChild(el);
     el.addEventListener('click', () => this.advance());
     g.setBlock('talk', true); g.dialogueOpen = true; g.input.releaseLock?.();
+    g.audio?.preloadVoices?.(lines);
     return new Promise(res => { this.convo = { lines, i: 0, el, res }; this.advance(); });
   }
   advance() {
@@ -34,13 +35,14 @@ export class Dialogue {
   }
   closeTalk() {
     const c = this.convo; if (!c) return;
-    c.el.remove(); this.convo = null;
+    c.el.remove(); this.convo = null; this.g.audio?.stopVoice?.();
     this.g.dialogueOpen = !!this.choiceEl; this.g.setBlock('talk', false);
     c.res();
   }
   // lines: [{ who, text, d }] -> Promise resolved when finished
   play(lines) {
     if (this.queue) this.finish();
+    this.g.audio?.preloadVoices?.(lines);
     return new Promise(res => { this.queue = lines.slice(); this.resolve = res; this.next(); });
   }
   say(who, text) { return this.play([{ who, text }]); }
@@ -48,14 +50,16 @@ export class Dialogue {
     const g = this.g;
     if (!this.queue || !this.queue.length) return this.finish();
     this.cur = this.queue.shift();
-    const d = this.cur.d || Math.min(7, Math.max(2.2, this.cur.text.length * 0.055));
+    // a voiced line stays up until its speaker has finished
+    const said = g.audio?.voice(this.cur.who, this.cur.text) || 0;
+    const d = Math.max(this.cur.d || Math.min(7, Math.max(2.2, this.cur.text.length * 0.055)), said ? said + 0.45 : 0);
     this.lineT = d;
     g.hud.subtitle(this.cur.who, this.cur.text);
-    g.audio?.voice(this.cur.who, this.cur.text);
     g.events.emit('dialogue:line', this.cur);
   }
   finish() {
     this.g.hud.subtitle('', '');
+    if (this.cur) this.g.audio?.stopVoice?.();
     const r = this.resolve; this.queue = null; this.cur = null; this.resolve = null;
     r?.();
   }

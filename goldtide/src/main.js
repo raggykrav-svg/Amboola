@@ -17,7 +17,7 @@ import { WeatherService } from './world/weather.js';
 import { QUALITY, autoQuality } from '../data/tunables/quality.js';
 import { damp } from './core/math.js';
 
-export const VERSION = '0.8.2';
+export const VERSION = '0.8.5';
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
 const DT = 1 / 60;

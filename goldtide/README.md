@@ -24,7 +24,7 @@ The story was first written for an invented city called Solara; its places now s
 Keyboard and mouse, a standard gamepad, and touch screens all work. Pick **Low** graphics in Settings on older
 laptops and phones.
 
-## What is in this build (0.8.2)
+## What is in this build (0.8.5)
 
 - **Dubai, from your Blender file:** about 18 × 8.5 km of city between the Gulf and the desert — the Burj Khalifa
   and Downtown, the Dubai Mall and the lake, Business Bay and its canal, Sheikh Zayed Road with its towers and the
@@ -53,6 +53,22 @@ laptops and phones.
   building is a hotel (marble lobby, reception, sofas, a chandelier; book a room to sleep and heal), a restaurant
   (tables of people eating, a waiter, a chef at the pass; order from its menu) or someone's home (living room with the
   TV on, kitchen, bedroom, and the people who live there). The same door always opens onto the same place.
+- **A trailer for every long challenge:** the first time you track one of the 11 long challenges (#40–#50), a 15–20 s
+  cinematic plays in the game itself: camera shots of its real places at its own time of day (the street-light tour
+  and the roof concert at night, the fishing job at sunrise), a stunt car taking the ramp, the banner plane on the
+  airstrip, the lost van behind its padlock, captions, letterbox bars, an original score and a title card with the
+  reward. Space, Enter or a click skips it, and the **▶ Trailer** button in the Challenges app replays it any time
+  (not during a mission or while wanted). Each trailer is also recorded to an MP4 to share
+  (`.claude/skills/run-goldtide/record_trailer.mjs`).
+- **Characters speak:** every story and challenge line spoken by a character is voiced (123 lines, made with
+  ElevenLabs), each character with their own voice. The subtitle stays up until they finish, the radio and the street
+  go quieter while they talk, and phone calls and voicemails sound like a phone. Objectives, text messages and TV or
+  radio chatter stay text only.
+- **Real sounds made with ElevenLabs:** footsteps on pavement and on sand (a different step each time), a V8 car
+  engine that rises from idle to a high-revs roar with your speed, the motorbike engine, tyre screech when you skid,
+  police sirens (a wail, and a fast yelp when the car is close, with a Doppler shift as it passes), city traffic, and
+  crowd chatter in Arabic and English that gets louder the more people are around you (a second crowd joins on a
+  packed street, and busy restaurants are full of voices).
 - **Speed limits:** every road has a posted limit in km/h (streets and desert tracks 50, city roads 60, the desert
   road 90, highways 110). Round red-and-white signs stand on the right just past every junction and again every
   400 m, and a sign beside the speedometer shows the limit of the road you are on and the speed the police stop you
@@ -147,7 +163,7 @@ No build step: `index.html` loads Three.js r169 from a CDN through an import map
 | `src/combat/`, `src/wanted/` | weapons and damage; the wanted service and police |
 | `src/missions/` | the mission service and its step types, markers, story flags |
 | `src/activities/`, `src/economy/`, `src/game/` | side content, money, places and shops, game flow, discovery, stats, garage, photo mode |
-| `src/ui/`, `src/audio/` | HUD, menus, map and GPS, phone, dialogue, touch controls; synthesized sound and the radio |
+| `src/ui/`, `src/audio/` | HUD, menus, map and GPS, phone, dialogue, touch controls; sound (ElevenLabs recordings in `assets/audio`, character voices in `assets/voice`, plus synthesis) and the radio |
 | `vendor/three/` | three.js r169, the add-ons the game uses and the Draco decoder, served with the game so nothing loads from a CDN |
 | `data/catalog/` | catalogs generated from the design document by `tools/import_design_doc.py` |
 | `assets/dubai/`, `data/world/dubai_data.js` | the Dubai city, made from the Blender file by `tools/export_dubai_blend.py` and `tools/import_dubai.py` |

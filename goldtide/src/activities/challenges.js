@@ -32,6 +32,7 @@ function freshState() {
     visits: {},
     photo: false,
     perkUntil: -1, perkReady: -1,
+    trailers: [], // challenges whose trailer has already played
   };
 }
 
@@ -195,6 +196,8 @@ export class Challenges {
     const t = this.target(id);
     if (t) g.setWaypoint(t.x, t.z);
     g.hud.toast(`Tracking #${BY_ID[id].n} ${BY_ID[id].name}`);
+    // the first time a challenge is tracked its trailer plays (unless the player is busy; it stays in the app)
+    if (!this.S.trailers.includes(id) && g.trailer && !g.trailer.blocked(true)) { this.S.trailers.push(id); g.trailer.play(id); }
   }
   untrack() { const g = this.g; this.tracked = null; if (!g.missions.active && !g.activities.job) { g.hud.setObjective(null); } }
   busy() { return this.banner || this.show || this.chase || this.lightRun; }
@@ -465,7 +468,8 @@ export class Challenges {
     if (T.t > 0) return;
     if (T.i >= T.lines.length) { this.talk = null; T.then?.(); return; }
     const [who, text] = T.lines[T.i++];
-    this.g.hud.subtitle(who, text, 3800); T.t = 3.9;
+    const said = this.g.audio?.voice(who, text) || 0, d = Math.max(3.9, said + 0.5);
+    this.g.hud.subtitle(who, text, d * 1000 - 100); T.t = d;
   }
   retarget() { if (this.tracked) { this._tgtKey = null; const t = this.target(this.tracked); if (t) this.g.setWaypoint(t.x, t.z); } }
   openLot() {
@@ -738,7 +742,7 @@ export class Challenges {
     this._posterTick = this.clock * 2 | 0;
     for (const p of this.posters) {
       if (S.posters.includes(p.id)) continue;
-      const d = dist(c.pos, p.x, p.z);
+      const F = g.trailerFocus || c.pos, d = dist(F, p.x, p.z); // a trailer shot brings posters in around itself
       if (d < 260 && !p.mesh) this.posterMesh(p);
       else if (d > 380 && p.mesh) { g.scene.remove(p.mesh); p.mesh = null; }
     }
@@ -848,7 +852,8 @@ export class Challenges {
       return `<div class="ph-item"><div class="eyebrow">#${ch.n} · ${esc(ch.place)}</div><div class="t">${esc(ch.name)}${done ? ' ✓' : ''}</div><p>${esc(ch.desc)}</p>
         <div class="s"><b>${esc(this.progress(ch.id))}</b></div>
         <div class="s">Reward: ${fmtMoney(R.cash)} · ${R.xp.toLocaleString()} XP · ${R.items.map(i => esc(ITEM_NAMES[i])).join(' · ')}</div>
-        ${done ? '' : this.tracked === ch.id ? `<button class="btn" data-act="ch" data-v="untrack">Stop tracking</button>` : `<button class="btn primary" data-act="ch" data-v="track:${ch.id}">Track</button>`}</div>${extra}`;
+        <div class="ch-btns">${done ? '' : this.tracked === ch.id ? `<button class="btn" data-act="ch" data-v="untrack">Stop tracking</button>` : `<button class="btn primary" data-act="ch" data-v="track:${ch.id}">Track</button>`}
+        <button class="btn" data-act="ch" data-v="trailer:${ch.id}">▶ Trailer</button></div></div>${extra}`;
     }
     const list = CHALLENGES.map(ch => `<button class="ph-item" data-act="ch" data-v="open:${ch.id}"><div class="t">#${ch.n} ${esc(ch.name)}${this.done.has(ch.id) ? ' ✓' : this.tracked === ch.id ? ' ◎' : ''}</div><div class="s">${esc(this.progress(ch.id))}</div></button>`).join('');
     const rewards = [...this.items].map(it => {
@@ -866,7 +871,8 @@ export class Challenges {
   action(v, phone) {
     const g = this.g, [a, id] = String(v).split(':');
     if (a === 'open') { phone.sub = id; return phone.render(); }
-    if (a === 'track') { this.track(id); return phone.close(); }
+    if (a === 'track') { phone.close(); return this.track(id); }
+    if (a === 'trailer') { const why = g.trailer.blocked(false); if (why) { g.hud.toast(why); return; } phone.close(); if (!this.S.trailers.includes(id)) this.S.trailers.push(id); return g.trailer.play(id); }
     if (a === 'untrack') { this.untrack(); g.setWaypoint(null); return phone.render(); }
     if (a === 'wear') { this.wear(id); return phone.render(); }
     if (a === 'livery') { const car = g.player.char.vehicle; if (this.isAmboola(car)) { car.setPaint(ENDURANCE_LIVERY); const o = g.economy.owned.vehicles[car.ownedIndex]; if (o) o.paint = ENDURANCE_LIVERY; g.hud.toast('AMBOOLA endurance livery applied.'); } return phone.render(); }

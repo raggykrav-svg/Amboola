@@ -1,6 +1,9 @@
-// AudioService (doc 2.11, 6.14): a living mix, all synthesized (no copyrighted or recorded audio ships).
+// AudioService (doc 2.11, 6.14): a living mix. Footsteps, engines, sirens, skids, traffic and crowds play sounds made
+// with ElevenLabs (src/audio/samples.js); everything else, and any sound whose file has not loaded, is synthesized.
 // Buses: sfx, ambient, radio, voice, ui. Ducking is musical: the radio dips under dialogue and sirens.
 import { clamp, lerp } from '../core/math.js';
+import { SampleBank } from './samples.js';
+import { VoiceLines } from './voices.js';
 
 export class AudioService {
   constructor(game) {
@@ -35,6 +38,26 @@ export class AudioService {
     this.buildEngine(); this.buildAmbience(); this.buildSirens();
     this.ready = true;
     this.g.radio?.attach(c, this.bus.radio);
+    this.vox = new VoiceLines(c, this.bus.voice);
+    this.bank = new SampleBank(c);
+    this.bank.load().then(info => { this.sampleInfo = info; this.buildSampleLoops(); });
+  }
+  buildSampleLoops() {
+    const B = this.bank, sfx = this.bus.sfx, amb = this.bus.ambient, S = {};
+    for (const k of ['car_idle', 'car_high', 'moto', 'skid', 'siren_wail', 'siren_yelp']) S[k] = B.loop(k, sfx);
+    S.traffic = B.loop('traffic', amb);
+    S.crowd = B.loop('crowd', amb);
+    // a second crowd layer (the other recording, a little slower) comes in when the street is packed
+    if (B.buf.crowd?.length > 1) { const s = this.ctx.createBufferSource(), g = this.ctx.createGain(); s.buffer = B.buf.crowd[1]; s.loop = true; s.playbackRate.value = 0.94; g.gain.value = 0; s.connect(g); g.connect(amb); s.start(0, Math.random() * s.buffer.duration); S.crowd2 = { s, g }; }
+    this.S = S;
+  }
+  // one footstep from the bank: surface 'pave' or 'sand', slightly different pitch every step
+  step(surface, vol) {
+    const b = this.bank?.pick('step_' + surface) || this.bank?.pick('step_pave'); if (!b) return false;
+    const c = this.ctx, s = c.createBufferSource(), g = c.createGain();
+    s.buffer = b; s.playbackRate.value = 0.9 + Math.random() * 0.2; g.gain.value = vol;
+    s.connect(g); g.connect(this.bus.sfx); s.start();
+    return true;
   }
   applyVolumes() {
     if (!this.ctx) return;
@@ -116,7 +139,11 @@ export class AudioService {
       case 'go': return this.blip(1320, 0.35, 'square', 0.07);
     }
   }
-  voice() {}
+  // a character's line: plays its recorded voice (src/audio/voices.js); returns the clip's length, 0 if it has none
+  voice(who, text) { return this.vox ? this.vox.play(who, text) : 0; }
+  voiceLength(who, text) { return this.vox?.duration(who, text) || 0; }
+  preloadVoices(lines) { this.vox?.preload(lines); }
+  stopVoice() { this.vox?.stop(); }
   bark() {}
   // ------------------------------------------------------------------ loops: engine, ambience, sirens
   buildEngine() {
@@ -170,18 +197,60 @@ export class AudioService {
       E.rg.gain.setTargetAtTime(kind === 'boat' ? 0.25 * Math.min(1, sp / 15) : 0.04 + Math.min(0.35, sp / 60), t, 0.1);
       E.rf.frequency.setTargetAtTime(kind === 'boat' ? 900 : 300 + sp * 12, t, 0.1);
       E.sg.gain.setTargetAtTime(v.skid && v.grounded ? 0.12 : 0, t, 0.04);
-    } else { E.gn.gain.setTargetAtTime(0, t, 0.1); E.rg.gain.setTargetAtTime(0, t, 0.1); E.sg.gain.setTargetAtTime(0, t, 0.05); E.cg.gain.setTargetAtTime(0, t, 0.1); }
+      // recorded engines: idle and high-revs loops crossfaded and pitched by rpm (cars), one loop for motorbikes
+      const S = this.S, car = !electric && !bicycle && (kind === 'car' || kind === 'truck'), moto = kind === 'moto' && !electric;
+      if (S) {
+        const thr = v.ctl.throttle > 0 ? 1 : 0.75;
+        if (car && S.car_idle && S.car_high) {
+          E.gn.gain.setTargetAtTime(0.012, t, 0.08); // a little of the synth stays under for the gear changes
+          S.car_idle.g.gain.setTargetAtTime(clamp(1 - rpm * 1.6, 0, 1) * 0.55, t, 0.08);
+          S.car_high.g.gain.setTargetAtTime(clamp(rpm * 1.4 - 0.1, 0, 1) * (0.45 + 0.25 * thr), t, 0.08);
+          S.car_idle.s.playbackRate.setTargetAtTime(0.85 + rpm * 0.9, t, 0.05);
+          S.car_high.s.playbackRate.setTargetAtTime(0.65 + rpm * 0.7, t, 0.05);
+        } else { S.car_idle?.g.gain.setTargetAtTime(0, t, 0.1); S.car_high?.g.gain.setTargetAtTime(0, t, 0.1); }
+        if (moto && S.moto) {
+          E.gn.gain.setTargetAtTime(0.01, t, 0.08);
+          S.moto.g.gain.setTargetAtTime(0.35 + 0.3 * thr * rpm, t, 0.08);
+          S.moto.s.playbackRate.setTargetAtTime(0.7 + rpm * 1.0, t, 0.05);
+        } else S.moto?.g.gain.setTargetAtTime(0, t, 0.1);
+        if (S.skid) { S.skid.g.gain.setTargetAtTime(v.skid && v.grounded && kind !== 'boat' ? clamp(sp / 20, 0.3, 1) * 0.5 : 0, t, 0.04); E.sg.gain.setTargetAtTime(0, t, 0.04); }
+      }
+    } else {
+      if (this.S) for (const k of ['car_idle', 'car_high', 'moto', 'skid']) this.S[k]?.g.gain.setTargetAtTime(0, t, 0.1); E.gn.gain.setTargetAtTime(0, t, 0.1); E.rg.gain.setTargetAtTime(0, t, 0.1); E.sg.gain.setTargetAtTime(0, t, 0.05); E.cg.gain.setTargetAtTime(0, t, 0.1); }
     // footsteps
     if (p && !v && p.onGround && p.animSpeed > 0.6) {
       const ph = Math.floor(p.phase / Math.PI);
-      if (ph !== this.lastStep) { this.lastStep = ph; const surf = p.groundType === 'deck' ? 900 : p.groundType === 'terrain' ? 500 : 1300; this.noiseHit(0.05, surf, (p.stance === 'crouch' ? 0.04 : p.animSpeed > 5 ? 0.13 : 0.08) * (p.lead?.landHeavy || 1), null, 2); }
+      if (ph !== this.lastStep) {
+        this.lastStep = ph;
+        const vol = (p.stance === 'crouch' ? 0.04 : p.animSpeed > 5 ? 0.13 : 0.08) * (p.lead?.landHeavy || 1);
+        // sand on open ground in the desert and on the beach; pavement, decks and floors everywhere else
+        const sand = p.groundType === 'terrain' && !g.interiors?.inside && (g.world.regionAt(p.pos.x, p.pos.z) === 'region.heatridge' || Math.abs(g.world.terrain.coastDistance(p.pos.x, p.pos.z)) < 45 || !g.world.roads.nearestEdge(p.pos.x, p.pos.z, 40));
+        if (!this.step(sand ? 'sand' : 'pave', vol * 4.2)) { const surf = p.groundType === 'deck' ? 900 : p.groundType === 'terrain' ? 500 : 1300; this.noiseHit(0.05, surf, vol, null, 2); }
+      }
     }
     // ambience by place, time and weather
     const W = g.world, cam = g.camera.position, A = this.amb;
     const region = W.regionAt(cam.x, cam.z), coast = Math.abs(W.terrain.coastDistance(cam.x, cam.z));
     const urban = ['region.citrine_core', 'region.lantern_row', 'region.little_cartagena', 'region.iron_dock'].includes(region);
     const night = W.night;
-    A.city.gn.gain.setTargetAtTime(urban ? 0.22 : 0.05, t, 1);
+    A.city.gn.gain.setTargetAtTime(this.S?.traffic ? 0.04 : urban ? 0.22 : 0.05, t, 1);
+    // crowd: louder the more people are around you (a second recording joins when the street is packed); a busy
+    // restaurant inside counts too. Traffic: by the cars driving near you.
+    if (this.S) {
+      this.densT = (this.densT || 0) - dt;
+      if (this.densT <= 0) {
+        this.densT = 0.5; let n = 0, cars = 0;
+        for (const q of g.peds?.peds || []) if (q.alive !== false) n += clamp(1 - (Math.hypot(q.pos.x - cam.x, q.pos.z - cam.z) - 12) / 58, 0, 1); // full weight within 12 m, none past 70 m
+        for (const q of g.traffic?.cars || []) if (Math.hypot(q.pos.x - cam.x, q.pos.z - cam.z) < 140) cars++;
+        const I = g.interiors;
+        if (I?.inside) { n = I.inside.type === 'restaurant' ? 14 : I.inside.type === 'hotel' || I.inside.burj ? 8 : 2; cars = 0; }
+        this.density = { n, cars };
+      }
+      const D = this.density || { n: 0, cars: 0 }, S = this.S, quiet = g.interiors?.inside ? 0.6 : 1;
+      S.crowd?.g.gain.setTargetAtTime(clamp(D.n / 6, 0, 1) * 0.45 * (night > 0.7 ? 0.6 : 1), t, 1.2);
+      S.crowd2?.g.gain.setTargetAtTime(clamp((D.n - 5) / 6, 0, 1) * 0.4, t, 1.2);
+      S.traffic?.g.gain.setTargetAtTime((clamp(D.cars / 8, 0, 1) * 0.45 + (urban ? 0.08 : 0)) * quiet * (g.interiors?.inside ? 0 : 1) * (v ? 0.5 : 1), t, 1.5); // the engine covers it in a car
+    }
     A.waves.gn.gain.setTargetAtTime(clamp(1 - coast / 140, 0, 1) * 0.35, t, 1);
     A.rain.gn.gain.setTargetAtTime(g.weather.cur.rain * 0.22, t, 1);
     A.wind.gn.gain.setTargetAtTime(g.weather.cur.wind * 0.12 + (v ? Math.min(0.1, v.speed / 400) : 0), t, 1);
@@ -192,9 +261,28 @@ export class AudioService {
     // sirens: loudest nearby unit with its siren on
     let sv = 0;
     for (const u of g.police?.units || []) if (u.vehicle?.siren && !u.vehicle.destroyed) sv = Math.max(sv, this.att(u.vehicle.pos, 25, 500));
-    this.sirens.gn.gain.setTargetAtTime(sv * 0.08, t, 0.2);
-    // duck the radio under dialogue
-    const duck = g.dialogue?.cur ? 0.35 : 1;
-    this.bus.radio.gain.setTargetAtTime(g.config.get('volRadio') * g.config.get('volMusic') * duck, t, 0.3);
+    this.sirens.gn.gain.setTargetAtTime(this.S?.siren_wail ? 0 : sv * 0.08, t, 0.2);
+    // recorded sirens: the nearest police car with its siren on wails; close up it switches to the fast yelp. Pitch
+    // rises while it comes toward you and drops as it passes (a simple Doppler shift).
+    if (this.S?.siren_wail) {
+      let best = null, bd = 520;
+      for (const u of g.police?.units || []) { const pv = u.vehicle; if (!pv?.siren || pv.destroyed) continue; const d = Math.hypot(pv.pos.x - cam.x, pv.pos.z - cam.z); if (d < bd) { bd = d; best = pv; } }
+      const S = this.S;
+      if (best) {
+        const a = this.att(best.pos, 25, 520), near = clamp(1 - (bd - 25) / 60, 0, 1);
+        const lx = (best.pos.x - cam.x) / Math.max(1, bd), lz = (best.pos.z - cam.z) / Math.max(1, bd);
+        const ref = v || p, rvx = (best.vel?.x || 0) - (ref?.vel?.x || 0), rvz = (best.vel?.z || 0) - (ref?.vel?.z || 0);
+        const closing = -(rvx * lx + rvz * lz), dop = clamp(343 / (343 - clamp(closing, -60, 60)), 0.85, 1.18);
+        const own = v === best; // driving the police car yourself
+        S.siren_wail.g.gain.setTargetAtTime(a * (own ? 0.35 : 0.6) * (1 - near * 0.7), t, 0.15);
+        S.siren_yelp?.g.gain.setTargetAtTime(a * (own ? 0 : 0.6) * near, t, 0.15);
+        S.siren_wail.s.playbackRate.setTargetAtTime(own ? 1 : dop, t, 0.1); S.siren_yelp?.s.playbackRate.setTargetAtTime(own ? 1 : dop, t, 0.1);
+      } else { S.siren_wail.g.gain.setTargetAtTime(0, t, 0.3); S.siren_yelp?.g.gain.setTargetAtTime(0, t, 0.3); }
+    }
+    // duck the radio (and a little of the street) under dialogue and while someone is speaking
+    // a challenge trailer has its own score: the radio goes silent and the street drops under it
+    const talking = this.vox?.playing, duck = g.dialogue?.cur || talking ? 0.35 : 1, trailer = g.trailer?.active;
+    this.bus.radio.gain.setTargetAtTime(trailer ? 0 : g.config.get('volRadio') * g.config.get('volMusic') * (talking ? 0.25 : duck), t, 0.3);
+    this.bus.ambient.gain.setTargetAtTime(g.config.get('volAmbient') * 0.6 * (trailer ? 0.4 : talking ? 0.55 : 1), t, 0.25);
   }
 }
