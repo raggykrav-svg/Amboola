@@ -738,7 +738,14 @@ async function ask(chat, { kind = 'chat', choice: c = choice(), voice = false, o
   if (!voice && kind === 'chat' && prefs.voice.readAll && canSpeak() && chat.id === ui.currentId) readReply(chat, reply, { live: true });
   const history = historyFor(chat);
   try {
-    const b = await brain;
+    // A server on a free plan sleeps when nobody uses it: say so while it wakes.
+    let b = await Promise.race([brain, delay(2500).then(() => null)]);
+    if (!b) {
+      reply.activity = "Waking up Amboola's brain. The first answer can take a minute";
+      paintSoon(chat);
+      b = await brain;
+      if (reply.activity?.startsWith('Waking')) delete reply.activity;
+    }
     if (b.kind === 'server') await askServer(history, chat, reply, controller.signal, c, kind);
     else if (b.kind === 'artifact' || b.kind === 'key') await askArtifact(b.sample, history, chat, reply, controller.signal, c, kind);
     else { reply.status = 'notice'; reply.text = NO_BRAIN; }

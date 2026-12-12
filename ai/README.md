@@ -181,6 +181,16 @@ Until you do, each sign-in button uses a quick **demo sign-in** that only asks f
 
 Many chats at once work best when the host runs one copy of the server, which is the usual setting. Each open page gets all its answers over one connection to it. With several copies it still works, but each chat then uses its own connection.
 
+**On Render, step by step (the brain on for everyone).** `render.yaml` in the repository's main folder sets it all up:
+
+1. Make a key at [platform.claude.com/settings/keys](https://platform.claude.com/settings/keys) (add some credit there first) and keep the page open.
+2. Press [**Deploy to Render**](https://render.com/deploy?repo=https://github.com/raggykrav-svg/Amboola) and sign up or sign in (free).
+3. Render shows the service *amboola-ai* and asks for `ANTHROPIC_API_KEY`: paste your key there, then press **Deploy Blueprint**. The key stays secret on Render.
+4. Wait for **Live** (a few minutes), then copy the address at the top, for example `https://amboola-ai.onrender.com`. Opening it shows Amboola, working.
+5. Put that address in `apiBase` in `config.js` and publish the site again. Now the GitHub Pages site and the downloaded app think with no key and no extra sign-in.
+
+On Render's free plan the server sleeps after 15 minutes with no visitors, so the first answer after a break takes about a minute, and the usage limits start again when it restarts (a paid plan with a disk, and `AMBOOLA_DATA_DIR` pointing to it, keeps them). Every answer is billed to your key's account: set a monthly spend limit at platform.claude.com.
+
 **App on GitHub Pages, AI on a server.** The page at `raggykrav-svg.github.io/Amboola/ai/` can't think on its own, because GitHub Pages can't keep an API key secret. Without a server it says *"My brain isn't switched on yet."* and each person can [switch it on with their own key](#switch-on-the-brain-with-a-key). Run the server somewhere else, put its address in `apiBase` in `config.js`, and set `AMBOOLA_ALLOWED_ORIGINS=https://raggykrav-svg.github.io` on the server.
 
 ## Usage limits
