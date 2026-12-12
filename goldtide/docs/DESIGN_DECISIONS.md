@@ -130,3 +130,13 @@ Boats, helicopters and planes are unchanged. The three get their own handling nu
   blocks and steps. Their wheels now follow only the terrain and the road surfaces (curbs, ramps, bridge decks);
   everything else is an obstacle to drive around. People no longer step up onto a stopped vehicle's roof, and a jump
   never lands them on top of a car or bike.
+
+## 12. Story jobs open with an arrival scene, in the running world
+
+The story jobs were asked for as "you arrive, and a trailer shows you getting out of the car and looking at the bad
+guy". The scene is played live in the city, not pre-rendered: the player's own car and lead, the real place and
+time of day, and the target who then runs, drives or fights in the same spot, so there is no cut between the scene
+and play. It starts when you drive close (26 m), so it plays wherever you come from. The lead is walked by a
+scripted input rather than teleported, and the target walks up to meet them so both are in the frame. The jobs reuse
+the mission engine, so their mechanics (chase, tail, fight, escort, choice) and the test autopilot come for free;
+they are flagged `challenge` so the story map and Act 1 counts ignore them.

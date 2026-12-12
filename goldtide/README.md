@@ -24,7 +24,7 @@ The story was first written for an invented city called Solara; its places now s
 Keyboard and mouse, a standard gamepad, and touch screens all work. Pick **Low** graphics in Settings on older
 laptops and phones.
 
-## What is in this build (0.8.5)
+## What is in this build (0.9.0)
 
 - **Dubai, from your Blender file:** about 18 × 8.5 km of city between the Gulf and the desert — the Burj Khalifa
   and Downtown, the Dubai Mall and the lake, Business Bay and its canal, Sheikh Zayed Road with its towers and the
@@ -53,6 +53,15 @@ laptops and phones.
   building is a hotel (marble lobby, reception, sofas, a chandelier; book a room to sleep and heal), a restaurant
   (tables of people eating, a waiter, a chef at the pass; order from its menu) or someone's home (living room with the
   TV on, kitchen, bedroom, and the people who live there). The same door always opens onto the same place.
+- **Ten story jobs (#51–#60):** short stories in the phone's Challenges app, each with its own place, villain and
+  ending: a bag thief in the fruit souk, a getaway driver in Business Bay, a protection racket in Al Quoz, a fake
+  taxi at the Dubai Mall, a kidnapped chef at Jebel Ali, a midnight street-racing grudge at the Autodrome, a stolen
+  valet supercar at Atlantis, smugglers at Port Rashid at dawn, a blackmailing photographer at sunset and a
+  hit-and-run driver. You drive to the place, and an arrival scene plays: letterbox and title card, the car pulls up,
+  your lead gets out and walks toward the bad guy, who turns, walks up and talks; a close-up of their reaction, and
+  then you play the job (a foot chase, a car chase, a fight, a tail, an escort, a choice). Space skips the scene.
+  Each job pays cash and challenge XP (XP once; finished jobs can be replayed). The new lines are subtitled but not
+  voiced yet.
 - **A trailer for every long challenge:** the first time you track one of the 11 long challenges (#40–#50), a 15–20 s
   cinematic plays in the game itself: camera shots of its real places at its own time of day (the street-light tour
   and the roof concert at night, the fishing job at sunrise), a stunt car taking the ramp, the banner plane on the

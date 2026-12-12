@@ -329,7 +329,19 @@ body.contrast { --panel: rgba(0,0,0,.92); --panel-2: #000; --ink-3: #cfc8bc; --r
   .sl-head{margin:4px 0 8px;font-size:13px;opacity:.9}.sl-dot{display:inline-block;width:16px;height:16px;border-radius:50%;color:#fff;font:800 10px/16px Manrope,sans-serif;text-align:center;margin-right:4px}
   .toast.sandline{border-left:4px solid #20b2a0}
   /* challenge trailers (src/ui/trailer.js): every opacity is set from trailer time, so no CSS transitions here */
-  body.trailer-on #hud, body.trailer-on .phone { visibility: hidden; }
+  body.arrival-on #hud{visibility:hidden} body.arrival-on #h-subs{visibility:visible} body.arrival-on .phone{visibility:hidden}
+#arrival{position:fixed;inset:0;z-index:55;pointer-events:none}
+#arrival .ar-bar{position:absolute;left:0;right:0;height:0;background:#000;transition:height .6s ease}
+#arrival .ar-bar.top{top:0} #arrival .ar-bar.bot{bottom:0}
+#arrival.on .ar-bar{height:10vh}
+#arrival .ar-title{position:absolute;left:5vw;top:13vh;opacity:0;transform:translateX(-14px);transition:opacity .8s ease .5s,transform .8s ease .5s;text-shadow:0 2px 12px rgba(0,0,0,.7)}
+#arrival.on .ar-title{opacity:1;transform:none}
+#arrival .ar-title .e{font:700 11px/1.4 Inter,system-ui,sans-serif;letter-spacing:.28em;text-transform:uppercase;color:#f2c14e}
+#arrival .ar-title .n{font:italic 700 clamp(26px,4.2vw,52px)/1.05 'Playfair Display',Georgia,serif;color:#f4efe6;text-transform:uppercase}
+#arrival .ar-title .p{font:500 13px/1.6 Inter,system-ui,sans-serif;color:#d9d2c3;letter-spacing:.08em}
+#arrival .ar-skip{position:absolute;right:4vw;bottom:calc(10vh + 10px);font:500 12px Inter,system-ui,sans-serif;color:#d9d2c3;opacity:.75}
+#arrival .ar-skip kbd{border:1px solid #d9d2c3;border-radius:3px;padding:0 4px;font:inherit}
+body.trailer-on #hud, body.trailer-on .phone { visibility: hidden; }
   #trailer { position: fixed; inset: 0; z-index: 60; pointer-events: auto; cursor: pointer; overflow: hidden; }
   #trailer .tr-black { position: absolute; inset: 0; background: #000; }
   #trailer .tr-bar { position: absolute; left: 0; right: 0; height: 0; background: #000; }

@@ -18,6 +18,83 @@ const talkTo = (M, s) => {
 };
 const lineList = (M, keys) => (keys || []).map(k => { const l = M.line(k); return { who: l.who, text: l.text }; });
 
+
+// ---------------------------------------------------------------- the arrival scene (story jobs)
+const _V = new THREE.Vector3();
+const ARRIVAL = {
+  begin(M, s, st) {
+    const g = M.g, c = g.player.char, d = M.active.def;
+    st.phase = c.vehicle ? 'pull' : 'step'; st.t0 = st.t; st.pt = 0; st.cam = null;
+    g.cutscene = true; document.body.classList.add('arrival-on');
+    document.getElementById('arrival')?.remove(); const el = document.createElement('div'); el.id = 'arrival';
+    el.innerHTML = `<div class="ar-bar top"></div><div class="ar-bar bot"></div><div class="ar-title"><div class="e">${d.actLabel || ''}</div><div class="n">${d.title}</div><div class="p">${d.place || ''}</div></div><div class="ar-skip"><kbd>Space</kbd> skip</div>`;
+    document.body.appendChild(el); st.el = el;
+    requestAnimationFrame(() => el.classList.add('on'));
+  },
+  // camera: damped toward the wanted framing inside a shot, a hard cut between shots
+  shoot(M, st, pos, at, fov, cut) {
+    const g = M.g, gr = g.world.groundAt(pos[0], pos[2], 1e9).y + 0.6;
+    pos[1] = Math.max(pos[1], gr);
+    if (cut || !st.cam) st.cam = { p: [...pos], a: [...at] };
+    else for (let i = 0; i < 3; i++) { st.cam.p[i] += (pos[i] - st.cam.p[i]) * 0.08; st.cam.a[i] += (at[i] - st.cam.a[i]) * 0.12; }
+    g.cameraRig.setShot({ pos: [...st.cam.p], at: [...st.cam.a], fov, dur: 999, hold: true });
+  },
+  tick(M, s, st, dt) {
+    const g = M.g, c = g.player.char, n = M.npc(s.npc), I = g.input;
+    if (I.pressed('skip')) { I.consume('skip'); return this.finish(M, s, st); }
+    st.pt += dt;
+    const me = c.vehicle ? c.vehicle.pos : c.pos;
+    let dx = n.pos.x - me.x, dz = n.pos.z - me.z; const dist = Math.hypot(dx, dz) || 1; dx /= dist; dz /= dist;
+    const sx = dz, sz = -dx; // to the right of the line from you to them
+    n.intent.faceYaw = Math.atan2(c.pos.x - n.pos.x, c.pos.z - n.pos.z);
+    // once you are out of the car they come toward you too, so you meet face to face
+    if (!c.vehicle && st.phase !== 'react' && dist > 4.5) { n.intent.mx = -dx; n.intent.mz = -dz; n.intent.speed = dist > 12 ? 2.2 : 1.3; }
+    if (st.phase === 'pull') {
+      const v = c.vehicle, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), rx = fz, rz = -fx;
+      v.ctl.throttle = 0; v.ctl.brake = 1; v.ctl.handbrake = v.speed < 4;
+      if (st.pt > 2.2 && v.speed > 2) v.vel.multiplyScalar(0.8);
+      // low by the front wheel, looking back along the car at the driver's door
+      this.shoot(M, st, [v.pos.x + fx * 5 + rx * 3.2, v.pos.y + 0.9, v.pos.z + fz * 5 + rz * 3.2], [v.pos.x - fx * 0.5, v.pos.y + 1.1, v.pos.z - fz * 0.5], 50, st.pt < dt * 1.5);
+      if (st.pt > 1.6 && v.speed < 1.5 || st.pt > 3) { g.player.exitVehicle(c, true); c.yaw = Math.atan2(dx, dz); st.phase = 'step'; st.pt = 0; }
+      return;
+    }
+    if (st.phase === 'step') {
+      // you get out and start toward them: the camera faces you from their side
+      c.script = { mx: dx, mz: dz, speed: dist > 6 ? (dist > 14 ? 2.6 : 1.6) : 0, faceYaw: Math.atan2(dx, dz) };
+      this.shoot(M, st, [c.pos.x + dx * 3.4 + sx * 1.8, c.pos.y + 1.55, c.pos.z + dz * 3.4 + sz * 1.8], [c.pos.x, c.pos.y + 1.5, c.pos.z], 44, st.pt < dt * 1.5);
+      if (st.pt > 2.2) { st.phase = 'look'; st.pt = 0; st.said = false; g.dialogue.play(lineList(M, s.say)).then(() => (st.said = true)); }
+      return;
+    }
+    if (st.phase === 'look') {
+      // over your shoulder at them while they speak
+      c.script = { mx: dx, mz: dz, speed: dist > 5.5 ? (dist > 12 ? 2.2 : 1.3) : 0, faceYaw: Math.atan2(dx, dz) };
+      this.shoot(M, st, [c.pos.x - dx * 2.3 + sx * 0.8, c.pos.y + 1.85, c.pos.z - dz * 2.3 + sz * 0.8], [n.pos.x, n.pos.y + 1.45, n.pos.z], 40, st.pt < dt * 1.5);
+      if ((st.said && st.pt > 2.4) || st.pt > 9) { st.phase = 'react'; st.pt = 0; if (s.react) g.dialogue.play(lineList(M, [s.react])); }
+      return;
+    }
+    if (st.phase === 'react') {
+      // their face: the moment before they run, fight or give in
+      c.script = { mx: 0, mz: 0, speed: 0, faceYaw: Math.atan2(dx, dz) };
+      this.shoot(M, st, [n.pos.x - dx * 2.6 - sx * 0.7, n.pos.y + 1.65, n.pos.z - dz * 2.6 - sz * 0.7], [n.pos.x, n.pos.y + 1.55, n.pos.z], 36, st.pt < dt * 1.5);
+      if (st.pt > 1.9) return this.finish(M, s, st);
+    }
+  },
+  finish(M, s, st) {
+    const g = M.g, c = g.player.char;
+    if (c.vehicle) g.player.exitVehicle(c, true);
+    this.end(M, st);
+    g.dialogue.finish?.();
+    return 'done';
+  },
+  end(M, st) {
+    const g = M.g, c = g.player.char;
+    c.script = null;
+    if (st.el) { const el = st.el; st.el = null; el.classList.remove('on'); setTimeout(() => el.remove(), 400); }
+    document.body.classList.remove('arrival-on');
+    if (st.phase && st.phase !== 'drive') { g.cameraRig.setShot(null); g.cutscene = false; }
+  },
+};
+
 export const STEP = {
   goto: {
     enter(M, s) { M.setTarget(s.at, s.marker !== false); },
@@ -297,6 +374,39 @@ export const STEP = {
       if (s.near) { const n = M.npc(s.near.npc); if (n && Math.hypot(n.pos.x - g.player.char.pos.x, n.pos.z - g.player.char.pos.z) < s.near.r) return 'done'; }
       if (s.seconds && st.t >= s.seconds) return 'done';
     },
+  },
+  // ---------------------------------------------------------------- story jobs (challenges #51-#60)
+  // a car for the drive: the one you sit in, or one parked on the nearest street (it stays yours afterwards)
+  need_car: {
+    enter(M, s) {
+      const g = M.g, c = g.player.char;
+      if (c.vehicle && c.vehicle.kind !== 'boat' && c.vehicle.kind !== 'heli') return 'done';
+      const n = g.world.roads.nearestEdge(c.pos.x, c.pos.z, 300);
+      let x = c.pos.x + 5, z = c.pos.z + 5, yaw = c.yaw;
+      if (n) { const p = g.world.roads.pointOnEdge(n.edge, n.s, n.edge.halfW * 0.5); x = p.x; z = p.z; yaw = p.ang; }
+      M.spawnVehicle({ id: 'jobcar', spec: s.spec || 'veh.amboola.monarch', paint: s.paint || '#1b1d24', at: { x, z, _snap: [x, z] }, yaw, keep: true });
+      M.setTarget({ veh: 'jobcar' });
+    },
+    update(M) { const c = M.g.player.char; if (c.vehicle) { M.setTarget(null); return 'done'; } if (M.veh('jobcar')) M.pos({ veh: 'jobcar' }, M.active.target); },
+  },
+  // Drive to the target; on arrival a short scene plays: the car pulls up, you get out and walk toward them, the
+  // camera looks over your shoulder at them while they talk, then cuts to their face for the reaction.
+  arrive: {
+    enter(M, s, st) { st.phase = 'drive'; M.setTarget({ npc: s.npc }); },
+    update(M, s, st, dt) {
+      const g = M.g, c = g.player.char, n = M.npc(s.npc);
+      if (!n) return 'done';
+      if (st.phase === 'drive') {
+        M.pos({ npc: s.npc }, M.active.target);
+        const me = c.vehicle ? c.vehicle.pos : c.pos;
+        if (Math.hypot(n.pos.x - me.x, n.pos.z - me.z) > (s.r || 26)) return;
+        M.setTarget(null);
+        if (g.config.get('skipCinematics')) { if (c.vehicle) g.player.exitVehicle(c, true); return 'done'; }
+        ARRIVAL.begin(M, s, st);
+      }
+      return ARRIVAL.tick(M, s, st, dt);
+    },
+    exit(M, s, st) { ARRIVAL.end(M, st); },
   },
   race: {
     enter(M, s, st) {

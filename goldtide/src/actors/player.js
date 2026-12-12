@@ -51,6 +51,7 @@ export class PlayerController {
     const I2 = c.intent;
     I2.mx = 0; I2.mz = 0; I2.jump = false; I2.speed = 0; I2.aim = false; I2.faceYaw = null; I2.sprint = false; I2.handsUp = false;
     const blocked = g.uiBlock || g.cutscene || !c.alive || c.downed;
+    if (c.script && !c.vehicle) { Object.assign(I2, c.script); return; } // a cutscene walks the lead (story-job arrivals)
     if (blocked) { if (c.vehicle) Object.assign(c.vehicle.ctl, { throttle: 0, brake: c.vehicle.speed > 1 ? 0.6 : 0, steer: 0, handbrake: false, up: 0, down: 0 }); return; }
     if (c.vehicle) return this.driveUpdate(dt, c);
     // movement relative to the camera
