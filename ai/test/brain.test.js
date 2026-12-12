@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BRAIN, CODING, MEGACODE, GREETINGS, INTERESTS, cleanName, firstName, buildContext, buildSystemPrompt } from '../brain.js';
+import { BRAIN, CODING, MEGACODE, VOICE, GREETINGS, INTERESTS, cleanName, firstName, buildContext, buildSystemPrompt } from '../brain.js';
 import { APPS, APP_NAMES } from '../apps.js';
 
 test('new chats greet the person by name', () => {
@@ -76,4 +76,19 @@ test('with Auto, the context says what Auto picked', () => {
   const ctx = buildContext({ name: 'Ada' }, { model: '2.1', level: 'fast', auto: true });
   assert.match(ctx, /Model: they use Auto, which picked Amboola 2\.1, level Fast, for this message/);
   assert.match(BRAIN, /Auto, the third choice/);
+});
+
+test('a spoken message gets the Voice lessons: short, plain words that sound right', () => {
+  const who = { name: 'Ada', provider: 'google', interests: [], apps: [] };
+  const spoken = buildSystemPrompt(who, { voice: true, timeZone: 'UTC' });
+  assert.match(spoken.context, /How they talk to you: by voice, with the voice assistant/);
+  assert.ok(spoken.context.endsWith(VOICE), 'the lessons come with the context, not the cached brain');
+  assert.ok(!spoken.core.includes('## Voice'));
+  assert.match(VOICE, /No Markdown/);
+  assert.match(VOICE, /speech recognition/);
+  assert.match(VOICE, /it's in the chat/);
+  const typed = buildSystemPrompt(who, { timeZone: 'UTC' });
+  assert.ok(!typed.context.includes('## Voice'));
+  assert.doesNotMatch(typed.context, /How they talk to you/);
+  assert.match(BRAIN, /The voice assistant: the sound-wave button next to Send/);
 });

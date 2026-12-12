@@ -10,13 +10,14 @@ A chat app with a red and black look. You sign in, pick what you're interested i
 - **"What are you interested in?"** after you sign in: Reading, Planning and Discovering. Amboola uses your picks to suggest things to ask.
 - **A greeting with your name** on every new chat: *What's going on, Alex?* or *What's up, Alex?*
 - **Connect apps:** the picture button in the bottom-left corner (four tiles and a red plus). It opens a search of 29 apps, such as Gmail, Spotify, Notion and YouTube. Pick one, and the app's own sign-in page opens on the web. If you're already signed in there, it recognizes you, and you come back and tap *I've signed in*.
-- **Settings:** the gear next to it. For now it shows your usage: the **5-hour limit** and the **weekly limit**, with when each one resets.
+- **Settings:** the gear next to it. It shows your usage, the **5-hour limit** and the **weekly limit** with when each one resets, and the voice settings.
 - **A models button** under the message box: pick **Amboola 2.1** (quick and light), **Amboola 4.4** (the smartest) or **Auto**, which picks the model and how hard it thinks for each message. **Double-click a model** (or tap its level) to choose how hard it thinks: **Fast**, **Medium**, **High** or **MEGAcode**. See [Models and levels](#models-and-levels).
 - **Coding mode:** the *Mode* switch at the top of the sidebar, under *New chat*. Describe an app or a game and Amboola writes the whole thing. A finished web page gets a **Run** button: the game or app plays right in the chat, in a sealed box, and you can restart it, play it full screen or download it.
 - **Tests and fixes, like a coding agent:** in Coding mode the app tests every program Amboola writes or changes. A small test window opens at the top right and plays it for a few seconds (it types, clicks Start, presses keys and drags) while it watches for errors. When something breaks, the app sends Amboola a test report, and Amboola finds the cause and fixes it on its own, up to 2 times in a row; after that, a **Fix it** button does it. Problems while you play in **Run** show in a bar with **Fix it** too. Each fix counts as 1 message, even with MEGAcode.
 - **Edits:** to change a program, Amboola sends only the lines that change, and the app puts them into the newest version. Press **Changes** to see exactly what changed, or **Run** to play the new version.
 - **No freezing:** a loop in a program that never ends would freeze the whole app, so the app stops any loop that runs for over 3 seconds without a break, and reports its line so Amboola can fix it.
 - **Pictures:** ask Amboola to draw something, such as a poster, a logo, a birthday card or a wallpaper, and the picture appears right in the chat. There's no code to copy or paste: tap the picture to see it big, **Save** it as a PNG, **Share** it from a phone, or press **Code** to see how it was drawn. Amboola draws with code (SVG), so its pictures are illustrations, not photos.
+- **Voice assistant:** the sound-wave button next to Send. Talk, and Amboola answers out loud. The big red circle shows when it's listening, thinking and talking. Stop talking and it sends what you said; tap the circle to send sooner or to interrupt Amboola, and after it answers it listens again by itself. The whole conversation stays in the chat, where spoken messages have a small microphone. Every finished reply also has a **Listen** button. See [The voice assistant](#the-voice-assistant).
 - **10 chats at once:** start a new chat while others are still answering. Up to 10 chats can answer at the same time, and 5 of them can be coding (Coding mode or MEGAcode). A red dot in the chat list shows which ones are working, and a message pops up when an answer is ready in a chat you're not looking at.
 - Chat history, web search with sources, copy buttons, and a layout that works on phones. It can be added to a phone's home screen like an app.
 
@@ -24,8 +25,9 @@ A chat app with a red and black look. You sign in, pick what you're interested i
 ![Run: a game playing right in the chat](../media/amboola-ai-run.jpg)
 ![The test found a bug, Amboola fixed it with an edit, and the test passed](../media/amboola-ai-tests.jpg)
 ![A picture drawn in the chat, while 5 other chats are still answering](../media/amboola-ai-pictures.jpg)
+![The voice assistant: listening, and Amboola answering out loud](../media/amboola-ai-voice.jpg)
 
-*These pictures come from the demo mode (`AMBOOLA_FAKE_BRAIN=1`), so the game, its bug and its fix, and the sunset are small demos built into the server, not made by the AI.*
+*These pictures come from the demo mode (`AMBOOLA_FAKE_BRAIN=1`), so the game, its bug and its fix, the sunset and the spoken answer are small demos built into the server, not made by the AI.*
 
 ## How Amboola was taught
 
@@ -69,6 +71,17 @@ Double-click a model to pick its level. The level decides how much Amboola think
 - **The most capable model.** On Amboola 4.4, MEGAcode runs on Anthropic's most capable model open to everyone, which costs about twice as much per word as Amboola 4.4's own model. It needs an API account that keeps data for the standard 30 days (accounts with zero data retention can't use it). If it isn't available, MEGAcode uses Amboola 4.4's own model on its own. Set `AMBOOLA_MODEL_MEGACODE` in `.env` to pick another model, or to `off` to always use Amboola 4.4's own model.
 - **Cost.** A MEGAcode answer from Amboola 4.4 can be up to 128,000 tokens long, which costs about $5 with the most capable model at today's prices (about $2–3 with Amboola 4.4's own model). That's why it counts as 5 messages. Fixes after a test count as 1 message and run at the High level. To spend less, set `AMBOOLA_MAX_TOKENS` in `.env` (for example `32000`): it caps the length of every answer.
 - **Long requests.** MEGAcode can take about 10 minutes, and the answer streams the whole time. The server sends a small ping every 15 seconds so the connection stays open, but some hosts end every request after a fixed time (for example 5 minutes). If MEGAcode answers stop early online, check your host's request time limit, or lower `AMBOOLA_MAX_TOKENS`.
+
+## The voice assistant
+
+Press the sound-wave button next to Send and talk. Amboola hears you, answers out loud, and listens again, like a phone call. Everything you say and everything it answers is saved in the chat as usual.
+
+- **Talking:** the first time, the browser asks to use the microphone: allow it. Stop talking for a moment and Amboola sends what you said; tap the circle to send sooner. Tap it while Amboola talks (or thinks) to interrupt it and say something new. **Mute** pauses the microphone, **End** (or Escape) closes the voice screen.
+- **Short spoken answers:** a spoken message tells Amboola that the answer will be read aloud, so it answers in a few plain sentences without lists, links or emoji (the Voice lesson in `brain.js`). Code, pictures and tables still appear in the chat, and Amboola says that they're there. With Auto, a spoken message leans toward Fast, for a quicker answer.
+- **Listen** under any finished reply reads it aloud; press it again (or Escape) to stop. Code blocks and pictures are skipped.
+- **Settings, Voice:** Amboola's voice (the best one is picked by itself), the speed, the language you speak, *Keep listening* (after Amboola answers, it listens again by itself) and *Read every reply aloud* (also the replies to what you type). **Try the voice** plays a sample.
+- **Which browsers:** talking works in Chrome, Edge and Safari, on computers and phones, on `https://` pages or `localhost`. In Firefox the voice button stays hidden (Firefox can't turn speech into text yet), but **Listen** works. Chrome and Edge send your voice to Google's or Microsoft's speech service to turn it into text; Safari uses Apple's. The Amboola server only ever gets the text.
+- **Inside Claude** (as an artifact), Amboola uses Claude's own dictation and Claude's voices instead. Tap the circle each time you want to talk, because there the microphone only starts from a tap. Settings offers Claude's four voices.
 
 ## Run it on your computer
 
@@ -169,8 +182,9 @@ Nobody can promise an app goes viral, but these steps give it the best chance:
 
 | File | What it does |
 | --- | --- |
-| `brain.js` | Amboola's teaching: personality, skills, safety, the greetings, drawing pictures, and the coding playbook for Coding mode and MEGAcode |
-| `index.html`, `app.css`, `app.js` | The app: sign-in, interests, chats (10 at once), pictures, models and levels, Coding mode, Run, the tests and fixes, connect apps and settings |
+| `brain.js` | Amboola's teaching: personality, skills, safety, the greetings, drawing pictures, short spoken answers for the voice assistant, and the coding playbook for Coding mode and MEGAcode |
+| `index.html`, `app.css`, `app.js` | The app: sign-in, interests, chats (10 at once), pictures, models and levels, Coding mode, Run, the tests and fixes, the voice assistant, connect apps and settings |
+| `voice.js` | The voice assistant's ears and mouth (the browser's speech, or Claude's inside Claude), and the reader that turns a reply into plain sentences to say while it arrives |
 | `program.js` | Reads Amboola's edits and puts them into the newest version of a program |
 | `loopguard.js` | Stops a loop that never ends in a program being run or tested, so it can't freeze the app |
 | `apps.js` | The apps you can connect, with their icons and sign-in pages |

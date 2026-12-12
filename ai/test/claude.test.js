@@ -142,6 +142,22 @@ test('a model picked by hand never asks the quick model', async () => {
   assert.match(systemText(requests[0]), /Model they picked: Amboola 2\.1, level Medium/);
 });
 
+test('a spoken message asks Claude for a short spoken answer, and tells Auto it was spoken', async () => {
+  requests.length = 0;
+  await ask('Help me plan my week', { model: '4.4', level: 'medium', voice: true });
+  assert.equal(requests.length, 1);
+  assert.match(systemText(requests[0]), /How they talk to you: by voice, with the voice assistant/);
+  assert.match(systemText(requests[0]), /## Voice\n\nThey are talking to you with the voice assistant/);
+  requests.length = 0;
+  await ask('Help me plan my week', { model: '4.4', level: 'medium' });
+  assert.doesNotMatch(systemText(requests[0]), /## Voice/);
+  requests.length = 0;
+  await ask('Help me plan my week', { model: 'auto', voice: true });
+  assert.equal(requests.length, 2);
+  assert.match(requests[0].messages[0].content, /Spoken: yes, with the voice assistant/);
+  assert.match(systemText(requests[1]), /## Voice/);
+});
+
 // Last: after a failure the quick model rests for a minute.
 test('when the quick model fails, the words decide, and it rests a while', async () => {
   requests.length = 0;

@@ -11,6 +11,7 @@ import { renderMarkdown, escapeHtml, plural, NOT_APPLIED } from './markdown.js';
 import { programHistory, failedChanges, programTitle } from './program.js';
 import { guardLoops } from './loopguard.js';
 import { AUTO, pickInput, quickPick, guessPick, pickPrompt, readPick } from './auto.js';
+import { LANGUAGES, Feeder, browserEars, browserMouth, claudeEars, claudeMouth } from './voice.js';
 import { providerReady, preloadProviders, signInWith, PROVIDER_NAMES } from './auth.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -81,7 +82,7 @@ let profile = null; // { id, provider, demo, name, email, picture, interests, ap
 let chats = [];
 let localUsage = {};
 let serverUsage = null; // { record, limits } when the server is the brain
-let prefs = null; // { model: model id or 'auto', levels: { [model id]: level id }, mode: 'chat' | 'coding' }
+let prefs = null; // { model: model id or 'auto', levels: { [model id]: level id }, mode: 'chat' | 'coding', voice: {...} }
 
 function saveProfile() {
   const accounts = store.get('accounts', {});
@@ -114,10 +115,21 @@ function loadPrefs() {
   const saved = store.get(`prefs:${profile.id}`, null) || {};
   const levels = {};
   for (const m of MODELS) levels[m.id] = LEVELS.some((l) => l.id === saved.levels?.[m.id]) ? saved.levels[m.id] : CONFIG.defaultLevel;
+  const v = saved.voice || {};
   prefs = {
     model: saved.model === AUTO || isModel(saved.model) ? saved.model : CONFIG.defaultModel,
     levels,
     mode: saved.mode === 'coding' ? 'coding' : 'chat',
+    // The voice assistant (Settings, Voice): the voice that reads ('' picks the best one),
+    // its speed, the language you speak ('' automatic), whether it keeps listening after
+    // Amboola talks, and whether every reply is read aloud.
+    voice: {
+      name: typeof v.name === 'string' ? v.name.slice(0, 200) : '',
+      rate: Math.min(1.5, Math.max(0.75, Number(v.rate) || 1)),
+      lang: LANGUAGES.some(([tag]) => tag === v.lang) ? v.lang : '',
+      handsFree: v.handsFree !== false,
+      readAll: v.readAll === true,
+    },
   };
 }
 function savePrefs() { store.set(`prefs:${profile.id}`, prefs); }
@@ -193,6 +205,7 @@ function show(screen) {
 
 function toast(text) {
   const t = $('#toast');
+  toast.last = text;
   t.textContent = text;
   t.hidden = false;
   clearTimeout(toast.timer);
@@ -279,6 +292,8 @@ function completeSignIn({ provider, demo, id, name, email = '', picture = '' }) 
 }
 
 function signOut() {
+  closeTalk();
+  stopReading();
   for (const r of ui.running.values()) r.controller.abort();
   ui.running.clear();
   closeMenu(false);
@@ -378,6 +393,7 @@ function starters() {
 }
 
 function openChat(id) {
+  if (reader.chat && reader.chat.id !== id && !talk.open) stopReading();
   ui.currentId = id;
   const chat = currentChat();
   $('#chat-title').textContent = chat ? chat.title : '';
@@ -485,6 +501,7 @@ function aiInner(chat, m, i) {
   if (!live) {
     const acts = [];
     if (m.text) acts.push(`<button type="button" class="act" data-copy="${i}">${icon('i-copy')}<span>Copy</span></button>`);
+    if (m.text && canSpeak()) acts.push(listenButton(i, reader.reply === m));
     if (last) acts.push(`<button type="button" class="act" data-retry="${i}">${icon('i-retry')}<span>${m.status === 'error' ? 'Try again' : 'Retry'}</span></button>`);
     const tag = replyTag(m, i);
     if (acts.length || tag) html += `<div class="actions">${acts.join('')}${tag}</div>`;
@@ -497,7 +514,10 @@ function renderThread() {
   if (!chat) return;
   $('#thread').innerHTML = chat.messages.map((m, i) => {
     if (isReport(m)) return `<div class="msg report" data-i="${i}">${reportHtml(chat, m, i)}</div>`;
-    if (m.role === 'user') return `<div class="msg user"><div class="bubble">${escapeHtml(m.text)}</div></div>`;
+    if (m.role === 'user') {
+      const spoken = m.voice ? `<svg class="spoken" role="img" aria-label="Spoken"><use href="#i-mic"/></svg>` : '';
+      return `<div class="msg user"><div class="bubble">${spoken}${escapeHtml(m.text)}</div></div>`;
+    }
     return `<div class="msg ai" data-i="${i}">${icon('mark')}<div class="ai-body">${aiInner(chat, m, i)}</div></div>`;
   }).join('');
 }
@@ -620,9 +640,18 @@ function needsProgramCopy(chat) {
   return edits >= 3 || base < chat.messages.length - 24;
 }
 
-async function send(text) {
+// Sends a message in the open chat (a new chat when none is open). voice: it was spoken
+// with the voice assistant; onReply(chat, reply) hears about the reply as soon as it
+// exists. Returns the reply's promise, or null when the message can't be sent now (a
+// toast says why).
+function send(text, { voice = false, onReply = null } = {}) {
   text = String(text || '').trim();
-  if (!text || !profile || ui.running.has(ui.currentId) || !canStart() || !canAfford()) return;
+  if (!text || !profile) return null;
+  if (ui.running.has(ui.currentId)) {
+    if (voice) toast('Amboola is still answering in this chat. Wait for it to finish, then try again.');
+    return null;
+  }
+  if (!canStart() || !canAfford()) return null;
   let chat = currentChat();
   if (!chat) {
     const hadFocus = document.activeElement === $('#input');
@@ -632,11 +661,14 @@ async function send(text) {
     if (hadFocus) $('#input').focus();
   }
   const msg = { role: 'user', text };
+  if (voice) msg.voice = true;
   chat.messages.push(msg);
   if (isCoding(choice()) && needsProgramCopy(chat)) msg.program = programsOf(chat).current;
-  $('#input').value = '';
-  autoGrow();
-  await ask(chat);
+  if (!voice) {
+    $('#input').value = '';
+    autoGrow();
+  }
+  return ask(chat, { voice, onReply });
 }
 
 // Up to 10 chats can answer at the same time, and 5 of them can be coding
@@ -678,9 +710,11 @@ function canAfford(cost = costOf(choice()), quiet = false) {
 }
 
 // kind 'fix': Amboola answers a test report (see Tests), with the model and level
-// that wrote the program, and it counts as 1 message.
-async function ask(chat, { kind = 'chat', choice: c = choice() } = {}) {
+// that wrote the program, and it counts as 1 message. voice: the message was spoken,
+// so Amboola answers in a few plain sentences to be read aloud.
+async function ask(chat, { kind = 'chat', choice: c = choice(), voice = false, onReply = null } = {}) {
   const owner = profile;
+  if (voice) c = { ...c, voice: true };
   const reply = { role: 'assistant', text: '', status: 'thinking', ...c, startedAt: Date.now() };
   if (kind === 'fix') reply.fix = true;
   if (c.auto) reply.activity = 'Auto is picking a model';
@@ -694,6 +728,9 @@ async function ask(chat, { kind = 'chat', choice: c = choice() } = {}) {
   renderThread();
   scrollToBottom();
   syncComposer();
+  onReply?.(chat, reply);
+  // "Read every reply aloud" (Settings, Voice) reads it as it arrives.
+  if (!voice && kind === 'chat' && prefs.voice.readAll && canSpeak() && chat.id === ui.currentId) readReply(chat, reply, { live: true });
   const history = historyFor(chat);
   try {
     const b = await brain;
@@ -722,6 +759,7 @@ async function ask(chat, { kind = 'chat', choice: c = choice() } = {}) {
       renderUsage();
       if (!testing && chat.id !== ui.currentId && chats.includes(chat)) finishedElsewhere(chat, reply);
     }
+    replyChanged(reply);
   }
 }
 
@@ -851,6 +889,7 @@ async function askServer(history, chat, reply, signal, c, kind) {
     level: c.level,
     mode: c.mode,
     kind,
+    voice: c.voice === true,
     timeZone: TIME_ZONE,
     user: { id: profile.id, name: profile.name, provider: profile.provider, demo: profile.demo, interests: profile.interests, apps: profile.apps },
   };
@@ -928,6 +967,7 @@ function onServerEvent(evt, chat, reply) {
       break;
   }
   paintSoon(chat);
+  replyChanged(reply);
 }
 
 // What Auto picked for a reply: the model and level it answers with, and why.
@@ -942,8 +982,8 @@ function applyPick(reply, picked) {
 // answer, the words of the message decide. Stop, a missing OK and Claude's own limits
 // end the message instead, as they would end the answer itself.
 const PICK_STOPS = new Set(['cancelled', 'not_granted', 'rate_limited', 'sampling_disabled', 'session_expired', 'not_declared', 'capability_disabled']);
-async function artifactPick(sample, history, mode, signal) {
-  const input = pickInput(history, mode);
+async function artifactPick(sample, history, c, signal) {
+  const input = pickInput(history, c.mode, { voice: c.voice });
   const quick = quickPick(input);
   if (quick) return quick;
   if (typeof sample.json !== 'function') return guessPick(input);
@@ -964,9 +1004,10 @@ async function askArtifact(sample, history, chat, reply, signal, c, kind) {
   renderUsage();
   try {
     if (c.auto) {
-      c = { ...c, ...(await artifactPick(sample, history, c.mode, signal)) };
+      c = { ...c, ...(await artifactPick(sample, history, c, signal)) };
       applyPick(reply, c);
       paintSoon(chat);
+      replyChanged(reply);
     }
     const { core, coding, context } = buildSystemPrompt(brainProfile(), { webSearch: false, ...c, timeZone: TIME_ZONE });
     const input = [
@@ -984,6 +1025,7 @@ async function askArtifact(sample, history, chat, reply, signal, c, kind) {
         reply.text = text;
         reply.status = 'streaming';
         paintSoon(chat);
+        replyChanged(reply);
       },
     });
     if (result?.text) reply.text = result.text;
@@ -1013,6 +1055,7 @@ function syncComposer() {
   btn.setAttribute('aria-label', busy ? 'Stop' : 'Send');
   btn.disabled = !busy && (blocked || !$('#input').value.trim());
   $('#input').disabled = blocked && !busy;
+  $('#talk-btn').disabled = blocked && !busy;
 }
 
 // ---------- Usage limits ----------
@@ -1086,6 +1129,7 @@ function closeModal(m) {
 
 function openSettings() {
   renderMeters();
+  renderVoiceSettings();
   brain.then((b) => { $('#limits-claude').hidden = b.kind !== 'artifact'; });
   $('#account').innerHTML = `<div class="account">${avatarHtml()}<div><strong>${escapeHtml(profile.name)}</strong>` +
     `<small>Signed in with ${PROVIDER_NAMES[profile.provider] || 'demo'}${profile.demo ? ' (demo)' : ''}${profile.email ? ` · ${escapeHtml(profile.email)}` : ''}</small></div></div>` +
@@ -1893,6 +1937,566 @@ function setApp(id, connected) {
   toast(note);
 }
 
+// ---------- Voice: the voice assistant, Listen and reading replies aloud ----------
+// The sound-wave button next to Send opens the voice assistant: you talk, Amboola
+// answers out loud, and the conversation stays in the chat. Its ears and mouth come
+// from voice.js: Claude's own inside Claude (the dictation and tts capabilities), the
+// browser's everywhere else.
+const speech = { ears: null, mouth: null };
+const SILENCE_MS = 1300; // a pause this long ends what you're saying
+const IDLE_MS = 20000; // with nothing said for this long, it stops listening until a tap
+const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function loadSpeech() {
+  try {
+    if (window.claude?.use) {
+      const use = (name) => Promise.resolve(window.claude.use(name)).catch(() => null);
+      const [dictation, tts] = await Promise.all([use('dictation'), use('tts')]);
+      speech.ears = dictation ? claudeEars(dictation) : null;
+      speech.mouth = tts ? claudeMouth(tts) : null;
+    } else {
+      speech.ears = browserEars(window);
+      speech.mouth = browserMouth(window);
+    }
+  } catch { /* no voice here */ }
+  speech.mouth?.onLine(onLine);
+  syncVoiceUi();
+}
+
+const canSpeak = () => Boolean(speech.mouth && !speech.mouth.off);
+// The language they speak: the one picked in Settings, else the browser's (inside
+// Claude the viewer's own, so none is named).
+const earsLang = () => prefs.voice.lang || (speech.ears?.kind === 'claude' ? '' : navigator.language || 'en-US');
+const mouthOpts = () => ({ voice: prefs.voice.name, rate: prefs.voice.rate, lang: prefs.voice.lang || navigator.language || 'en-US' });
+const langName = (tag) => (LANGUAGES.find(([t]) => t === tag) || LANGUAGES.find(([t]) => t.split('-')[0] === String(tag).split('-')[0]) || [tag, tag])[1];
+const rateText = (r) => `${Number(r).toFixed(2).replace(/\.?0+$/, '')}×`;
+
+// The voice button shows where the app can hear you; Listen where it can speak.
+function syncVoiceUi() {
+  $('#talk-btn').hidden = !speech.ears;
+  if (profile && currentChat() && !$('#thread').hidden) renderThread();
+  if (!$('#settings-modal').hidden) renderVoiceSettings();
+}
+
+// ---------- Reading aloud ----------
+// One reply is read at a time: on the voice screen, with Listen, or with "Read every
+// reply aloud". A Feeder (voice.js) cuts it into lines while it arrives, so reading
+// starts after the first sentence.
+const reader = {
+  session: 0, reply: null, chat: null, live: false, onDone: null, feeder: null,
+  fed: false, pending: 0, out: 0, ids: new Map(), said: [], line: '', silent: false,
+};
+const replyLive = (m) => m.status === 'thinking' || m.status === 'streaming';
+
+// live: the reply is still arriving. onDone(reason) is called once it has all been
+// said ('completed') or reading ended early.
+function readReply(chat, reply, { live = false, onDone = null } = {}) {
+  stopReading();
+  Object.assign(reader, {
+    reply, chat, live, onDone, fed: false, pending: 0, out: 0, ids: new Map(), said: [], line: '',
+    feeder: new Feeder(speech.mouth?.group), silent: !canSpeak(),
+  });
+  syncListenButtons();
+  feedReader();
+}
+
+// Says the part of the reply that arrived since last time.
+function feedReader() {
+  const r = reader;
+  const reply = r.reply;
+  if (!reply || r.fed) return;
+  if (r.live && reply.status === 'stopped') { endReading('stopped'); return; } // Stop was pressed
+  const done = !r.live || !replyLive(reply);
+  const text = reply.status === 'error' ? [reply.text, reply.error || 'Something went wrong.'].filter(Boolean).join('\n\n') : reply.text || '';
+  const lines = r.feeder.feed(text, done);
+  if (done) r.fed = true;
+  if (lines.length) sayLines(lines);
+  else checkReadDone();
+}
+
+function sayLines(lines) {
+  const r = reader;
+  const session = r.session;
+  const first = r.out === 0;
+  const items = lines.map((text) => {
+    r.out += 1;
+    return { text, id: `line-${session}-${r.out}` };
+  });
+  for (const it of items) r.ids.set(it.id, it.text);
+  r.said.push(...lines);
+  if (r.silent) {
+    // No voice here: the voice screen shows the words instead.
+    r.line = r.said.join(' ');
+    if (talk.open && talk.reply === r.reply) { talk.shown = r.line; setTalk('speaking'); }
+    checkReadDone();
+    return;
+  }
+  r.pending += 1;
+  speech.mouth.say(items, { ...mouthOpts(), append: !first }).then(() => {
+    if (session !== reader.session) return;
+    reader.pending -= 1;
+    checkReadDone();
+  }, (e) => {
+    if (session !== reader.session) return;
+    reader.pending -= 1;
+    if (reader.silent) checkReadDone(); // already showing the words instead
+    else readFailed(e);
+  });
+}
+
+function checkReadDone() {
+  if (reader.reply && reader.fed && reader.pending <= 0) finishReading('completed');
+}
+
+const SPEAK_PROBLEMS = {
+  not_granted: "Reading aloud is switched off here, so Amboola's answers show as text.",
+  unavailable: "Amboola's voice isn't available right now, so its answers show as text.",
+  rate_limited: "Amboola's voice needs a short rest. The answer is in the chat.",
+  busy: "Amboola can't talk while you're dictating. The answer is in the chat.",
+  no_gesture: 'Tap Listen under the reply to hear it.',
+  upstream_error: "Amboola's voice stopped for a moment. The answer is in the chat.",
+};
+function readFailed(e) {
+  const code = e?.code || 'upstream_error';
+  if (code === 'stopped') { endReading(e?.reason || 'stopped'); return; } // the viewer stopped it
+  toast(SPEAK_PROBLEMS[code] || SPEAK_PROBLEMS.upstream_error);
+  if (code === 'not_granted' || code === 'unavailable') syncVoiceUi();
+  if (talk.open && talk.reply && talk.reply === reader.reply) {
+    // On the voice screen the answer shows as words instead.
+    reader.silent = true;
+    reader.line = reader.said.join(' ');
+    talk.shown = reader.line;
+    speech.mouth?.stop();
+    setTalk('speaking');
+    checkReadDone();
+    return;
+  }
+  endReading(code);
+}
+
+// All of it was said: onDone hears 'completed'.
+function finishReading(reason) {
+  const done = reader.onDone;
+  reader.session += 1;
+  Object.assign(reader, { reply: null, chat: null, onDone: null, feeder: null, pending: 0 });
+  syncListenButtons();
+  done?.(reason);
+}
+
+// Reading ended early: it stops, and onDone hears why.
+function endReading(reason) {
+  const done = reader.onDone;
+  stopReading();
+  done?.(reason);
+}
+
+// Stops reading aloud, whatever is being read.
+function stopReading() {
+  const reading = Boolean(reader.reply);
+  reader.session += 1;
+  Object.assign(reader, { reply: null, chat: null, onDone: null, feeder: null, pending: 0, line: '' });
+  if (reading || speech.mouth?.active()) speech.mouth?.stop();
+  if (reading) syncListenButtons();
+}
+
+// The mouth started saying a line: show it on the voice screen.
+function onLine(id) {
+  const text = reader.ids.get(id);
+  if (text === undefined) return; // a line of an earlier reading
+  reader.line = text;
+  if (!talk.open || !talk.reply || talk.reply !== reader.reply) return;
+  if (talk.state === 'speaking') paintTalk(); else setTalk('speaking');
+  bumpOrb();
+}
+
+// A reply changed (more text, Auto's pick, finished): read on, and update the voice screen.
+function replyChanged(reply) {
+  if (reader.reply === reply) feedReader();
+  if (talk.open && talk.reply === reply) paintTalk();
+}
+
+const listenButton = (i, on) => `<button type="button" class="act" data-listen="${i}" aria-pressed="${on}">` +
+  `${icon(on ? 'i-stop' : 'i-speaker')}<span>${on ? 'Stop' : 'Listen'}</span></button>`;
+function syncListenButtons() {
+  const chat = currentChat();
+  for (const b of $$('#thread [data-listen]')) {
+    const on = Boolean(chat && reader.reply && chat.messages[Number(b.dataset.listen)] === reader.reply);
+    if (b.getAttribute('aria-pressed') === String(on)) continue;
+    b.setAttribute('aria-pressed', String(on));
+    b.innerHTML = `${icon(on ? 'i-stop' : 'i-speaker')}<span>${on ? 'Stop' : 'Listen'}</span>`;
+  }
+  const trying = Boolean(voiceSample && reader.reply === voiceSample);
+  $('#voice-try').innerHTML = `${icon(trying ? 'i-stop' : 'i-speaker')}<span>${trying ? 'Stop' : 'Try the voice'}</span>`;
+}
+
+// Listen under a reply: reads it aloud, or stops.
+function listenTo(i) {
+  const chat = currentChat();
+  const m = chat?.messages[i];
+  if (!m?.text || !canSpeak()) return;
+  if (reader.reply === m) { stopReading(); return; }
+  speech.mouth.unlock?.();
+  readReply(chat, m);
+}
+
+// ---------- The voice screen ----------
+// Turns: listen until you pause, send what you said (as a spoken message, so Amboola
+// answers in a few plain sentences), read the answer aloud as it arrives, then listen
+// again. Inside Claude, dictation starts only from a tap, so there you tap to talk.
+const talk = {
+  open: false, state: 'ready', session: 0, heard: '', partial: '', sent: '', shown: '', reply: null,
+  muted: false, error: '', finishing: false, timer: 0, idleSince: 0, listenAt: 0, back: null,
+};
+const TALK_HINTS = {
+  ready: 'Tap the circle to talk',
+  starting: 'One moment…',
+  listening: 'Listening…',
+  sending: 'Got it',
+  thinking: 'Thinking…',
+  muted: 'Your microphone is off',
+};
+const EAR_PROBLEMS = {
+  blocked: () => (speech.ears?.kind === 'claude'
+    ? "Amboola can't hear you: dictation is switched off for this page. Switch it on in the page's Permissions menu, then tap the circle."
+    : "Amboola can't hear you: the microphone isn't allowed. Allow it for this page (the icon next to the address), then tap the circle."),
+  'no-mic': () => 'No microphone was found. Connect one, then tap the circle.',
+  network: () => "Couldn't turn your speech into text. Check your connection, then tap the circle to try again.",
+  language: () => "Listening doesn't work in the language picked in Settings. Pick another one, then tap the circle.",
+  busy: () => 'Listening is busy right now. Wait a moment, then tap the circle.',
+  unavailable: () => "Talking to Amboola isn't available here. You can still type.",
+  error: () => 'Something went wrong with listening. Tap the circle to try again.',
+};
+
+function talkLabel() {
+  const c = choice();
+  const parts = c.auto ? [AUTO_INFO.name] : [modelOf(c.model).name, levelOf(c.level).name];
+  if (c.mode === 'coding') parts.push('Coding');
+  return parts.join(' · ');
+}
+
+function openTalk() {
+  if (!profile || !speech.ears || talk.open) return;
+  closeMenu(false);
+  closeNav();
+  stopReading();
+  Object.assign(talk, {
+    open: true, muted: false, error: '', sent: '', shown: '', heard: '', partial: '', reply: null,
+    finishing: false, idleSince: Date.now(), back: document.activeElement,
+  });
+  $('#talk').hidden = false;
+  $('#app').inert = true;
+  $('#talk-model').textContent = talkLabel();
+  $('#talk-note').textContent = speech.ears.kind === 'claude' ? 'Claude turns your speech into text.' : 'Your browser turns your speech into text.';
+  speech.mouth?.unlock?.();
+  $('#talk-orb').focus({ preventScroll: true });
+  // A reply still arriving in this chat is read aloud first.
+  const chat = currentChat();
+  const last = chat?.messages[chat.messages.length - 1];
+  if (chat && ui.running.has(chat.id) && last?.role === 'assistant' && replyLive(last)) {
+    talk.reply = last;
+    setTalk('thinking');
+    readReply(chat, last, { live: true, onDone: afterTalkReply });
+    return;
+  }
+  listen(); // straight from the tap: Claude's dictation starts only from one
+}
+
+// Ends the voice chat. A reply still arriving keeps arriving in the chat.
+function closeTalk() {
+  if (!talk.open) return;
+  talk.open = false;
+  stopListening();
+  if (talk.reply && reader.reply === talk.reply) stopReading();
+  talk.reply = null;
+  $('#talk').hidden = true;
+  $('#app').inert = false;
+  const back = talk.back && document.contains(talk.back) && !$('#talk').contains(talk.back) ? talk.back : $('#input');
+  back?.focus?.({ preventScroll: true });
+  if (currentChat()) scrollToBottom();
+}
+
+function setTalk(state) {
+  talk.state = state;
+  paintTalk();
+}
+
+function listen() {
+  if (!talk.open || talk.muted || !speech.ears) return;
+  const session = ++talk.session;
+  clearTimeout(talk.timer);
+  Object.assign(talk, { heard: '', partial: '', error: '', shown: '', finishing: false, listenAt: Date.now() });
+  setTalk('starting');
+  let started;
+  try {
+    started = speech.ears.start({
+      lang: earsLang(),
+      onText: ({ final, partial }) => heardWords(session, final, partial),
+      onEnd: (reason) => listenEnded(session, reason),
+    });
+  } catch (e) {
+    started = Promise.reject(e);
+  }
+  Promise.resolve(started).then(() => {
+    if (session !== talk.session || talk.finishing) return;
+    if (talk.state === 'starting') setTalk('listening');
+    armTimer(session);
+  }, (e) => listenEnded(session, e?.code || 'error'));
+}
+
+// After a pause in what they say, their turn ends; with nothing said for a long while,
+// listening stops until a tap.
+function armTimer(session) {
+  clearTimeout(talk.timer);
+  const heard = Boolean(`${talk.heard}${talk.partial}`.trim());
+  talk.timer = setTimeout(() => {
+    if (session !== talk.session || !talk.open || talk.finishing) return;
+    if (heard) finishTurn(session);
+    else { stopListening(); setTalk('ready'); }
+  }, heard ? SILENCE_MS : IDLE_MS);
+}
+
+function stopListening() {
+  talk.session += 1;
+  clearTimeout(talk.timer);
+  talk.finishing = false;
+  speech.ears?.abort();
+}
+
+function heardWords(session, final, partial) {
+  if (session !== talk.session) return;
+  talk.heard = final;
+  talk.partial = partial;
+  if (talk.finishing) return; // the last words of a turn that is being sent
+  if (talk.state === 'starting') talk.state = 'listening';
+  talk.idleSince = Date.now();
+  bumpOrb();
+  paintTalk();
+  armTimer(session);
+}
+
+function listenEnded(session, reason) {
+  if (session !== talk.session || talk.finishing || !talk.open) return;
+  clearTimeout(talk.timer);
+  const said = `${talk.heard}${talk.partial}`.trim();
+  if (reason === 'done' || reason === 'silence') {
+    if (said) { finishTurn(session, true); return; }
+    // Nothing heard. Hands-free it keeps listening for a while, then waits for a tap.
+    if (speech.ears.handsFree && prefs.voice.handsFree && Date.now() - talk.idleSince < IDLE_MS) {
+      setTimeout(() => { if (session === talk.session && talk.open) listen(); }, Math.max(0, 800 - (Date.now() - talk.listenAt)));
+      return;
+    }
+    setTalk('ready');
+    return;
+  }
+  if (reason === 'cancelled') { setTalk('ready'); return; }
+  talk.error = (EAR_PROBLEMS[reason] || EAR_PROBLEMS.error)();
+  setTalk('blocked');
+}
+
+// They stopped talking (or tapped): send what they said.
+async function finishTurn(session, ended = false) {
+  if (session !== talk.session || talk.finishing || !talk.open) return;
+  talk.finishing = true;
+  clearTimeout(talk.timer);
+  setTalk('sending');
+  if (!ended) await Promise.race([speech.ears.stop(), delay(1500)]); // the last words arrive
+  if (session !== talk.session || !talk.open) return;
+  const text = `${talk.heard} ${talk.partial}`.replace(/\s+/g, ' ').trim();
+  talk.session += 1;
+  talk.heard = '';
+  talk.partial = '';
+  if (!text) { talk.finishing = false; setTalk('ready'); return; }
+  talk.sent = text;
+  setTalk('thinking');
+  toast.last = '';
+  const sent = send(text, {
+    voice: true,
+    onReply: (chat, reply) => {
+      talk.reply = reply;
+      readReply(chat, reply, { live: true, onDone: afterTalkReply });
+    },
+  });
+  if (!sent) { // a limit, say: the toast says which, and so does the voice screen
+    talk.finishing = false;
+    talk.sent = '';
+    talk.error = toast.last || "Couldn't send that. Tap the circle to try again.";
+    setTalk('blocked');
+  }
+}
+
+// Amboola finished saying its answer, or stopped.
+function afterTalkReply(reason) {
+  talk.reply = null;
+  talk.finishing = false;
+  if (!talk.open) return;
+  talk.idleSince = Date.now();
+  if (talk.muted) { setTalk('muted'); return; }
+  if (reason === 'completed' && !talk.shown && speech.ears.handsFree && prefs.voice.handsFree) {
+    const session = talk.session;
+    setTimeout(() => { if (talk.open && session === talk.session && !talk.reply) listen(); }, 250);
+    return;
+  }
+  setTalk('ready');
+}
+
+// Stops a reply that is still arriving.
+function stopAnswer(reply) {
+  if (!reply || !replyLive(reply)) return;
+  const chat = chats.find((c) => c.messages.includes(reply));
+  if (chat) ui.running.get(chat.id)?.controller.abort();
+}
+
+// The circle: talk, send now, or interrupt Amboola.
+function tapOrb() {
+  if (!talk.open) return;
+  switch (talk.state) {
+    case 'starting':
+    case 'listening':
+      if (`${talk.heard}${talk.partial}`.trim()) finishTurn(talk.session);
+      else { stopListening(); setTalk('ready'); }
+      return;
+    case 'sending':
+      return; // what they said is on its way
+    case 'thinking':
+    case 'speaking': {
+      // Interrupting stops the answer too (what arrived stays in the chat), so what
+      // they say next can be sent.
+      const reply = talk.reply;
+      talk.reply = null;
+      talk.finishing = false;
+      if (reply && reader.reply === reply) stopReading();
+      stopAnswer(reply);
+      listen(); // straight from the tap
+      return;
+    }
+    default: // ready, muted, blocked
+      talk.muted = false;
+      talk.idleSince = Date.now();
+      listen();
+  }
+}
+
+function toggleMute() {
+  talk.muted = !talk.muted;
+  if (talk.muted && ['starting', 'listening', 'ready', 'blocked'].includes(talk.state)) {
+    stopListening();
+    setTalk('muted');
+    return;
+  }
+  if (!talk.muted && talk.state === 'muted') {
+    talk.idleSince = Date.now();
+    listen();
+    return;
+  }
+  paintTalk();
+}
+
+function bumpOrb() {
+  const orb = $('#talk-orb');
+  orb.classList.remove('bump');
+  void orb.offsetWidth; // starts the animation again
+  orb.classList.add('bump');
+}
+
+function paintTalk() {
+  if (!talk.open) return;
+  const s = talk.state;
+  $('#talk').dataset.state = s;
+  let hint = TALK_HINTS[s] || '';
+  if (s === 'blocked') hint = talk.error;
+  if (s === 'thinking' && talk.reply && wasPicked(talk.reply)) hint = `Thinking · ${pickedName(talk.reply)}`;
+  $('#talk-hint').textContent = hint; // empty, it keeps its place, so nothing below jumps
+  const heard = `${talk.heard}${talk.partial}`.trim();
+  let tip = '';
+  if (s === 'listening' && heard) tip = 'Stop talking to send, or tap the circle.';
+  else if (s === 'speaking' || (s === 'thinking' && talk.reply)) tip = 'Tap the circle to interrupt.';
+  else if (s === 'ready' && !speech.ears?.handsFree) tip = 'Tap it each time you want to talk.';
+  $('#talk-tip').textContent = tip;
+  const you = $('#talk-you');
+  if (s === 'starting' || s === 'listening' || s === 'sending') {
+    you.innerHTML = `${escapeHtml(talk.heard)}${talk.partial ? ` <span class="guess">${escapeHtml(talk.partial)}</span>` : ''}`;
+    you.hidden = !heard;
+  } else {
+    you.textContent = s === 'thinking' || s === 'speaking' ? talk.sent : '';
+    you.hidden = !you.textContent;
+  }
+  const said = s === 'speaking' ? reader.line : s === 'ready' ? talk.shown : '';
+  $('#talk-said').textContent = said;
+  $('#talk-said').hidden = !said;
+  $('#talk-orb').setAttribute('aria-label', {
+    starting: 'Send now', listening: 'Send now', sending: 'Sending', thinking: 'Interrupt Amboola', speaking: 'Interrupt Amboola',
+  }[s] || 'Start talking');
+  const mute = $('#talk-mute');
+  mute.hidden = !speech.ears?.handsFree;
+  mute.setAttribute('aria-pressed', String(talk.muted));
+  mute.innerHTML = `${icon(talk.muted ? 'i-mic-off' : 'i-mic')}<span>${talk.muted ? 'Unmute' : 'Mute'}</span>`;
+}
+
+// ---------- Voice settings ----------
+async function renderVoiceSettings() {
+  const box = $('#voice-settings');
+  const any = Boolean(speech.ears || canSpeak());
+  box.hidden = !any || !prefs;
+  if (box.hidden) return;
+  const v = prefs.voice;
+  const inClaude = speech.ears?.kind === 'claude' || speech.mouth?.kind === 'claude';
+  $('#voice-about').textContent = inClaude
+    ? 'Here inside Claude, Claude turns your speech into text and reads answers aloud in a Claude voice.'
+    : 'Your browser turns your speech into text and reads answers aloud. Chrome and Edge use their online speech services to turn speech into text.';
+  for (const id of ['#voice-pick-row', '#voice-rate-row', '#voice-readall-row', '#voice-try']) $(id).hidden = !canSpeak();
+  $('#voice-hands-row').hidden = !speech.ears?.handsFree;
+  $('#voice-rate').value = String(v.rate);
+  $('#voice-rate-out').textContent = rateText(v.rate);
+  $('#voice-hands').checked = v.handsFree;
+  $('#voice-readall').checked = v.readAll;
+  const auto = speech.ears?.kind === 'claude' ? 'Automatic: your language' : `Automatic: ${langName(navigator.language || 'en-US')}`;
+  $('#voice-lang').innerHTML = `<option value="">${escapeHtml(auto)}</option>` +
+    LANGUAGES.map(([tag, name]) => `<option value="${tag}"${tag === v.lang ? ' selected' : ''}>${escapeHtml(name)}</option>`).join('');
+  if (!canSpeak()) return;
+  const n = (renderVoiceSettings.n || 0) + 1;
+  renderVoiceSettings.n = n;
+  const list = await speech.mouth.voices(mouthOpts().lang);
+  if ($('#settings-modal').hidden || n !== renderVoiceSettings.n) return; // closed, or drawn again since
+  const first = speech.mouth.kind === 'claude' ? 'Your Claude voice' : 'Automatic: the best one';
+  $('#voice-pick').innerHTML = `<option value="">${first}</option>` +
+    list.map((x) => `<option value="${escapeHtml(x.id)}"${x.id === v.name ? ' selected' : ''}>${escapeHtml(x.name)}</option>`).join('');
+}
+
+// The Try button reads this, in the voice picked.
+let voiceSample = null;
+function tryVoice() {
+  if (!canSpeak()) return;
+  if (voiceSample && reader.reply === voiceSample) { stopReading(); return; }
+  voiceSample = { role: 'assistant', status: 'done', text: `Hi ${firstName(profile.name)}! This is how I sound when I read my answers to you.` };
+  speech.mouth.unlock?.();
+  readReply(null, voiceSample);
+}
+
+function bindVoiceSettings() {
+  const save = () => { if (profile) savePrefs(); };
+  $('#voice-pick').addEventListener('change', (e) => {
+    prefs.voice.name = e.target.value;
+    save();
+  });
+  $('#voice-rate').addEventListener('input', (e) => {
+    prefs.voice.rate = Math.min(1.5, Math.max(0.75, Number(e.target.value) || 1));
+    $('#voice-rate-out').textContent = rateText(prefs.voice.rate);
+  });
+  $('#voice-rate').addEventListener('change', () => {
+    save();
+    speech.mouth?.setRate?.(prefs.voice.rate); // Claude's voice changes speed while it reads
+  });
+  $('#voice-lang').addEventListener('change', (e) => {
+    prefs.voice.lang = e.target.value;
+    if (speech.mouth?.kind === 'browser') prefs.voice.name = ''; // the browser's voices go with the language
+    save();
+    renderVoiceSettings();
+  });
+  $('#voice-hands').addEventListener('change', (e) => { prefs.voice.handsFree = e.target.checked; save(); });
+  $('#voice-readall').addEventListener('change', (e) => { prefs.voice.readAll = e.target.checked; save(); });
+  $('#voice-try').addEventListener('click', tryVoice);
+}
+
 // ---------- Navigation (phones) ----------
 const openNav = () => $('#app').classList.add('nav-open');
 const closeNav = () => $('#app').classList.remove('nav-open');
@@ -2054,6 +2658,8 @@ function bindApp() {
     if (why) { toast(autoSentence(currentChat().messages[Number(why.dataset.auto)])); return; }
     const copy = e.target.closest('[data-copy]');
     if (copy) { copyText(currentChat().messages[Number(copy.dataset.copy)].text, copy); return; }
+    const listen = e.target.closest('[data-listen]');
+    if (listen) { listenTo(Number(listen.dataset.listen)); return; }
     if (e.target.closest('[data-retry]')) retry();
   });
   $('#nav-open').addEventListener('click', openNav);
@@ -2087,12 +2693,28 @@ function bindApp() {
     const off = e.target.closest('[data-disconnect]');
     if (off) setApp(off.dataset.disconnect, false);
   });
+  $('#talk-btn').addEventListener('click', openTalk);
+  $('#talk-orb').addEventListener('click', tapOrb);
+  $('#talk-mute').addEventListener('click', toggleMute);
+  $('#talk-end').addEventListener('click', closeTalk);
+  bindVoiceSettings();
+  // Escape closes what's open. Escapes the app uses are claimed (preventDefault), so
+  // inside Claude they don't also stop Claude's voice; any other Escape stops reading.
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    if (!$('#model-menu').hidden) { closeMenu(true); return; }
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (talk.open) { e.preventDefault(); closeTalk(); return; }
+    if (!$('#model-menu').hidden) { e.preventDefault(); closeMenu(true); return; }
     const open = $$('.modal').find((m) => !m.hidden);
-    if (open) closeModal(open);
-    else closeNav();
+    if (open) { e.preventDefault(); closeModal(open); return; }
+    if ($('#app').classList.contains('nav-open')) { e.preventDefault(); closeNav(); return; }
+    if (reader.reply && speech.mouth?.kind !== 'claude') stopReading(); // Claude stops its own voice
+  });
+  // A hidden tab can't listen: it waits for a tap when you come back.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && talk.open && (talk.state === 'starting' || talk.state === 'listening')) {
+      stopListening();
+      setTalk('ready');
+    }
   });
 }
 
@@ -2102,6 +2724,7 @@ function boot() {
   initInterests();
   bindApp();
   preloadProviders();
+  loadSpeech();
   const id = store.get('session', null);
   profile = id ? store.get('accounts', {})[id] || null : null;
   if (!profile) { show('signin'); return; }

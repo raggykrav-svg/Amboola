@@ -7,7 +7,9 @@
 // model. When that can't answer, guessPick picks from the words of the message.
 //
 // Auto never picks MEGAcode: it counts as 5 messages and can take about 10 minutes,
-// so people pick it themselves. The app and the server both use this file.
+// so people pick it themselves. A message spoken with the voice assistant leans toward
+// Fast, because a quick answer matters more in a conversation. The app and the server
+// both use this file.
 
 export const AUTO = 'auto';
 export const AUTO_MODELS = ['2.1', '4.4'];
@@ -49,8 +51,9 @@ const tail = (text, max) => (text.length > max ? `…${text.slice(-max).trimStar
 const PROGRAM_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*(html?|edit)\b|<!doctype html/im;
 
 // What the picker reads from a chat: messages are { role, content } (the newest one
-// is the person's), mode is 'chat' or 'coding'.
-export function pickInput(messages, mode) {
+// is the person's), mode is 'chat' or 'coding', and voice is true when they spoke the
+// message with the voice assistant (then a quick answer matters more).
+export function pickInput(messages, mode, { voice = false } = {}) {
   const list = Array.isArray(messages) ? messages.filter((m) => m && typeof m.content === 'string') : [];
   const last = list[list.length - 1];
   const raw = last?.role === 'user' ? last.content : '';
@@ -67,6 +70,7 @@ export function pickInput(messages, mode) {
     before: before === null ? '' : head(squeeze(before), 300),
     reply: reply === null ? '' : tail(squeeze(reply), 400),
     program: list.some((m) => PROGRAM_RE.test(m.content)),
+    voice: voice === true,
   };
 }
 
@@ -117,6 +121,8 @@ export function guessPick(input = {}) {
   if (HARD_RE.test(words) || /[∫∑√]/.test(input.text || '')) return pick('4.4', 'high', 'a hard question');
   if (PICTURE_RE.test(words)) return pick('4.4', 'medium', 'a picture');
   if (count <= 12 && SIMPLE_RE.test(words)) return pick('2.1', 'fast', 'a quick question');
+  // Spoken with the voice assistant: a quick answer matters more, so Fast.
+  if (input.voice) return pick('4.4', 'fast', 'a spoken question');
   return pick('4.4', 'medium', 'an everyday question');
 }
 
@@ -145,11 +151,12 @@ How to pick:
 - Pick the lightest choice that will still give an excellent answer. When you're unsure between two, pick the stronger one.
 - In Coding mode, writing a whole new app, game or website is "4.4" with "high"; changing or fixing a program that is already in the chat is usually "4.4" with "medium" ("high" for a big change); a quick question about code can be "medium".
 - A short message like "yes", "go on" or "do it" continues the chat: pick for what it asks Amboola to do next.
-- If the person asks for a model or a level, pick that one.
+- If the person asks for a model or a level, pick that one.${input.voice ? `
+- They are talking with the voice assistant, and the answer is read aloud, so a quick answer matters more than usual: pick "fast" whenever it will still give a good answer.` : ''}
 
 Answer with only JSON, like {"model": "4.4", "level": "medium", "why": "a question about history"}. "why" is a few lowercase words that say what the message is.
 
-Mode: ${input.mode === 'coding' ? 'Coding' : 'Chat'}
+Mode: ${input.mode === 'coding' ? 'Coding' : 'Chat'}${input.voice ? '\nSpoken: yes, with the voice assistant' : ''}
 ${earlier}
 
 The person's newest message:

@@ -87,3 +87,18 @@ test('only a real pick is accepted from the quick AI', () => {
     assert.equal(readPick(bad), null, String(bad));
   }
 });
+
+test('a spoken message leans toward Fast, but a hard one still gets High', () => {
+  const spoken = (text) => pickInput([{ role: 'user', content: text }], 'chat', { voice: true });
+  assert.equal(spoken('Help me plan my week').voice, true);
+  assert.equal(one('Help me plan my week').voice, false);
+  assert.equal(pickInput([{ role: 'user', content: 'hi' }], 'chat', { voice: 'yes' }).voice, false);
+  assert.deepEqual(guessPick(spoken('Help me plan my week')), { model: '4.4', level: 'fast', why: 'a spoken question' });
+  assert.deepEqual(guessPick(one('Help me plan my week')), { model: '4.4', level: 'medium', why: 'an everyday question' });
+  assert.equal(guessPick(spoken('Prove that there are infinitely many primes')).level, 'high');
+  assert.equal(guessPick(spoken('what is the capital of France')).model, '2.1');
+  const prompt = pickPrompt(spoken('Help me plan my week'));
+  assert.match(prompt, /Mode: Chat\nSpoken: yes, with the voice assistant/);
+  assert.match(prompt, /pick "fast" whenever it will still give a good answer/);
+  assert.doesNotMatch(pickPrompt(one('Help me plan my week')), /Spoken|voice assistant/);
+});

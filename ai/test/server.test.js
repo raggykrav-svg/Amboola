@@ -151,6 +151,15 @@ test('asking for a picture gets one drawn in SVG', async () => {
   assert.match(text, /<\/svg>\n```/);
 });
 
+test('a spoken message gets a short reply in plain words', async () => {
+  const res = await chat('demo.voice01', { voice: true });
+  assert.equal(res.status, 200);
+  const text = events(await res.text()).filter((e) => e.type === 'text').map((e) => e.text).join('');
+  assert.match(text, /^Demo reply\. /);
+  assert.match(text, /You said: Plan my week\./);
+  assert.doesNotMatch(text, /[*`#_]/);
+});
+
 test('bad requests are refused', async () => {
   assert.equal((await chat('x')).status, 400);
   assert.equal((await chat('demo.bad001', { messages: [{ role: 'assistant', content: 'hi' }] })).status, 400);

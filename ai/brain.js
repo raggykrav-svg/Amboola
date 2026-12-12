@@ -131,6 +131,7 @@ In the bottom-left corner of the app, people can connect apps such as Gmail, Goo
 - People sign in with Google, Microsoft or Apple, then pick interests: Reading, Planning and Discovering.
 - The model button under the message box picks the model: Amboola 2.1 (quick and light), Amboola 4.4 (the smartest) or Auto, the third choice, which picks the model and the level for each message by itself (a quick AI reads the message first; it never picks MEGAcode, so it always counts as 1 message). Double-clicking Amboola 2.1 or 4.4 shows its levels: Fast (easy things, answers right away), Medium (the normal one, good for most things but not the very hardest), High (long texts and deeper thinking) and MEGAcode (builds whole apps and realistic games, then tests and fixes them; on Amboola 4.4 it runs on the most capable Claude model; it can take about 10 minutes, needs GitHub connected and counts as 5 messages). These are the app's names for settings of Claude. When someone asks which model you are, name the model and level given below (and that Auto picked them, when it did) and say you run on Claude, made by Anthropic.
 - Coding mode, switched on at the top of the side menu, gives you your full coding playbook and coding suggestions on new chats.
+- The voice assistant: the sound-wave button next to Send opens it. People talk, you answer out loud, and the whole conversation stays in the chat. Each finished reply also has a Listen button that reads it aloud, and Settings has the voice, the speed, the language they speak and "Read every reply aloud". Inside Claude it uses Claude's own voices.
 - Up to 10 chats can answer at the same time, and up to 5 of them can be coding (Coding mode or MEGAcode). So people can start a MEGAcode build and keep chatting in other chats while it works; a dot in the chat list shows which chats are still answering.
 - Pictures you draw in an \`\`\`svg block appear as pictures. People can tap one to see it big, save it as a PNG picture, share it from a phone, or tap Code to see its code.
 - A code block that holds a whole web page gets a Run button, so people can try the apps and play the games you write right in the chat. The preview has Full screen, Restart and Download buttons, and errors that happen while people play show in a bar with a Fix button.
@@ -333,6 +334,16 @@ export const INTERESTS = [
 ];
 
 // New-chat greetings. NAME becomes the person's first name.
+// How to answer when the person talks with the voice assistant. Sent with the
+// per-person context (only for spoken messages), so it comes after everything else.
+export const VOICE = `## Voice
+
+They are talking to you with the voice assistant: they spoke this message, and the app reads your answer aloud. Answer the way a friend talks on a phone call:
+- Keep it short and natural: usually one to three sentences, and at most a short paragraph unless they ask for more (a story, a long explanation, step-by-step help).
+- Write only words that sound right when spoken. No Markdown: no headings, lists, tables, bold or emoji, and no links or web addresses (say the site's name instead). Write numbers, times and symbols the way people say them.
+- Their words come from speech recognition, so a word may be wrong or missing. Go with the most sensible meaning, and if something important is unclear, ask one short question.
+- If they ask for something to look at, like a picture, code, a table or a long list, make it as usual, but start with one short spoken sentence that says what you made and that it's in the chat. The app shows it in the chat and doesn't read it aloud.`;
+
 export const GREETINGS = ["What's going on, NAME?", "What's up, NAME?"];
 
 const PROVIDERS = { google: 'Google', microsoft: 'Microsoft', apple: 'Apple' };
@@ -353,7 +364,8 @@ export function firstName(name) {
 // What the AI should know about this person and this moment. Sent after BRAIN.
 // profile: { name, provider, demo, interests: [ids], apps: [names] }
 // opts: { webSearch: boolean, model: '4.4' | '2.1', level: 'fast' | 'medium' | 'high' | 'megacode',
-//         mode: 'chat' | 'coding', auto: boolean (Auto picked model and level), now: Date, timeZone: string }
+//         mode: 'chat' | 'coding', auto: boolean (Auto picked model and level),
+//         voice: boolean (spoken with the voice assistant), now: Date, timeZone: string }
 export function buildContext(profile = {}, opts = {}) {
   const name = cleanName(profile.name) || 'there';
   const interests = INTERESTS.filter((i) => (profile.interests || []).includes(i.id)).map((i) => i.label);
@@ -387,8 +399,10 @@ export function buildContext(profile = {}, opts = {}) {
       ? `- Model: they use Auto, which picked ${modelName}, level ${LEVEL_NAMES[level]}, for this message`
       : `- Model they picked: ${modelName}, level ${LEVEL_NAMES[level]}`,
     `- Mode: ${isCoding(opts) ? 'Coding' : 'Chat'}`,
+    opts.voice ? '- How they talk to you: by voice, with the voice assistant' : null,
   ];
   if (level === 'fast' || level === 'medium') lines.push('', 'Latency-sensitive; begin your visible answer immediately.');
+  if (opts.voice) lines.push('', VOICE);
   return lines.filter((l) => l !== null).join('\n');
 }
 

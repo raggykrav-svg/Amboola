@@ -185,13 +185,15 @@ function cleanUser(u) {
 }
 
 // The model, level and mode a chat message asked for, with safe defaults. With Auto
-// (model 'auto') the model and level are picked later, by pickFor.
+// (model 'auto') the model and level are picked later, by pickFor. voice: the person
+// spoke the message with the voice assistant, so the answer will be read aloud.
 function cleanChoice(body) {
   const mode = body.mode === 'coding' ? 'coding' : 'chat';
-  if (body.model === AUTO) return { model: AUTO, level: AUTO, mode, auto: true };
+  const voice = body.voice === true;
+  if (body.model === AUTO) return { model: AUTO, level: AUTO, mode, auto: true, voice };
   const model = MODEL_IDS.includes(body.model) ? body.model : CONFIG.defaultModel;
   const level = Object.hasOwn(LEVELS, body.level) ? body.level : (body.deep === true ? 'high' : CONFIG.defaultLevel);
-  return { model, level, mode };
+  return { model, level, mode, voice };
 }
 
 // Messages can hold whole programs (MEGAcode writes very long ones), so each may be
@@ -352,8 +354,8 @@ const AUTO_AI = env.AMBOOLA_AUTO_AI !== 'off' && !FAKE;
 const AUTO_WAIT_MS = 5000;
 let autoDownUntil = 0;
 
-async function pickFor(messages, mode, signal) {
-  const input = pickInput(messages, mode);
+async function pickFor(messages, choice, signal) {
+  const input = pickInput(messages, choice.mode, { voice: choice.voice });
   const quick = quickPick(input);
   if (quick || !AUTO_AI || Date.now() < autoDownUntil) return quick || guessPick(input);
   try {
@@ -607,6 +609,17 @@ A red sunset over the mountains, with the sun shining on a lake. Want it at nigh
     }
     return { stopReason: 'end_turn' };
   }
+  if (choice.voice) {
+    // Spoken with the voice assistant: a short reply in plain words, as Amboola would say it.
+    await sleep(500, signal);
+    const reply = `Demo reply. This copy of Amboola is running in demo mode, so this answer is canned and no AI was asked. You said: ${asked.replace(/[.!?]+$/, '')}. Start the server without the demo setting, and I'll answer you for real, ${firstName(user.name)}.`;
+    for (const chunk of reply.match(/[\s\S]{1,8}/g)) {
+      if (signal.aborted) throw new Error('aborted');
+      out(chunk);
+      await sleep(14, signal);
+    }
+    return { stopReason: 'end_turn' };
+  }
   const searching = /search|news|today|latest|weather/i.test(asked);
   if (searching) {
     send({ type: 'status', status: 'searching', query: asked.slice(0, 60) });
@@ -755,7 +768,7 @@ async function handleChat(req, res) {
 
   try {
     if (choice.auto) {
-      Object.assign(choice, await pickFor(messages, choice.mode, abort.signal));
+      Object.assign(choice, await pickFor(messages, choice, abort.signal));
       send({ type: 'auto', model: choice.model, level: choice.level, why: choice.why });
     }
     const system = buildSystemPrompt(user, { webSearch: WEB_SEARCH, ...choice, timeZone: body.timeZone });
