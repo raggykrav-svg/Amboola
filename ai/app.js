@@ -2497,6 +2497,88 @@ function bindVoiceSettings() {
   $('#voice-try').addEventListener('click', tryVoice);
 }
 
+// ---------- Download the app ----------
+// Amboola installs like an app (on the home screen, the dock or the Start menu) from
+// browsers that can: Chrome, Edge, Samsung Internet, Safari on iPhone, iPad and Mac.
+// The installed app opens even without internet; answers still need its brain.
+const install = { prompt: null, done: false };
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault(); // the Download button asks instead, when they want it
+  install.prompt = e;
+  if (!$('#install-modal').hidden) renderInstall();
+});
+addEventListener('appinstalled', () => {
+  install.prompt = null;
+  install.done = true;
+  if (!$('#install-modal').hidden) renderInstall();
+  toast('Amboola is installed. Open it like any other app.');
+});
+
+function deviceKind() {
+  const ua = navigator.userAgent;
+  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios) return /CriOS|FxiOS|EdgiOS/.test(ua) ? 'ios-other' : 'ios';
+  if (/Android/.test(ua)) return /Firefox/.test(ua) ? 'android-firefox' : 'android';
+  if (/Firefox/.test(ua)) return 'firefox';
+  if (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg\//.test(ua)) return 'mac-safari';
+  return 'desktop';
+}
+
+const steps = (list) => `<ol class="install-steps">${list.map((s) => `<li>${s}</li>`).join('')}</ol>`;
+
+async function renderInstall() {
+  const box = $('#install-body');
+  const b = await brain;
+  let html = '<div class="install-hero"><img src="icons/icon-192.png" alt="" width="64" height="64"><div><strong>Amboola AI</strong>' +
+    '<small>On your phone, tablet or computer, with its own icon and window.</small></div></div>';
+  if (b.kind === 'artifact') {
+    html += '<p>Here inside Claude, Claude can install this page as an app for Mac, Windows or Linux. Use Claude\'s menu for this page to install it. That app thinks with Claude, so it answers for real.</p>';
+  } else if (standalone() || install.done) {
+    html += `<p class="install-ok">${icon('i-check')}<span>Amboola is installed on this device. Open it from your home screen, dock or Start menu.</span></p>`;
+  } else if (install.prompt) {
+    html += '<button class="primary wide install-go" type="button" id="install-go">' + `${icon('i-download')}<span>Install Amboola</span></button>` +
+      '<p class="fine">It takes a few seconds and doesn\'t need an app store.</p>';
+  } else {
+    const kind = deviceKind();
+    html += {
+      ios: steps([`Tap the Share button ${icon('i-share-ios')} at the bottom of Safari (on iPad, at the top).`, 'Scroll down and tap <strong>Add to Home Screen</strong>.', 'Tap <strong>Add</strong>. Amboola is now on your home screen.']),
+      'ios-other': steps([`Tap the Share button ${icon('i-share-ios')} next to the address.`, 'Tap <strong>Add to Home Screen</strong>. (If you don\'t see it, open this page in Safari.)', 'Tap <strong>Add</strong>.']),
+      android: steps(['Tap your browser\'s menu <strong>⋮</strong> at the top right.', 'Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.', 'Tap <strong>Install</strong>.']),
+      'android-firefox': steps(['Tap Firefox\'s menu <strong>⋮</strong>.', 'Tap <strong>Install</strong> or <strong>Add to Home screen</strong>.']),
+      'mac-safari': steps(['In the menu bar, click <strong>File</strong>.', 'Click <strong>Add to Dock</strong>, then <strong>Add</strong>.']),
+      firefox: '<p>Firefox on computers can\'t install apps. Open this page in <strong>Chrome</strong> or <strong>Edge</strong>, then press Download the app again.</p>',
+      desktop: steps(['Click the install icon at the right end of the address bar, or open the browser\'s menu <strong>⋮</strong>.', 'Choose <strong>Install Amboola AI</strong> (in Chrome it may be under <strong>Cast, save and share</strong>; in Edge under <strong>Apps</strong>).', 'Click <strong>Install</strong>.']),
+    }[kind];
+  }
+  if (b.kind === 'none') {
+    html += '<p class="install-note">This copy of Amboola has no server, so the installed app will also say its brain isn\'t switched on. To get answers, install it from a page that runs the Amboola server (see <strong>Run it</strong> in the README), or use Amboola inside Claude.</p>';
+  } else if (b.kind === 'server') {
+    html += '<p class="install-note">The app opens even without internet, but Amboola needs the internet to answer.</p>';
+  }
+  box.innerHTML = html;
+  $('#install-go')?.addEventListener('click', async () => {
+    const p = install.prompt;
+    if (!p) return;
+    install.prompt = null;
+    p.prompt();
+    const { outcome } = await p.userChoice.catch(() => ({ outcome: 'dismissed' }));
+    if (outcome === 'accepted') install.done = true;
+    renderInstall();
+  });
+}
+
+function openInstall() {
+  renderInstall();
+  openModal('install-modal');
+}
+
+// The saved copy that lets the installed app open offline. Not inside Claude, not from a file.
+function registerWorker() {
+  if (!('serviceWorker' in navigator) || window.claude?.use || !window.isSecureContext || !/^https?:$/.test(location.protocol)) return;
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* still works, just not offline */ }));
+}
+
 // ---------- Navigation (phones) ----------
 const openNav = () => $('#app').classList.add('nav-open');
 const closeNav = () => $('#app').classList.remove('nav-open');
@@ -2667,6 +2749,8 @@ function bindApp() {
   $('#scrim').addEventListener('click', closeNav);
   $('#open-apps').addEventListener('click', () => openApps());
   $('#open-settings').addEventListener('click', openSettings);
+  $('#open-install').addEventListener('click', openInstall);
+  $('#settings-install')?.addEventListener('click', () => { closeModal($('#settings-modal')); openInstall(); });
   $('#limit-more').addEventListener('click', openSettings);
 
   for (const m of $$('.modal')) {
@@ -2725,6 +2809,8 @@ function boot() {
   bindApp();
   preloadProviders();
   loadSpeech();
+  registerWorker();
+  $('#open-install').hidden = standalone();
   const id = store.get('session', null);
   profile = id ? store.get('accounts', {})[id] || null : null;
   if (!profile) { show('signin'); return; }

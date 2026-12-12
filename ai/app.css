@@ -618,3 +618,18 @@ button.reply-tag:hover { color: var(--ink); background: var(--panel-2); }
   .orb-bars i { transform: scaleY(.6); }
   * { transition: none !important; }
 }
+
+/* ---------- Download the app ---------- */
+.install-body { display: grid; gap: 14px; }
+.install-hero { display: flex; align-items: center; gap: 14px; }
+.install-hero img { border-radius: 16px; box-shadow: 0 6px 24px rgba(230, 30, 50, .25); }
+.install-hero strong { display: block; font: 700 18px var(--display); }
+.install-hero small { display: block; color: var(--muted); line-height: 1.4; }
+.install-go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; }
+.install-go svg { width: 20px; height: 20px; }
+.install-steps { margin: 0; padding-left: 22px; display: grid; gap: 10px; line-height: 1.5; }
+.install-steps svg { width: 18px; height: 18px; vertical-align: -3px; color: #4ea1ff; }
+.install-ok { display: flex; gap: 10px; align-items: flex-start; margin: 0; }
+.install-ok svg { width: 20px; height: 20px; flex: none; color: #4cd07d; margin-top: 2px; }
+.install-note { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line-2); color: var(--muted); font-size: 14px; line-height: 1.5; }
+#settings-install { margin-top: 4px; }

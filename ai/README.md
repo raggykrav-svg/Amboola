@@ -17,6 +17,7 @@ A chat app with a red and black look. You sign in, pick what you're interested i
 - **Edits:** to change a program, Amboola sends only the lines that change, and the app puts them into the newest version. Press **Changes** to see exactly what changed, or **Run** to play the new version.
 - **No freezing:** a loop in a program that never ends would freeze the whole app, so the app stops any loop that runs for over 3 seconds without a break, and reports its line so Amboola can fix it.
 - **Pictures:** ask Amboola to draw something, such as a poster, a logo, a birthday card or a wallpaper, and the picture appears right in the chat. There's no code to copy or paste: tap the picture to see it big, **Save** it as a PNG, **Share** it from a phone, or press **Code** to see how it was drawn. Amboola draws with code (SVG), so its pictures are illustrations, not photos.
+- **Download the app:** the download button in the bottom-left corner (or Settings, *Download the app*). It installs Amboola on a phone, tablet or computer with its own icon and window, and it opens even without internet. See [Download the app](#download-the-app).
 - **Voice assistant:** the sound-wave button next to Send. Talk, and Amboola answers out loud. The big red circle shows when it's listening, thinking and talking. Stop talking and it sends what you said; tap the circle to send sooner or to interrupt Amboola, and after it answers it listens again by itself. The whole conversation stays in the chat, where spoken messages have a small microphone. Every finished reply also has a **Listen** button. See [The voice assistant](#the-voice-assistant).
 - **10 chats at once:** start a new chat while others are still answering. Up to 10 chats can answer at the same time, and 5 of them can be coding (Coding mode or MEGAcode). A red dot in the chat list shows which ones are working, and a message pops up when an answer is ready in a chat you're not looking at.
 - Chat history, web search with sources, copy buttons, and a layout that works on phones. It can be added to a phone's home screen like an app.
@@ -82,6 +83,20 @@ Press the sound-wave button next to Send and talk. Amboola hears you, answers ou
 - **Settings, Voice:** Amboola's voice (the best one is picked by itself), the speed, the language you speak, *Keep listening* (after Amboola answers, it listens again by itself) and *Read every reply aloud* (also the replies to what you type). **Try the voice** plays a sample.
 - **Which browsers:** talking works in Chrome, Edge and Safari, on computers and phones, on `https://` pages or `localhost`. In Firefox the voice button stays hidden (Firefox can't turn speech into text yet), but **Listen** works. Chrome and Edge send your voice to Google's or Microsoft's speech service to turn it into text; Safari uses Apple's. The Amboola server only ever gets the text.
 - **Inside Claude** (as an artifact), Amboola uses Claude's own dictation and Claude's voices instead. Tap the circle each time you want to talk, because there the microphone only starts from a tap. Settings offers Claude's four voices.
+
+## Download the app
+
+Amboola installs like an app, without an app store (it's a *progressive web app*). Press the download button in the bottom-left corner:
+
+- **Chrome, Edge, Samsung Internet (computers and Android):** an **Install Amboola** button installs it in a few seconds. If the browser hasn't offered it yet, the sheet shows where its own Install menu is.
+- **iPhone and iPad:** the sheet shows the steps: Share, **Add to Home Screen**, **Add**.
+- **Safari on a Mac:** File, **Add to Dock**.
+- **Firefox on computers** can't install apps, so the sheet suggests Chrome or Edge.
+- **Inside Claude,** Claude can install the page as an app for Mac, Windows or Linux from its own menu. That app thinks with Claude, so it answers for real.
+
+`sw.js` keeps a copy of the app's files, so the installed app opens even without internet. It always asks the network first, so updates show up straight away, and it never saves answers (`/api/`). Once installed, the download button hides.
+
+**The installed app needs Amboola's brain like the page does.** Installed from the GitHub Pages site, it says *"My brain isn't switched on yet"*, just like the page there. Install it from a page that runs the Amboola server (your computer or [your own server](#put-it-online)) and it answers.
 
 ## Run it on your computer
 
@@ -196,4 +211,5 @@ Nobody can promise an app goes viral, but these steps give it the best chance:
 | `config.js` | Public settings: sign-in ids, server address, limits, models and levels |
 | `.env.example` | Private server settings (copy to `.env`) |
 | `icons/`, `og-image.png`, `manifest.webmanifest` | App icons, the link preview picture and the home-screen app settings |
+| `sw.js` | Keeps a copy of the app's files so the installed app opens without internet |
 | `test/` | Tests (`npm test`) |

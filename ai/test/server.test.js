@@ -75,6 +75,23 @@ test('the app is served, private files are not', async () => {
   }
 });
 
+test('the app can be installed: its manifest and the offline worker are served', async () => {
+  const man = await fetch(`${base}/manifest.webmanifest`);
+  assert.equal(man.status, 200);
+  assert.match(man.headers.get('content-type'), /manifest\+json/);
+  const m = await man.json();
+  assert.equal(m.display, 'standalone');
+  assert.ok(m.icons.some((i) => i.sizes === '512x512'));
+  const sw = await fetch(`${base}/sw.js`);
+  assert.equal(sw.status, 200);
+  assert.match(sw.headers.get('content-type'), /javascript/);
+  const code = await sw.text();
+  // Every file the worker saves for offline use exists, or installing it would fail.
+  const shell = JSON.parse(code.match(/const SHELL = (\[[\s\S]*?\]);/)[1].replace(/'/g, '"').replace(/,\s*\]/, ']'));
+  for (const f of shell) assert.equal((await fetch(`${base}/${f.replace(/^\.\//, '')}`)).status, 200, f);
+  assert.match(code, /\/api\//); // answers are never saved
+});
+
 test('a chat streams usage, text and done', async () => {
   const res = await chat('demo.stream01');
   assert.equal(res.status, 200);
