@@ -1,0 +1,221 @@
+// Checks Amboola's own models, Amboola 1.3 and 1.5, in a real browser: they appear in
+// the models menu, download to the device with progress, answer on the device (no
+// server call, no usage), MEGAcode builds a game with the game kit that passes the
+// app's own test, a follow-up changes it, the game is rebuilt from its plan after a
+// reload, and Settings lists the models with Download and Remove. Also Connect apps'
+// "Your devices" and its AI, Messages and MEGAcode groups, and the new-chat greetings.
+//   node .claude/skills/run-amboola-ai/own.cjs <outDir>
+// Needs ai/own/models/amboola-1.3.bin (trained and exported, see ai/own/README.md).
+const { chromium, devices } = require('playwright');
+const { spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const AI = path.resolve(__dirname, '../../../ai');
+const OUT = path.resolve(process.argv[2] || 'amboola-own-shots');
+fs.mkdirSync(OUT, { recursive: true });
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'amboola-own-'));
+const errors = [];
+let failed = 0;
+const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++; };
+
+function startServer() {
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: AI,
+    env: { ...process.env, PORT: '0', AMBOOLA_FAKE_BRAIN: '1', AMBOOLA_DATA_DIR: dataDir },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  return new Promise((resolve, reject) => {
+    let text = '';
+    child.stdout.on('data', (d) => {
+      text += d;
+      const m = text.match(/http:\/\/localhost:(\d+)/);
+      if (m) resolve({ child, url: `http://localhost:${m[1]}/` });
+    });
+    child.on('exit', (code) => reject(new Error(`server exited (${code}); did you run npm install in ai/?`)));
+  });
+}
+
+const watch = (page, tag) => {
+  page.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) errors.push(`${tag} console: ${m.text()}`); });
+  page.on('pageerror', (e) => errors.push(`${tag} pageerror: ${e.message}`));
+};
+const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+// The newest reply, once it's finished (and its test, when it has one).
+async function lastReply(page, timeout = 120000) {
+  await page.waitForSelector('.msg.ai:last-child .actions', { timeout });
+  return clean(await page.textContent('.msg.ai:last-child .md').catch(() => ''));
+}
+
+(async () => {
+  if (!fs.existsSync(path.join(AI, 'own/models/amboola-1.3.bin'))) throw new Error('ai/own/models/amboola-1.3.bin is missing: train and export Amboola 1.3 first');
+  const { child, url } = await startServer();
+  const browser = await chromium.launch();
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    watch(page, 'desktop');
+    const asked = [];
+    page.on('request', (r) => { if (r.url().includes('/api/chat')) asked.push(r.url()); });
+    const shot = async (p, name) => { await p.waitForTimeout(300); await p.screenshot({ path: path.join(OUT, `${name}.png`) }); console.log(`shot ${name}.png`); };
+
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.click('[data-provider="google"]');
+    await page.fill('#name-input', 'Alex');
+    await page.click('#name-card button[type="submit"]');
+    await page.click('#interests-skip');
+    await page.waitForSelector('[data-screen="app"]:not([hidden])');
+
+    // Greetings: a different one for each new chat.
+    const greetings = new Set();
+    for (let i = 0; i < 8; i++) {
+      const g = await page.textContent('#greeting');
+      greetings.add(g);
+      check(g.includes('Alex'), `greeting has the name: ${g}`);
+      await page.click('#new-chat');
+    }
+    check(greetings.size >= 5, `${greetings.size} different greetings in 8 new chats`);
+
+    // Connect apps: your devices, and the AI, Messages and MEGAcode groups.
+    await page.click('#open-apps');
+    const labels = await page.$$eval('#apps-results .group-label', (els) => els.map((e) => e.textContent));
+    check(labels[0] === 'Your devices', `Connect apps starts with Your devices (${labels.join(' | ')})`);
+    for (const l of ['AI assistants', 'Messages', 'For MEGAcode: code, games and 3D', 'Find your devices']) check(labels.includes(l), `group ${l}`);
+    console.log('device:', clean(await page.textContent('.device-card')));
+    await shot(page, 'own-01-apps');
+    for (const [q, id] of [['telegram', 'telegram'], ['ai', 'chatgpt'], ['blender', 'blender'], ['unreal', 'unreal'], ['megacode', 'github'], ['find my ipad', 'findmy']]) {
+      await page.fill('#apps-search', q);
+      check(Boolean(await page.$(`#apps-results [data-app="${id}"]`)), `searching "${q}" finds ${id}`);
+    }
+    await shot(page, 'own-02-apps-search');
+    // Connect GitHub, for MEGAcode.
+    await page.fill('#apps-search', 'github');
+    await page.click('[data-app="github"]');
+    const [tab] = await Promise.all([ctx.waitForEvent('page'), page.click('[data-continue="github"]')]);
+    await tab.close();
+    await page.click('[data-confirm="github"]');
+    await page.click('#apps-modal [data-close]');
+
+    // The models menu: Amboola's own models, on the device.
+    await page.click('#model-btn');
+    await page.waitForSelector('[data-model="1.3"]');
+    const titles = await page.$$eval('#model-menu .menu-title', (els) => els.map((e) => e.textContent));
+    check(titles.some((t) => /own models/.test(t)), `menu groups: ${titles.join(' | ')}`);
+    console.log('1.3 tag:', clean(await page.textContent('[data-own-tag="1.3"]')));
+    await shot(page, 'own-03-menu');
+    await page.click('[data-model="1.3"]');
+    await page.waitForTimeout(500);
+    console.log('toast:', clean(await page.textContent('#toast')));
+    check(/1\.3/.test(await page.textContent('#model-btn')), 'Amboola 1.3 picked');
+    console.log('fine print:', clean(await page.textContent('#fine-print')));
+
+    // A chat on the device: the first answer waits for the download.
+    await page.fill('#input', 'hi');
+    await page.click('#send');
+    await page.waitForSelector('.msg.ai:last-child .thinking');
+    await page.waitForTimeout(150);
+    console.log('while it gets ready:', clean(await page.textContent('.msg.ai:last-child .thinking')));
+    let t0 = Date.now();
+    let reply = await lastReply(page);
+    console.log(`hi -> ${reply} (${Date.now() - t0} ms)`);
+    check(reply.length > 0, 'Amboola 1.3 answered');
+    console.log('tag:', clean(await page.textContent('.msg.ai:last-child .reply-tag')));
+    await page.fill('#input', 'what is a volcano');
+    await page.click('#send');
+    t0 = Date.now();
+    reply = await lastReply(page);
+    console.log(`volcano -> ${reply.slice(0, 160)}… (${Date.now() - t0} ms)`);
+    check(/volcano/i.test(reply), 'it knows about volcanoes (its memory)');
+    await shot(page, 'own-04-chat');
+    check(asked.length === 0, `no message went to the server (${asked.length})`);
+
+    // MEGAcode: a game from the game kit, tested by the app.
+    await page.click('#new-chat');
+    await page.click('#model-btn');
+    await page.dblclick('[data-model="1.3"]');
+    await page.waitForSelector('[data-level="megacode"]');
+    await shot(page, 'own-05-levels');
+    check(!(await page.$('#model-menu .menu-row.level .tag:text("Counts as")')), 'no "Counts as 5 messages" on the own MEGAcode');
+    await page.click('[data-level="megacode"]');
+    console.log('toast:', clean(await page.textContent('#toast')));
+    await page.fill('#input', 'make a racing game with a blue car at night');
+    await page.click('#send');
+    t0 = Date.now();
+    await page.waitForSelector('.msg.ai:last-child .test-strip.ok, .msg.ai:last-child .test-strip.bad', { timeout: 120000 });
+    console.log(`game built and tested in ${Date.now() - t0} ms:`, clean(await page.textContent('.msg.ai:last-child .test-strip')));
+    check(Boolean(await page.$('.msg.ai:last-child .test-strip.ok')), 'the game passed its test');
+    console.log('words:', clean(await page.textContent('.msg.ai:last-child .md p')));
+    await shot(page, 'own-06-game');
+    await page.click('.msg.ai:last-child .run-code');
+    await page.waitForSelector('#run-modal:not([hidden])');
+    await page.waitForTimeout(800);
+    const frame = page.frame('run-frame');
+    await frame.click('button').catch(() => {});
+    await page.keyboard.down('ArrowLeft');
+    await page.waitForTimeout(1500);
+    await page.keyboard.up('ArrowLeft');
+    await shot(page, 'own-07-run');
+    await page.click('#run-modal [data-close]');
+
+    // A follow-up changes the game.
+    await page.fill('#input', 'make it faster and add a shield');
+    await page.click('#send');
+    await page.waitForSelector('.msg.ai:last-child .test-strip.ok, .msg.ai:last-child .test-strip.bad', { timeout: 120000 });
+    const said = clean(await page.textContent('.msg.ai:last-child .md p'));
+    console.log('follow-up:', said);
+    check(/faster/.test(said) && /shield/.test(said), 'the follow-up says what changed');
+    check(Boolean(await page.$('.msg.ai:last-child .test-strip.ok')), 'the changed game passed its test');
+
+    // Saved as plans, built again after a reload.
+    const stored = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.includes(':chats:')).map(([, v]) => v.length));
+    console.log('stored chats:', stored, 'characters');
+    check(stored[0] < 40000, 'games are stored as their plans, not their code');
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('.chat-item');
+    await page.waitForSelector('.msg.ai:last-child .run-code');
+    check((await page.$$('.msg.ai .run-code')).length === 2, 'both games are back after a reload');
+
+    // Settings: the own models, with Download and Remove.
+    await page.click('#open-settings');
+    await page.waitForSelector('#own-list .own-row');
+    await page.waitForTimeout(400);
+    for (const row of await page.$$('#own-list .own-row')) console.log('settings:', clean(await row.textContent()));
+    await page.$eval('#own-list', (el) => el.scrollIntoView());
+    await shot(page, 'own-08-settings');
+    await page.click('[data-own-remove="1.3"]');
+    await page.waitForSelector('[data-own-get="1.3"]');
+    console.log('after Remove:', clean(await page.textContent('#own-list .own-row')));
+    check(Boolean(await page.$('[data-own-get="1.3"]')), 'Remove takes it off the device');
+    await page.click('[data-own-get="1.3"]');
+    await page.waitForSelector('[data-own-remove="1.3"]', { timeout: 60000 });
+    check(true, 'Download puts it back');
+    await page.click('#settings-modal [data-close]');
+
+    // A phone: the models sheet.
+    const phone = await browser.newContext({ ...devices['iPhone 13'] });
+    const p = await phone.newPage();
+    watch(p, 'phone');
+    await p.goto(url, { waitUntil: 'networkidle' });
+    await p.click('[data-provider="apple"]');
+    await p.fill('#name-input', 'Sam');
+    await p.click('#name-card button[type="submit"]');
+    await p.click('#interests-skip');
+    await p.click('#model-btn');
+    await p.waitForSelector('[data-model="1.5"]');
+    await shot(p, 'own-09-phone-menu');
+    await p.click('#model-menu [data-model="4.4"]');
+    await p.click('#nav-open');
+    await p.click('#open-apps');
+    console.log('phone device:', clean(await p.textContent('.device-card strong')));
+    check(/iPhone/.test(await p.textContent('.device-card strong')), 'the phone is named iPhone');
+    await shot(p, 'own-10-phone-apps');
+    await phone.close();
+  } finally {
+    await browser.close();
+    child.kill();
+  }
+  console.log(errors.length ? `page errors:\n${errors.join('\n')}` : 'no page errors');
+  console.log(failed ? `${failed} checks FAILED` : 'all checks passed');
+  process.exitCode = failed || errors.length ? 1 : 0;
+})().catch((e) => { console.error(e); process.exit(1); });

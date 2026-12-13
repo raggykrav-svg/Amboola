@@ -319,9 +319,12 @@
         <button class="ghost small" type="button" id="brain-remove" hidden><svg><use href="#i-close"/></svg><span>Remove the key</span></button>
       </div>
       <h3 class="sheet-h">Usage limits</h3>
-      <p class="muted">Amboola counts the messages you send. Each limit resets on its own. A MEGAcode message counts as 5, and a fix after a test counts as 1.</p>
+      <p class="muted">Amboola counts the messages you send to Amboola 2.1 and 4.4. Each limit resets on its own. A MEGAcode message counts as 5, and a fix after a test counts as 1. Amboola 1.3 and 1.5 don't count: they run on your device.</p>
       <p class="muted" id="limits-claude" hidden>Here inside Claude, your Claude plan's own usage limits apply too.</p>
       <div class="meters" id="meters"></div>
+      <h3 class="sheet-h">Amboola's own models</h3>
+      <p class="muted">Amboola trained Amboola 1.3 and 1.5 from zero. They run right on this device, so they're free, have no usage limits and work offline once downloaded. They're small, so they know much less than Amboola 2.1 and 4.4 and make more mistakes.</p>
+      <div class="own-list" id="own-list"></div>
       <div class="voice-settings" id="voice-settings" hidden>
         <h3 class="sheet-h">Voice</h3>
         <p class="muted" id="voice-about"></p>

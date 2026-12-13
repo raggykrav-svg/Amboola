@@ -1,10 +1,13 @@
 // Lets the installed app open without internet. Files come from the network first, so
 // updates show up straight away; the saved copy is used only when the network fails.
-// Answers (/api/) always go to the server and are never saved.
-const CACHE = 'amboola-v3';
+// Answers (/api/) always go to the server and are never saved. Amboola 1.3 and 1.5's
+// model files (own/models/) are kept by their own code, in a cache of their own.
+const CACHE = 'amboola-v4';
 const SHELL = [
   './', 'index.html', 'app.css', 'app.js', 'apps.js', 'auth.js', 'auto.js', 'brain.js', 'config.js',
   'loopguard.js', 'markdown.js', 'program.js', 'usage.js', 'voice.js', 'keybrain.js', 'manifest.webmanifest',
+  'own/own.js', 'own/files.js', 'own/worker.js', 'own/engine.js', 'own/tokenizer.js', 'own/memory.js', 'own/prompt.js',
+  'own/kit.js', 'own/kit/runtime.js', 'own/kit/draw.js', 'own/kit/racing.js', 'own/kit/side.js', 'own/kit/sky.js', 'own/kit/board.js',
   'icons/icon-64.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];
 
@@ -22,7 +25,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin || url.pathname.includes('/api/')) return;
+  if (url.origin !== location.origin || url.pathname.includes('/api/') || url.pathname.includes('/own/models/')) return;
   e.respondWith((async () => {
     try {
       const res = await fetch(req);

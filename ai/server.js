@@ -49,7 +49,8 @@ const LEVEL_SETTINGS = {
 const settingsFor = (choice) => (choice.kind === 'fix' && choice.level === 'megacode' ? LEVEL_SETTINGS.high : LEVEL_SETTINGS[choice.level]);
 const MAX_TOKENS_CAP = Number(env.AMBOOLA_MAX_TOKENS) || Infinity;
 const LEVELS = Object.fromEntries(CONFIG.levels.map((l) => [l.id, l]));
-const MODEL_IDS = CONFIG.models.map((m) => m.id);
+// Amboola 1.3 and 1.5 (own: true) run on the person's device, never on this server.
+const MODEL_IDS = CONFIG.models.filter((m) => !m.own).map((m) => m.id);
 // Server-side fallback lets another Claude model answer when a safety check declines
 // a message. Only the model families matched below offer it; the small fast one doesn't.
 const canFallBack = (model) => env.AMBOOLA_FALLBACKS !== 'off' && /^claude-(opus|sonnet|fable)/.test(model);
@@ -805,6 +806,10 @@ const TYPES = {
   '.jpg': 'image/jpeg',
   '.webmanifest': 'application/manifest+json',
   '.ico': 'image/x-icon',
+  // Amboola's own models (own/models/): the words, the model files and the memory.
+  '.json': 'application/json; charset=utf-8',
+  '.bin': 'application/octet-stream',
+  '.gz': 'application/gzip',
 };
 const PRIVATE = new Set(['server.js', 'package.json', 'package-lock.json']);
 
@@ -813,7 +818,8 @@ async function serveStatic(req, res, pathname) {
   try { rel = decodeURIComponent(pathname).replace(/^\/+/, ''); } catch { rel = ''; }
   if (rel === '' || rel.endsWith('/')) rel += 'index.html';
   const parts = rel.split('/');
-  const blocked = parts.some((p) => p.startsWith('.') || ['node_modules', 'data', 'test'].includes(p)) || PRIVATE.has(rel);
+  // own/train holds the scripts that trained Amboola 1.3 and 1.5: not part of the app.
+  const blocked = parts.some((p) => p.startsWith('.') || ['node_modules', 'data', 'test', 'train', '__pycache__'].includes(p)) || PRIVATE.has(rel);
   const file = path.join(ROOT, rel);
   const type = TYPES[path.extname(file).toLowerCase()];
   if (blocked || !type || !file.startsWith(ROOT + path.sep)) return sendJson(res, 404, { message: 'Not found.' });
@@ -821,6 +827,7 @@ async function serveStatic(req, res, pathname) {
     const data = await readFile(file);
     res.writeHead(200, {
       'Content-Type': type,
+      'Content-Length': data.length, // so a download can show how far it got
       'Cache-Control': 'no-cache',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'strict-origin-when-cross-origin',

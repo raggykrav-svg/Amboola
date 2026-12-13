@@ -21,8 +21,8 @@ export default {
   },
 
   // The models people pick with the button under the message box. Double-clicking
-  // a model shows its levels. The server decides which Claude model runs each one
-  // (AMBOOLA_MODEL_44 and AMBOOLA_MODEL_21 in .env.example).
+  // a model shows its levels. For 2.1 and 4.4 the server decides which Claude model
+  // runs each one (AMBOOLA_MODEL_44 and AMBOOLA_MODEL_21 in .env.example).
   models: [
     { id: '2.1', name: 'Amboola 2.1', blurb: 'Quick and light. For everyday chats.' },
     {
@@ -32,8 +32,40 @@ export default {
       // On Amboola 4.4, MEGAcode runs on the most capable Claude model (AMBOOLA_MODEL_MEGACODE).
       levelBlurbs: { megacode: 'For coding. Builds whole apps and realistic games with the most capable model, then tests and fixes them. Can take about 10 minutes.' },
     },
+    // Amboola's own models: trained from zero by Amboola (own/train/), and run right on
+    // the person's device (own/), so they're free, don't count toward the usage limits
+    // and work offline once downloaded. They are small, so they know much less than
+    // 2.1 and 4.4 and make more mistakes. size: the first download, in MB (the memory
+    // both models share is in it, and is downloaded only once).
+    {
+      id: '1.3',
+      name: 'Amboola 1.3',
+      own: true,
+      size: 13,
+      blurb: "Amboola's own small model, trained from zero. Runs on your device: free, and works offline.",
+      levelBlurbs: {
+        fast: 'Short answers, right away.',
+        medium: 'Answers of a few sentences. Good for most things.',
+        high: 'Longer answers that explain more.',
+        megacode: "Makes games: racing, platformers, space shooters, snake and more, built with Amboola's game kit and tested. Takes seconds.",
+      },
+    },
+    {
+      id: '1.5',
+      name: 'Amboola 1.5',
+      own: true,
+      size: 23,
+      blurb: "Amboola's own bigger model, trained from zero. Smarter than 1.3, and still on your device.",
+      levelBlurbs: {
+        fast: 'Short answers, right away.',
+        medium: 'Answers of a few sentences. Good for most things.',
+        high: 'Longer answers that explain more.',
+        megacode: "Makes games: racing, platformers, space shooters, snake and more, built with Amboola's game kit and tested. Takes seconds.",
+      },
+    },
   ],
-  // How hard the model thinks. cost = how many messages one message uses from the limits.
+  // How hard the model thinks. cost = how many messages one message uses from the limits
+  // (Amboola 1.3 and 1.5 use none).
   // needs: 'github' means GitHub must be connected (Connect apps) to use the level.
   // A model's levelBlurbs can describe a level differently for that model.
   levels: [
