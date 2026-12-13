@@ -4,3 +4,8 @@ __pycache__/
 node_modules/
 ai/.env
 ai/data/
+
+# Training Amboola 1.3 and 1.5 (ai/own/train)
+ai/own/train/data/
+ai/own/train/corpus/
+ai/own/train/runs/

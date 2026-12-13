@@ -15,7 +15,7 @@
 import { Model, pick } from './engine.js';
 import { Tokenizer, ID } from './tokenizer.js';
 import { Memory } from './memory.js';
-import { buildPrompt, SAMPLING, BANNED } from './prompt.js';
+import { buildPrompt, samplingFor, BANNED } from './prompt.js';
 import { FILES, fileUrl, openCache } from './files.js';
 
 const NAMES = { '1.3': 'Amboola 1.3', '1.5': 'Amboola 1.5' };
@@ -136,7 +136,7 @@ async function answer(job) {
   const stream = tok.streamer();
   let text = '';
   let cut = false;
-  const settings = SAMPLING[level];
+  const settings = samplingFor(prompt, level);
   const firstBan = [...BANNED, ID.end];
   // Small models can get stuck saying the same thing over and over: no run of
   // REPEAT tokens may come twice in one answer.

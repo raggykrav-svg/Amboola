@@ -134,31 +134,54 @@ class Index:
         return hits[:k]
 
 
-# Small talk ("how are you?", "what time is it?") is found by its exact words, not by
-# search: most of its words are stopwords. The key: lowercase words without
-# apostrophes, and without please.
+# Small talk ("how are you?", "what time is it?") is found by its words, not by search:
+# most of its words are stopwords. The same keys as ai/own/memory.js talkKeys.
 POLITE = {'please', 'pls', 'plz'}
-LEAD = {'hey', 'hi', 'hello', 'yo', 'ok', 'okay', 'so', 'well', 'um', 'oh', 'and'}
+LEAD = {'hey', 'hi', 'hello', 'yo', 'ok', 'okay', 'so', 'well', 'um', 'oh', 'and', 'but', 'also'}
+ASKING = {'can', 'could', 'will', 'would'}
+TRAIL = {'today', 'now', 'tonight', 'lol', 'haha', 'bro', 'buddy', 'dude', 'man', 'friend', 'mate', 'again'}
+NOT = {'not', 'no', 'never', 'dont', 'cant', 'isnt', 'wont', 'didnt', 'doesnt', 'arent', 'wasnt', 'nothing', 'nobody'}
+# "i am" and "i'm" are the same key ("im"), like "what is" and "what's".
+JOIN = {'i am': 'im', 'you are': 'youre', 'it is': 'its', 'what is': 'whats', 'how is': 'hows', 'that is': 'thats',
+        'do not': 'dont', 'does not': 'doesnt', 'is not': 'isnt', 'are not': 'arent', 'can not': 'cant', 'cannot': 'cant', 'i have': 'ive'}
 
 
-def talk_key(words):
-    return ' '.join(w for w in words if w not in POLITE)
-
-
-def talk_words(text):
-    return WORD.findall(text.lower().replace("'", '').replace('\u2019', ''))
+def joined(words):
+    out = []
+    i = 0
+    while i < len(words):
+        two = JOIN.get(f'{words[i]} {words[i + 1]}') if i + 1 < len(words) else None
+        if two:
+            out.append(two)
+            i += 2
+        else:
+            out.append(JOIN.get(words[i], words[i]))
+            i += 1
+    return out
 
 
 def talk_keys(text):
-    """The keys to try for a message, best first: all its words, then without a
-    greeting in front ("hey, how are you?"), then without "amboola" at the end."""
-    words = talk_words(text)
-    keys = [talk_key(words)]
-    if len(words) > 1 and words[0] in LEAD:
-        keys.append(talk_key(words[1:]))
-    if len(words) > 1 and words[-1] == 'amboola':
-        keys.append(talk_key(words[:-1]))
-    return [k for k in keys if k]
+    """The keys to try for a message, best first: the words as written (lowercase, no
+    apostrophes, no please); then the core, without "amboola", greetings and "can you"
+    in front, and "today" or "lol" at the end; then the core with one word left out,
+    except when a "not" could flip what it means."""
+    words = joined([w for w in WORD.findall(text.lower().replace("'", '').replace('\u2019', '')) if w not in POLITE])
+    keys = [' '.join(words)]
+    core = [w for w in words if w != 'amboola']
+    while True:
+        if len(core) > 1 and core[0] in LEAD:
+            core = core[1:]
+        elif len(core) > 2 and core[0] in ASKING and core[1] == 'you':
+            core = core[2:]
+        else:
+            break
+    while len(core) > 1 and core[-1] in TRAIL:
+        core = core[:-1]
+    keys.append(' '.join(core))
+    if 3 <= len(core) <= 8 and not any(w in NOT for w in core):
+        for i in range(len(core)):
+            keys.append(' '.join(core[:i] + core[i + 1:]))
+    return [k for k in dict.fromkeys(keys) if k]
 
 
 def query_for(user_messages):

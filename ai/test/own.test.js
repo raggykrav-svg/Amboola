@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { Tokenizer, ID, SPECIAL } from '../own/tokenizer.js';
 import { Memory, mathFact, queryFor, talkKeys, talkAnswer } from '../own/memory.js';
-import { buildPrompt, fixSelf, CTX, MAX_NEW } from '../own/prompt.js';
+import { buildPrompt, fixSelf, samplingFor, CTX, MAX_NEW } from '../own/prompt.js';
 import { Model, pick } from '../own/engine.js';
 import { GAMES, GAME_IDS, COLORS, gameFromWords, readPlan, fixPlan, planFor, planBlock, describePlan, changeSentence, buildGame, howToPlay } from '../own/kit.js';
 import { FILES } from '../own/files.js';
@@ -103,13 +103,23 @@ test('a question that names its own topic starts fresh; a game change keeps the 
 });
 
 test('small talk is found by its words, and its answer comes with the name and the time', { skip: !memory?.talks.size && 'no small talk in memory' }, () => {
-  assert.deepEqual(talkKeys("Hey, what's your name??"), ['hey whats your name', 'whats your name']);
-  assert.deepEqual(talkKeys('how are you amboola'), ['how are you amboola', 'how are you']);
+  assert.deepEqual(talkKeys("Hey, what's your name??").slice(0, 2), ['hey whats your name', 'whats your name']);
+  assert.deepEqual(talkKeys('how are you amboola').slice(0, 2), ['how are you amboola', 'how are you']);
+  assert.equal(talkKeys('I am happy')[0], talkKeys("i'm happy")[0]);
+  const found = (q) => memory.talk(q)?.t;
   for (const q of ['How are you?', 'hey, how are you', 'What time is it?', 'thanks amboola!', 'who made you', 'Tell me a joke please :)']) {
-    assert.ok(memory.talk(q), q);
+    assert.ok(found(q), q);
   }
-  assert.equal(memory.talk('what is a volcano'), null);
-  assert.equal(memory.talk('how are you doing with the volcano essay'), null);
+  assert.equal(found('hey amboola, how are you doing today?'), 'how are you');
+  assert.equal(found('i am so bored'), "i'm bored");
+  assert.equal(found('can you tell me a joke'), 'tell me a joke');
+  assert.equal(found('i am happy today'), "i'm happy");
+  // A "not" is never left out: "i'm not sad" isn't "i'm sad".
+  assert.equal(found("i'm not sad"), undefined);
+  assert.equal(found('i am not bored at all'), undefined);
+  assert.equal(found('what is a volcano'), undefined);
+  assert.equal(found('who made the eiffel tower'), undefined);
+  assert.equal(found('how are you doing with the volcano essay'), undefined);
   // Small talk isn't searched like articles: the search is the same as in training.
   assert.ok(memory.docs.every((d) => d.k !== 't'));
 
@@ -128,6 +138,10 @@ test('small talk is found by its words, and its answer comes with the name and t
     { role: 'user', text: 'what is a volcano' }, { role: 'bot', text: 'A volcano is a mountain.' }, { role: 'user', text: 'What time is it?' }] });
   assert.match(p.memory, /\nSay: .*6:42 PM/);
   assert.equal(p.fresh, true);
+  // It's copied as it is: always the likeliest word.
+  assert.equal(samplingFor(p, 'fast').temperature, 0);
+  const volcano = buildPrompt(tok, memory, { level: 'medium', mode: 'chat', model: 'Amboola 1.3', person: 'Alex', now, messages: [{ role: 'user', text: 'what is a volcano' }] });
+  assert.ok(samplingFor(volcano, 'medium').temperature > 0);
 });
 
 test('the model says its own name when it says who it is', () => {

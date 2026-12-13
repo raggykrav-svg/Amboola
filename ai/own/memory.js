@@ -61,19 +61,44 @@ function body(doc) {
   return doc.x;
 }
 
-// Small talk ("how are you?", "what time is it?") is found by its exact words, not by
-// search: most of its words are stopwords. The same keys as train/retrieval.py talk_keys:
-// lowercase words without apostrophes and without please; then without a greeting in
-// front ("hey, how are you?"); then without "amboola" at the end.
+// Small talk ("how are you?", "what time is it?") is found by its words, not by search:
+// most of its words are stopwords. The keys to try, best first (the same as
+// train/retrieval.py talk_keys): the words as written (lowercase, no apostrophes, no
+// please); then the core, without "amboola", greetings and "can you" in front, and
+// "today" or "lol" at the end ("hey amboola, how are you doing today?" → "how are you
+// doing"); then the core with one word left out ("i am so bored" → "i am bored"),
+// except when a "not" could flip what it means.
 const POLITE = new Set(['please', 'pls', 'plz']);
-const LEAD = new Set(['hey', 'hi', 'hello', 'yo', 'ok', 'okay', 'so', 'well', 'um', 'oh', 'and']);
-const talkKey = (words) => words.filter((w) => !POLITE.has(w)).join(' ');
+const LEAD = new Set(['hey', 'hi', 'hello', 'yo', 'ok', 'okay', 'so', 'well', 'um', 'oh', 'and', 'but', 'also']);
+const ASKING = new Set(['can', 'could', 'will', 'would']);
+const TRAIL = new Set(['today', 'now', 'tonight', 'lol', 'haha', 'bro', 'buddy', 'dude', 'man', 'friend', 'mate', 'again']);
+const NOT = new Set(['not', 'no', 'never', 'dont', 'cant', 'isnt', 'wont', 'didnt', 'doesnt', 'arent', 'wasnt', 'nothing', 'nobody']);
+// "i am" and "i'm" are the same key ("im"), like "what is" and "what's".
+const JOIN = new Map(Object.entries({ 'i am': 'im', 'you are': 'youre', 'it is': 'its', 'what is': 'whats', 'how is': 'hows', 'that is': 'thats',
+  'do not': 'dont', 'does not': 'doesnt', 'is not': 'isnt', 'are not': 'arent', 'can not': 'cant', 'cannot': 'cant', 'i have': 'ive' }));
+function joined(words) {
+  const out = [];
+  for (let i = 0; i < words.length; i++) {
+    const two = i + 1 < words.length ? JOIN.get(`${words[i]} ${words[i + 1]}`) : undefined;
+    if (two) { out.push(two); i++; } else out.push(JOIN.get(words[i]) || words[i]);
+  }
+  return out;
+}
 export function talkKeys(text) {
-  const words = String(text).toLowerCase().replace(/['\u2019]/g, '').match(WORD) || [];
-  const keys = [talkKey(words)];
-  if (words.length > 1 && LEAD.has(words[0])) keys.push(talkKey(words.slice(1)));
-  if (words.length > 1 && words[words.length - 1] === 'amboola') keys.push(talkKey(words.slice(0, -1)));
-  return keys.filter(Boolean);
+  const words = joined((String(text).toLowerCase().replace(/['\u2019]/g, '').match(WORD) || []).filter((w) => !POLITE.has(w)));
+  const keys = [words.join(' ')];
+  let core = words.filter((w) => w !== 'amboola');
+  for (;;) {
+    if (core.length > 1 && LEAD.has(core[0])) core = core.slice(1);
+    else if (core.length > 2 && ASKING.has(core[0]) && core[1] === 'you') core = core.slice(2);
+    else break;
+  }
+  while (core.length > 1 && TRAIL.has(core[core.length - 1])) core = core.slice(0, -1);
+  keys.push(core.join(' '));
+  if (core.length >= 3 && core.length <= 8 && !core.some((w) => NOT.has(w))) {
+    for (let i = 0; i < core.length; i++) keys.push([...core.slice(0, i), ...core.slice(i + 1)].join(' '));
+  }
+  return [...new Set(keys.filter(Boolean))];
 }
 
 // docs: memory.json: [{k: 'a' (article) | 'l' (lesson) | 'm' (Amboola fact) | 't' (small talk),

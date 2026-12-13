@@ -24,6 +24,12 @@ export const SAMPLING = {
   high: { temperature: 0.65, topK: 40, topP: 0.9, penalty: 1.08 },
   mega: { temperature: 0.3, topK: 20, topP: 0.9, penalty: 1 },
 };
+// Small talk's answer is in memory, ready to say (see buildPrompt), so it's copied as
+// it is: always the likeliest word, with no push away from words already used.
+export function samplingFor(p, level) {
+  const base = SAMPLING[RESERVE[level] ? level : 'medium'];
+  return p.doc?.k === 't' ? { ...base, temperature: 0, penalty: 1 } : base;
+}
 // Special tokens the model must never write (it ends with <|end|>).
 export const BANNED = [ID.pad, ID.bos, ID.user, ID.bot, ID.mem, ID.fast, ID.medium, ID.high, ID.mega, ID.chat, ID.code];
 
@@ -40,8 +46,10 @@ const LAST_USER = 300; // the newest message keeps its last 300 tokens at most
 const OLD_TURN = 260; // older messages keep their first 260 tokens at most
 
 // o: { level: 'fast'|'medium'|'high'|'mega', mode: 'chat'|'code', model: 'Amboola 1.3',
-//      person: 'Alex', now: Date, messages: [{ role: 'user'|'bot', text }] (the newest last, a user's) }
-// Returns { ids, room, memory: the memory text, doc: the document shown (or null) }.
+//      person: 'Alex', now: Date, messages: [{ role: 'user'|'bot', text }] (the newest last, a user's),
+//      random: picks small talk's answer (Math.random when left out) }
+// Returns { ids, room, memory: the memory text, doc: the document or small talk shown (or null),
+//           fresh: true when the chat before was left out }.
 export function buildPrompt(tok, memory, o) {
   const level = RESERVE[o.level] ? o.level : 'medium';
   const mode = o.mode === 'code' ? 'code' : 'chat';

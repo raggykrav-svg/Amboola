@@ -127,6 +127,13 @@ async function lastReply(page, timeout = 120000) {
     reply = await lastReply(page);
     console.log(`volcano -> ${reply.slice(0, 160)}… (${Date.now() - t0} ms)`);
     check(/volcano/i.test(reply), 'it knows about volcanoes (its memory)');
+    // Small talk comes from memory with the real time filled in.
+    await page.fill('#input', 'What time is it?');
+    await page.click('#send');
+    reply = await lastReply(page);
+    const clock = await page.evaluate(() => [0, -60000].map((ms) => { const d = new Date(Date.now() + ms); return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; }));
+    console.log(`time -> ${reply} (now ${clock[0]})`);
+    check(clock.some((c) => reply.includes(c)), 'it tells the right time');
     await shot(page, 'own-04-chat');
     check(asked.length === 0, `no message went to the server (${asked.length})`);
 
@@ -175,6 +182,15 @@ async function lastReply(page, timeout = 120000) {
     await page.click('.chat-item');
     await page.waitForSelector('.msg.ai:last-child .run-code');
     check((await page.$$('.msg.ai .run-code')).length === 2, 'both games are back after a reload');
+    // After a reload the model comes from the device: nothing downloads.
+    await page.click('#model-btn');
+    await page.waitForSelector('[data-own-tag="1.3"]');
+    await page.waitForTimeout(300);
+    const tag = clean(await page.textContent('[data-own-tag="1.3"]'));
+    console.log('1.3 after a reload:', tag);
+    check(!/Downloading/.test(tag), 'after a reload it is read from the device, not downloaded');
+    await page.keyboard.press('Escape');
+    await page.mouse.click(700, 120);
 
     // Settings: the own models, with Download and Remove.
     await page.click('#open-settings');
