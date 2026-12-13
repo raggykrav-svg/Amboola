@@ -208,6 +208,28 @@ async function lastReply(page, timeout = 120000) {
     check(true, 'Download puts it back');
     await page.click('#settings-modal [data-close]');
 
+    // Amboola 1.5, once it's trained: it downloads and answers on the device too.
+    if (fs.existsSync(path.join(AI, 'own/models/amboola-1.5.bin'))) {
+      await page.click('#new-chat');
+      await page.click('#model-btn');
+      await page.dblclick('[data-model="1.5"]');
+      await page.waitForSelector('[data-level="fast"]');
+      await page.click('[data-level="fast"]');
+      await page.fill('#input', 'who are you?');
+      await page.click('#send');
+      const t15 = Date.now();
+      const who = await lastReply(page);
+      console.log(`1.5: who are you? -> ${who} (${Date.now() - t15} ms, download included)`);
+      check(/Amboola 1\.5/.test(who), 'Amboola 1.5 answers and says its name');
+      await page.fill('#input', 'who was albert einstein');
+      await page.click('#send');
+      const einstein = await lastReply(page);
+      console.log(`1.5: who was albert einstein -> ${einstein.slice(0, 160)}…`);
+      check(/physic|relativity|scientist/i.test(einstein), 'Amboola 1.5 knows about Albert Einstein (its memory)');
+      check(asked.length === 0, `Amboola 1.5 sent nothing to the server (${asked.length})`);
+      await shot(page, 'own-08b-amboola-1.5');
+    } else console.log('(Amboola 1.5 is not trained yet: its check is skipped)');
+
     // A phone: the models sheet.
     const phone = await browser.newContext({ ...devices['iPhone 13'] });
     const p = await phone.newPage();
