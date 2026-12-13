@@ -64,6 +64,10 @@ const text = async (page, sel) => (await page.textContent(sel)).replace(/\s+/g, 
     await page.waitForSelector('[data-screen="app"]:not([hidden])');
     console.log('greeting:', await page.textContent('#greeting'));
     await shot(page, '03-home');
+    // These checks use the Amboola server's stand-in brain, so they pick Claude (the default,
+    // Amboola 2.1, runs on the device: open.cjs checks that).
+    await page.click('#model-btn');
+    await page.click('#model-menu [data-model="claude"]');
     await page.fill('#input', 'Search the news and plan my week');
     await page.click('#send');
     await page.waitForSelector('.msg.ai .actions', { timeout: 15000 });
@@ -82,7 +86,7 @@ const text = async (page, sel) => (await page.textContent(sel)).replace(/\s+/g, 
     await page.click('#new-chat');
     await page.click('#model-btn');
     await shot(page, '08-models');
-    await page.dblclick('[data-model="4.4"]');
+    await page.dblclick('[data-model="claude"]');
     await page.waitForSelector('[data-level="megacode"]');
     await shot(page, '09-levels');
     await page.click('[data-level="megacode"]');                // locked: opens GitHub in Connect apps
@@ -121,7 +125,7 @@ const text = async (page, sel) => (await page.textContent(sel)).replace(/\s+/g, 
     // Tests and fixes: the app tests every program Amboola writes, in the test window at
     // the top right, and sends the problems back to Amboola (2 fixes on its own, 1 message each).
     await page.click('#model-btn');
-    await page.click('[data-levels="4.4"]');
+    await page.click('[data-levels="claude"]');
     await page.click('[data-level="medium"]');                 // Medium uses 1 message, MEGAcode 5
     await page.waitForSelector('.msg.ai .test-strip.ok', { timeout: 60000 }); // the MEGAcode game's test
     await page.click('#new-chat');
@@ -197,7 +201,7 @@ const text = async (page, sel) => (await page.textContent(sel)).replace(/\s+/g, 
     await p.evaluate(() => document.fonts.ready);
     await shot(p, '22-phone-home');
     await p.click('#model-btn');
-    await p.click('[data-levels="2.1"]');
+    await p.click('[data-levels="claude"]');
     await shot(p, '23-phone-levels');
     await p.click('[data-level="fast"]');
     await p.click('#nav-open');

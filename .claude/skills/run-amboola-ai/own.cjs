@@ -101,7 +101,7 @@ async function lastReply(page, timeout = 120000) {
     await page.click('#model-btn');
     await page.waitForSelector('[data-model="1.3"]');
     const titles = await page.$$eval('#model-menu .menu-title', (els) => els.map((e) => e.textContent));
-    check(titles.some((t) => /own models/.test(t)), `menu groups: ${titles.join(' | ')}`);
+    check(titles.some((t) => /Trained from zero/.test(t)), `menu groups: ${titles.join(' | ')}`);
     console.log('1.3 tag:', clean(await page.textContent('[data-own-tag="1.3"]')));
     await shot(page, 'own-03-menu');
     await page.click('[data-model="1.3"]');
@@ -201,7 +201,7 @@ async function lastReply(page, timeout = 120000) {
     await shot(page, 'own-08-settings');
     await page.click('[data-own-remove="1.3"]');
     await page.waitForSelector('[data-own-get="1.3"]');
-    console.log('after Remove:', clean(await page.textContent('#own-list .own-row')));
+    console.log('after Remove:', clean(await page.textContent('#own-list .own-row:has([data-own-get="1.3"])')));
     check(Boolean(await page.$('[data-own-get="1.3"]')), 'Remove takes it off the device');
     await page.click('[data-own-get="1.3"]');
     await page.waitForSelector('[data-own-remove="1.3"]', { timeout: 60000 });

@@ -49,6 +49,9 @@ async function signIn(page, url, name = 'Alex') {
   await page.click('.interest[data-id="reading"]');
   await page.click('#interests-go');
   await page.waitForSelector('[data-screen="app"]:not([hidden])');
+  // The stand-in brain answers for Claude (Amboola 2.1, the default, runs on the device).
+  await page.click('#model-btn');
+  await page.click('#model-menu [data-model="claude"]');
 }
 
 async function newPage(browser, init, options, tag) {
@@ -204,6 +207,9 @@ async function claudeFlow(browser, url) {
   await page.waitForSelector('[data-screen="interests"]:not([hidden])');
   await page.click('#interests-skip');
   await page.waitForSelector('[data-screen="app"]:not([hidden])');
+  // Claude's own window.claude answers for Claude (Amboola 2.1, the default, runs on the device).
+  await page.click('#model-btn');
+  await page.click('#model-menu [data-model="claude"]');
   await page.waitForSelector('#talk-btn:not([hidden])');
   check(true, 'the voice button shows inside Claude');
 

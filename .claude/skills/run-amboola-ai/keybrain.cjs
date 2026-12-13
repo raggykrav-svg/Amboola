@@ -52,6 +52,9 @@ function sse(text) {
     await page.click('.interest[data-id="reading"]');
     await page.click('#interests-go');
     await page.waitForSelector('[data-screen="app"]:not([hidden])');
+    // Claude is the extra choice that needs a key (Amboola 2.1, the default, runs on the device).
+    await page.click('#model-btn');
+    await page.click('#model-menu [data-model="claude"]');
     await page.fill('#input', 'How do black holes work?');
     await page.keyboard.press('Enter');
     await page.waitForSelector('[data-brain-setup]');
@@ -82,14 +85,6 @@ function sse(text) {
     console.log('calls:', JSON.stringify(calls));
     check(last.key === KEY && last.direct === 'true' && last.stream === true, 'it calls Claude with the key, streaming');
     await page.screenshot({ path: `${OUT}/k4-answer.png` });
-    // Auto: picks with a small question first.
-    await page.click('#model-btn'); await page.click('#model-menu [data-model="auto"]');
-    await page.keyboard.press('Escape').catch(() => {});
-    const before = calls.length;
-    await page.fill('#input', 'Can you explain in detail how the immune system fights a virus, step by step?');
-    await page.keyboard.press('Enter');
-    await page.waitForFunction(() => document.querySelectorAll('.msg.ai .actions').length >= 2, null, { timeout: 15000 });
-    console.log('auto calls:', JSON.stringify(calls.slice(before)));
     // Reload: the key is remembered.
     await page.reload({ waitUntil: 'networkidle' });
     await page.click('#open-settings');

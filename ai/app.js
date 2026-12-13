@@ -17,6 +17,8 @@ import { providerReady, preloadProviders, signInWith, PROVIDER_NAMES } from './a
 import { isOwn, askOwn, loadOwn, ownState, onOwnChange, isDownloaded, removeOwn } from './own/own.js';
 import { readPlan, planFor, planBlock, describePlan, changeSentence, gameFromWords, buildGame, howToPlay } from './own/kit.js';
 import { fixSelf } from './own/prompt.js';
+import { isOpen, askOpen, loadOpen, openState, onOpenChange, openDownloaded, removeOpen } from './open/open.js';
+import { openSystem, openSettings as openAskSettings, openHistory, fixOpenSelf } from './open/prompt.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -46,8 +48,14 @@ const ARTIFACT_EFFORT = { fast: 'low', medium: 'medium', high: 'high', megacode:
 const AUTO_INFO = { name: 'Auto', blurb: 'Picks the model and how hard it thinks, for each message.', ...CONFIG.auto };
 const isModel = (id) => MODELS.some((m) => m.id === id);
 // Amboola 1.3 and 1.5 are Amboola's own models: they answer right on this device (own/).
+// Amboola 2.1 and 4.4 (open models) and Amboola 1.3 and 1.5 (trained from zero) run on
+// this device; Claude, the extra choice, runs with a key or a server.
+const OPEN_LIST = MODELS.filter((m) => m.open);
 const OWN_MODELS = MODELS.filter((m) => m.own);
-const CLOUD_MODELS = MODELS.filter((m) => !m.own);
+const DEVICE_MODELS = [...OPEN_LIST, ...OWN_MODELS];
+const CLAUDE_LIST = MODELS.filter((m) => m.cloud);
+const onDevice = (id) => isOwn(id) || isOpen(id);
+const isClaude = (id) => CLAUDE_LIST.some((m) => m.id === id);
 
 // ---------- Saved data (this browser only) ----------
 const PREFIX = 'amboola-ai:';
@@ -133,13 +141,16 @@ function saveChats() {
 }
 function saveLocalUsage() { store.set(`usage:${profile.id}`, localUsage); }
 
+// Inside Claude (as an artifact), Claude answers for free with the person's own plan, and
+// the page may not be able to download the models on the device, so it starts with Claude.
+const startModel = () => (window.claude?.use ? 'claude' : CONFIG.defaultModel);
 function loadPrefs() {
   const saved = store.get(`prefs:${profile.id}`, null) || {};
   const levels = {};
   for (const m of MODELS) levels[m.id] = LEVELS.some((l) => l.id === saved.levels?.[m.id]) ? saved.levels[m.id] : CONFIG.defaultLevel;
   const v = saved.voice || {};
   prefs = {
-    model: saved.model === AUTO || isModel(saved.model) ? saved.model : CONFIG.defaultModel,
+    model: saved.model === AUTO || isModel(saved.model) ? saved.model : startModel(),
     levels,
     mode: saved.mode === 'coding' ? 'coding' : 'chat',
     // The voice assistant (Settings, Voice): the voice that reads ('' picks the best one),
@@ -198,16 +209,21 @@ async function detectBrain() {
       }
     } catch { /* no server */ }
   }
-  // No server: a Claude API key saved on this device (Settings, Amboola's brain).
+  // No server: a Claude API key saved on this device (Settings, Claude).
   const key = store.get('apiKey', '');
   if (key) return { kind: 'key', sample: keySample(key) };
   return { kind: 'none' };
 }
+// Claude, the extra choice in the model button, answers through this brain. The models
+// on the device (Amboola 2.1, 4.4, 1.3 and 1.5) don't need it.
 let brain = detectBrain();
+let brainKind = 'none'; // what brain turned out to be, for the model menu's Claude row
+const watchBrain = () => brain.then((b) => { brainKind = b.kind; });
+watchBrain();
 
-const NO_BRAIN = `**My brain isn't switched on yet.**
+const NO_BRAIN = `**Claude isn't switched on here.**
 
-There's no Amboola server here, so I can't think. Switch me on with a Claude API key: press **Switch on my brain** below (it takes a minute). Or use Amboola inside Claude, where Claude is my brain.`;
+There's no Amboola server here, so Claude needs a Claude API key: press **Add a Claude key** below (it takes a minute). Or pick **Amboola 2.1** or **4.4** in the model button: they run right on your device, free and without a key.`;
 
 // ---------- UI state ----------
 const ui = {
@@ -394,8 +410,8 @@ function initInterests() {
 // ---------- 3. Chat ----------
 function enterApp() {
   show('app');
-  // Amboola 1.3 or 1.5 picked, and already on this device: get it ready for the first answer.
-  checkOwnFiles().then(() => { if (profile && isOwn(prefs.model) && ownOnDevice.has(prefs.model)) loadOwn(prefs.model).catch(() => {}); });
+  // A model on this device picked, and already downloaded: get it ready for the first answer.
+  checkOwnFiles().then(() => { if (profile && onDevice(prefs.model) && ownOnDevice.has(prefs.model)) loadDevice(prefs.model).catch(() => {}); });
   $('#me').innerHTML = `${avatarHtml()}<span>${escapeHtml(firstName(profile.name))}</span>`;
   renderMode();
   renderModelButton();
@@ -504,9 +520,9 @@ function aiInner(chat, m, i) {
   const last = i === chat.messages.length - 1;
   const live = Boolean(last && ui.running.has(chat.id));
   if (m.status === 'notice') return `<div class="notice-box md">${renderMarkdown(m.text, MD)}` +
-    `<button class="primary brain-go" type="button" data-brain-setup>${icon('i-bolt')}<span>Switch on my brain</span></button></div>`;
+    `<button class="primary brain-go" type="button" data-brain-setup>${icon('i-bolt')}<span>Add a Claude key</span></button></div>`;
   const mega = m.level === 'megacode';
-  const own = isOwn(m.model); // Amboola 1.3 or 1.5: MEGAcode takes seconds there
+  const own = onDevice(m.model); // a model on this device: no 10-minute MEGAcode builds there
   const since = Number(m.startedAt) || Date.now();
   if (live && !m.text) {
     if (!mega || own) return `<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'Thinking')}</span></div>${autoNote(m)}`;
@@ -517,7 +533,8 @@ function aiInner(chat, m, i) {
   const edits = /```|~~~/.test(m.text || '') ? programsOf(chat).steps.get(i)?.edits || [] : [];
   let html = m.text ? `<div class="md">${renderMarkdown(m.text, { ...MD, edits })}</div>` : '';
   if (live && mega) {
-    html += own ? `<div class="thinking building">${DOTS}<span>Planning your game</span></div>`
+    html += isOwn(m.model) ? `<div class="thinking building">${DOTS}<span>Planning your game</span></div>`
+      : own ? `<div class="thinking building">${DOTS}<span>Building · ${elapsedHtml(since)}</span></div>`
       : `<div class="thinking building">${DOTS}<span>MEGAcode is building · ${elapsedHtml(since)}</span></div>`;
   }
   if (m.test && !live) html += testHtml(chat, m, i);
@@ -700,7 +717,7 @@ function send(text, { voice = false, onReply = null } = {}) {
   if (voice) msg.voice = true;
   chat.messages.push(msg);
   // (Amboola 1.3 and 1.5 read a game as its plan, so they don't need the copy.)
-  if (isCoding(choice()) && !isOwn(choice().model) && needsProgramCopy(chat)) msg.program = programsOf(chat).current;
+  if (isCoding(choice()) && isClaude(choice().model) && needsProgramCopy(chat)) msg.program = programsOf(chat).current;
   if (!voice) {
     $('#input').value = '';
     autoGrow();
@@ -724,11 +741,10 @@ function canStart(c = choice(), quiet = false) {
   return true;
 }
 
-// What one message costs from the usage limits: MEGAcode counts as 5, and a fix
-// (Amboola fixing the problems a test found) always counts as 1. So does every Auto
-// message: Auto never picks MEGAcode. Amboola 1.3 and 1.5 cost nothing: they run on
-// this device.
-const costOf = (c, kind = 'chat') => (isOwn(c.model) ? 0 : kind === 'fix' || c.auto ? 1 : levelOf(c.level).cost);
+// What one message costs from the usage limits. Only Claude's messages count: MEGAcode
+// as 5, and a fix (Claude fixing the problems a test found) as 1. The models on this
+// device cost nothing, and so does Auto, which picks one of them.
+const costOf = (c, kind = 'chat') => (onDevice(c.model) || c.auto ? 0 : kind === 'fix' ? 1 : levelOf(c.level).cost);
 
 // True when the usage limits leave room for one message that costs this much.
 // Otherwise says why (unless quiet) and returns false.
@@ -738,7 +754,7 @@ function canAfford(cost = costOf(choice()), quiet = false) {
   if (!which) return true;
   renderUsage();
   if (quiet) return false;
-  if (usage.blockedBy) toast(`${limitSentence(usage)} Amboola 1.3 and 1.5 still work: they run on your device, with no limits.`);
+  if (usage.blockedBy) toast(`${limitSentence(usage)} Amboola 2.1, 4.4, 1.3 and 1.5 still work: they run on your device, with no limits.`);
   else {
     const w = which === 'weekly' ? usage.weekly : usage.session;
     const wait = w.resetsAt ? `, or wait until it resets ${resetPhrase(w.resetsAt)}` : '';
@@ -770,13 +786,20 @@ async function ask(chat, { kind = 'chat', choice: c = choice(), voice = false, o
   // "Read every reply aloud" (Settings, Voice) reads it as it arrives.
   if (!voice && kind === 'chat' && prefs.voice.readAll && canSpeak() && chat.id === ui.currentId) readReply(chat, reply, { live: true });
   try {
+    if (c.auto) {
+      c = { ...c, ...autoPick(chat, c) };
+      applyPick(reply, c);
+      paintSoon(chat);
+      replyChanged(reply);
+    }
     if (isOwn(c.model)) await askOwnReply(chat, reply, controller.signal, c);
+    else if (isOpen(c.model)) await askOpenReply(chat, reply, controller.signal, c);
     else {
       const history = historyFor(chat);
       // A server on a free plan sleeps when nobody uses it: say so while it wakes.
       let b = await Promise.race([brain, delay(2500).then(() => null)]);
       if (!b) {
-        reply.activity = "Waking up Amboola's brain. The first answer can take a minute";
+        reply.activity = "Waking up Amboola's server. The first answer can take a minute";
         paintSoon(chat);
         b = await brain;
         if (reply.activity?.startsWith('Waking')) delete reply.activity;
@@ -1088,7 +1111,7 @@ async function askArtifact(sample, history, chat, reply, signal, c, kind) {
 }
 
 // ---------- Amboola 1.3 and 1.5: Amboola's own models, on this device ----------
-const mb = (bytes) => `${Math.max(1, Math.round(bytes / 1e6))} MB`;
+const mb = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
 
 // What a reply says while its model gets ready (it downloads only the first time).
 // How far a real download has got, in percent, or null when nothing is downloading
@@ -1225,6 +1248,107 @@ async function askOwnReply(chat, reply, signal, c) {
   if (result.cut) reply.cut = true;
 }
 
+// ---------- Amboola 2.1 and 4.4: free open models, on this device ----------
+// Auto picks Amboola 2.1 or 4.4 and the level from the words of each message (auto.js),
+// right here: no AI has to read the message first. It picks 4.4 only once 4.4 is on
+// this device, so Auto never starts a big download by itself.
+function autoPick(chat, c) {
+  const input = pickInput(historyFor(chat), c.mode, { voice: c.voice });
+  const pick = quickPick(input) || guessPick(input);
+  if (pick.model === '4.4' && !deviceHas('4.4')) {
+    return { ...pick, model: '2.1', why: `${pick.why ? `${pick.why}; ` : ''}Amboola 4.4 isn't on this device yet` };
+  }
+  return pick;
+}
+
+// The chat as Amboola 2.1 and 4.4 read it. A game from the game kit is read as the
+// few words above it (its code is long and the kit wrote it, not the model).
+function openMessages(chat) {
+  return chat.messages.slice(0, -1)
+    .filter((m) => m.role === 'user' || (m.text && m.status !== 'notice' && m.status !== 'error'))
+    .map((m) => ({ role: m.role, content: m.role !== 'user' && m.kit ? m.kit.intro : contentOf(m) }));
+}
+
+function openActivity(id, s = openState(id)) {
+  const name = modelOf(id).name;
+  const pct = ownPercent(s);
+  return pct === null ? `Getting ${name} ready` : `Downloading ${name} to this device · ${pct}% of ${mb(s.total)}`;
+}
+
+// Amboola 2.1 and 4.4 answer right on this device (open/open.js). The first time, the
+// model downloads from Hugging Face (then it stays on the device), and the reply shows
+// how far that got. At High they think first, which the reply shows while it lasts.
+// With MEGAcode, a game Amboola's game kit knows is built by the kit, in seconds.
+async function askOpenReply(chat, reply, signal, c) {
+  const name = modelOf(c.model).name;
+  if (c.level === 'megacode' && finishGame(chat, reply, '')) return;
+  const working = c.level === 'megacode' ? `${name} is building` : 'Thinking';
+  const off = onOpenChange((id, s) => {
+    if (id !== c.model || reply.text) return;
+    reply.activity = s.status === 'loading' ? openActivity(id, s) : working;
+    paintSoon(chat);
+  });
+  reply.activity = openState(c.model).status === 'ready' ? working : openActivity(c.model);
+  paintSoon(chat);
+  let raw = '';
+  let result;
+  try {
+    await loadOpen(c.model);
+    // On the processor (no graphics chip the browser can use) it reads less of a long
+    // chat, so it answers sooner.
+    const budget = openState(c.model).device === 'webgpu' ? 12000 : 6000;
+    const messages = [
+      { role: 'system', content: openSystem({ name: profile.name }, { ...c, timeZone: TIME_ZONE, ask: chat.messages.filter((m) => m.role === 'user').at(-1)?.text }) },
+      ...openHistory(openMessages(chat), budget),
+    ];
+    result = await askOpen({
+      model: c.model,
+      messages,
+      ...openAskSettings({ ...c, device: openState(c.model).device }),
+      signal,
+      onThinking: () => {
+        if (reply.text || reply.activity === `${name} is thinking`) return;
+        reply.activity = `${name} is thinking`;
+        paintSoon(chat);
+      },
+      onText: (piece) => {
+        raw += piece;
+        const text = fixOpenSelf(raw.replace(/^\s+/, ''), c.model);
+        if (!text) return;
+        delete reply.activity;
+        reply.text = text;
+        reply.status = 'streaming';
+        paintSoon(chat);
+        replyChanged(reply);
+      },
+    });
+  } catch (e) {
+    if (signal.aborted) throw e;
+    if (openState(c.model).status === 'error') {
+      throw new Error(/fetch|network|load failed|failed to load|404|403/i.test(String(e?.message))
+        ? `Couldn't download ${name}. Check your internet connection and try again: it needs the internet only the first time.`
+        : `${name} couldn't start on this device. ${e?.message || ''} Amboola 1.3 and 1.5 are much smaller and may work here.`.trim());
+    }
+    throw e;
+  } finally {
+    off();
+  }
+  raw = result.text || raw;
+  reply.text = fixOpenSelf(raw.trim(), c.model);
+  if (result.stopped || signal.aborted) { reply.status = 'stopped'; return; }
+  if (!reply.text) reply.text = "Sorry, I couldn't think of an answer to that. Try asking another way.";
+  if (result.cut) reply.cut = true;
+}
+
+// The models on this device: Amboola 2.1 and 4.4 (open/) and Amboola 1.3 and 1.5 (own/).
+const deviceState = (id) => (isOpen(id) ? openState(id) : ownState(id));
+const loadDevice = (id) => (isOpen(id) ? loadOpen(id) : loadOwn(id));
+const deviceHas = (id) => ownOnDevice.has(id) || deviceState(id)?.status === 'ready';
+// Gets a model ready as soon as it's picked, so the first answer is quicker. The open models
+// are big downloads, so they only start with the first message, unless they're already here.
+const preload = (id) => { if (isOwn(id) || deviceHas(id)) loadDevice(id).catch(() => {}); };
+const sizeText = (megabytes) => (megabytes >= 1000 ? `${(megabytes / 1000).toFixed(1)} GB` : `${megabytes} MB`);
+
 // ---------- Composer ----------
 function autoGrow() {
   const t = $('#input');
@@ -1236,7 +1360,7 @@ function autoGrow() {
 function syncComposer() {
   const busy = ui.running.has(ui.currentId);
   // Amboola 1.3 and 1.5 still answer when a limit is reached: they run on this device.
-  const blocked = Boolean(profile && usageNow().blockedBy && !isOwn(prefs.model));
+  const blocked = Boolean(profile && usageNow().blockedBy && isClaude(prefs.model));
   const btn = $('#send');
   btn.innerHTML = icon(busy ? 'i-stop' : 'i-send');
   btn.setAttribute('aria-label', busy ? 'Stop' : 'Send');
@@ -1268,7 +1392,7 @@ function limitSentence(u) {
 function renderUsage() {
   if (!profile) return;
   const u = usageNow();
-  $('#limit').hidden = !u.blockedBy || isOwn(prefs.model);
+  $('#limit').hidden = !u.blockedBy || !isClaude(prefs.model);
   if (u.blockedBy) $('#limit-text').textContent = `${limitSentence(u)} Amboola 1.3 and 1.5 still work: they run on your device.`;
   syncComposer();
   if (!$('#settings-modal').hidden) renderMeters();
@@ -1328,11 +1452,11 @@ function openSettings({ brain: toBrain = false } = {}) {
 }
 
 
-// Settings: Amboola 1.3 and 1.5, with Download and Remove.
+// Settings: the models on this device (Amboola 2.1, 4.4, 1.3 and 1.5), with Download and Remove.
 async function renderOwnSettings() {
   const draw = () => {
-    $('#own-list').innerHTML = OWN_MODELS.map((m) => {
-      const s = ownState(m.id);
+    $('#own-list').innerHTML = DEVICE_MODELS.map((m) => {
+      const s = deviceState(m.id);
       const here = s.status === 'ready' || ownOnDevice.has(m.id);
       const button = s.status === 'loading' ? ''
         : here ? `<button type="button" class="ghost small" data-own-remove="${m.id}">${icon('i-trash')}<span>Remove</span></button>`
@@ -1351,17 +1475,17 @@ async function ownSettingsClick(e) {
   const drop = e.target.closest('[data-own-remove]');
   if (get) {
     const m = modelOf(get.dataset.ownGet);
-    loadOwn(m.id).then(() => toast(`${m.name} is on this device now. It works offline.`), (err) => toast(`Couldn't download ${m.name}. ${err?.message || ''}`.trim()));
+    loadDevice(m.id).then(() => toast(`${m.name} is on this device now. It works offline.`), (err) => toast(`Couldn't download ${m.name}. ${err?.message || ''}`.trim()));
   } else if (drop) {
     const m = modelOf(drop.dataset.ownRemove);
-    await removeOwn(m.id);
+    await (isOpen(m.id) ? removeOpen(m.id) : removeOwn(m.id));
     ownOnDevice.delete(m.id);
     toast(`${m.name} is removed from this device. It downloads again when you use it.`);
   } else return;
   renderOwnSettings();
 }
 
-// ---------- Amboola's brain: a Claude API key on this device ----------
+// ---------- Claude: a Claude API key on this device ----------
 // Shown where there's no server and no Claude around it (GitHub Pages, the downloaded app).
 async function renderBrainSettings(focus = false) {
   const b = await brain;
@@ -1402,13 +1526,15 @@ async function saveBrainKey(e) {
   store.set('apiKey', key);
   $('#brain-key').value = '';
   brain = Promise.resolve({ kind: 'key', sample: keySample(key) });
+  watchBrain();
   renderBrainSettings();
-  toast('Amboola\'s brain is switched on. Ask it anything!');
+  toast('Claude is switched on. Pick Claude in the model button to use it.');
 }
 
 function removeBrainKey() {
   store.set('apiKey', '');
   brain = detectBrain();
+  watchBrain();
   renderBrainSettings();
   toast('The key is removed from this device.');
 }
@@ -1429,41 +1555,48 @@ function renderModelButton() {
   const l = levelOf(c.level);
   $('#fine-print').textContent = m.own
     ? `${m.name} is a small model that Amboola trained from zero, so it makes lots of mistakes. Check important info.`
-    : 'Amboola AI can make mistakes. Check important info.';
-  $('#model-btn').innerHTML = `${icon('mark')}<span class="model-name"><span class="wide-only">Amboola </span>${escapeHtml(m.id)}</span>` +
+    : m.open ? `${m.name} runs on your device. It can make mistakes, so check important info.`
+      : 'Amboola AI can make mistakes. Check important info.';
+  $('#model-btn').innerHTML = `${icon('mark')}<span class="model-name">${m.cloud ? escapeHtml(m.name) : `<span class="wide-only">Amboola </span>${escapeHtml(m.id)}`}</span>` +
     `<span class="model-level${l.id === 'megacode' ? ' mega' : ''}">${escapeHtml(l.name)}</span>${icon('i-down')}`;
   $('#model-btn').setAttribute('aria-label', `Model: ${m.name}, ${l.name}. Change model`);
 }
 
-// Amboola 1.3 and 1.5: whether they're on this device yet.
+// The models on this device: whether they're downloaded yet.
 const ownOnDevice = new Set();
 function ownTagText(m) {
-  const s = ownState(m.id);
+  const s = deviceState(m.id);
   if (s.status === 'loading') { const pct = ownPercent(s); return pct === null ? 'Getting ready' : `Downloading · ${pct}%`; }
   if (s.status === 'ready' || ownOnDevice.has(m.id)) {
     const n = s.info?.parameters;
-    return n ? `On this device · ${(n / 1e6).toFixed(1)} million parameters` : 'On this device';
+    if (n) return `On this device · ${(n / 1e6).toFixed(1)} million parameters`;
+    if (m.open) return `On this device · ${m.open.base}${s.device === 'webgpu' ? ' · graphics chip' : s.device === 'wasm' ? ' · processor' : ''}`;
+    return 'On this device';
   }
   if (s.status === 'error') return "Couldn't download. Try again";
-  return `Downloads once · about ${m.size} MB`;
+  return `Downloads once · about ${sizeText(m.size)}`;
 }
+// Claude's row: whether it's switched on here, and that it counts toward the limits.
+const claudeTags = () => `<span class="tags">${brainKind === 'none'
+  ? `<span class="tag lock">${icon('i-lock')}Needs a Claude key</span>` : `<span class="tag ok">${icon('i-check')}Switched on</span>`}` +
+  '<span class="tag">Counts toward the limits</span></span>';
 const ownTags = (m) => `<span class="tags"><span class="tag ok">${icon('i-check')}Free · works offline</span>` +
   `<span class="tag" data-own-tag="${m.id}">${escapeHtml(ownTagText(m))}</span></span>`;
 // Looks in this device's storage for the models downloaded before.
 async function checkOwnFiles() {
-  await Promise.all(OWN_MODELS.map(async (m) => {
-    if (await isDownloaded(m.id)) ownOnDevice.add(m.id);
-    else if (ownState(m.id).status !== 'ready') ownOnDevice.delete(m.id);
+  await Promise.all(DEVICE_MODELS.map(async (m) => {
+    if (await (m.open ? openDownloaded(m.id) : isDownloaded(m.id))) ownOnDevice.add(m.id);
+    else if (deviceState(m.id).status !== 'ready') ownOnDevice.delete(m.id);
   }));
-  for (const m of OWN_MODELS) for (const el of $$(`[data-own-tag="${m.id}"]`)) el.textContent = ownTagText(m);
+  for (const m of DEVICE_MODELS) for (const el of $$(`[data-own-tag="${m.id}"]`)) el.textContent = ownTagText(m);
 }
 
 function modelRow(m, c) {
   const on = m.id === c.model;
   const l = levelOf(levelFor(m.id));
   return `<div class="menu-item"><button type="button" class="menu-row${on ? ' on' : ''}" data-model="${m.id}" aria-pressed="${on}">` +
-    `<span class="model-badge">${escapeHtml(m.id)}</span>` +
-    `<span class="menu-text"><strong>${escapeHtml(m.name)}</strong><small>${escapeHtml(m.blurb)}</small>${m.own ? ownTags(m) : ''}</span></button>` +
+    `<span class="model-badge">${escapeHtml(m.badge || m.id)}</span>` +
+    `<span class="menu-text"><strong>${escapeHtml(m.name)}</strong><small>${escapeHtml(m.blurb)}</small>${m.own || m.open ? ownTags(m) : claudeTags()}</span></button>` +
     `<button type="button" class="level-pill${l.id === 'megacode' ? ' mega' : ''}" data-levels="${m.id}" aria-label="${escapeHtml(m.name)} levels, now ${escapeHtml(l.name)}">` +
     `${escapeHtml(l.name)}${icon('i-chev')}</button></div>`;
 }
@@ -1482,7 +1615,7 @@ function levelRow(m, l, current) {
   const on = l.id === current;
   let tags = '';
   if (l.needs === 'github') tags += locked ? `<span class="tag lock">${icon('i-lock')}Needs GitHub</span>` : `<span class="tag ok">${icon('i-check')}GitHub connected</span>`;
-  if (l.cost > 1 && !m.own) tags += `<span class="tag">Counts as ${l.cost} messages</span>`;
+  if (l.cost > 1 && m.cloud) tags += `<span class="tag">Counts as ${l.cost} messages</span>`;
   return `<button type="button" class="menu-row level${on ? ' on' : ''}${locked ? ' locked' : ''}${l.id === 'megacode' ? ' mega' : ''}" data-level="${l.id}" data-for="${m.id}" aria-pressed="${on}">` +
     `<span class="level-icon">${icon(LEVEL_ICONS[l.id] || 'i-gauge')}</span>` +
     `<span class="menu-text"><strong>${escapeHtml(l.name)}</strong><small>${escapeHtml(m.levelBlurbs?.[l.id] || l.blurb)}</small>${tags ? `<span class="tags">${tags}</span>` : ''}</span>` +
@@ -1498,8 +1631,9 @@ function renderModelMenu() {
       `<div class="menu-list">${LEVELS.map((l) => levelRow(m, l, levelFor(m.id))).join('')}</div>`;
   } else {
     const c = choice();
-    menu.innerHTML = `<p class="menu-title">Models</p><div class="menu-list">${CLOUD_MODELS.map((m) => modelRow(m, c)).join('')}${autoRow(c)}</div>` +
-      `<p class="menu-title">Amboola's own models · on your device</p><div class="menu-list">${OWN_MODELS.map((m) => modelRow(m, c)).join('')}</div>` +
+    menu.innerHTML = `<p class="menu-title">Amboola · on your device</p><div class="menu-list">${OPEN_LIST.map((m) => modelRow(m, c)).join('')}${autoRow(c)}</div>` +
+      `<p class="menu-title">Trained from zero by Amboola · on your device</p><div class="menu-list">${OWN_MODELS.map((m) => modelRow(m, c)).join('')}</div>` +
+      `<p class="menu-title">Extra · needs a Claude key or server</p><div class="menu-list">${CLAUDE_LIST.map((m) => modelRow(m, c)).join('')}</div>` +
       '<p class="menu-tip">Double-click a model to see its levels.</p>';
     checkOwnFiles();
   }
@@ -1571,14 +1705,14 @@ function setModel(id) {
   savePrefs();
   renderModelButton();
   renderUsage();
-  if (id === AUTO && was !== AUTO) toast('Auto is on. For each message it picks Amboola 2.1 or 4.4, and how hard it thinks.');
-  if (isOwn(id) && id !== was) {
+  if (id === AUTO && was !== AUTO) toast('Auto is on. For each message it picks Amboola 2.1 or 4.4, and how hard it thinks. It runs on your device and is free.');
+  if (onDevice(id) && id !== was) {
     const m = modelOf(id);
-    const here = ownOnDevice.has(id) || ownState(id).status === 'ready';
-    toast(here ? `${m.name} is on. It runs on this device: free, no limits, and it works offline.`
-      : `${m.name} is on. It downloads once (about ${m.size} MB), then runs on this device: free, no limits, and it works offline.`);
-    loadOwn(id).catch(() => {}); // gets it ready now, so the first answer is quicker
+    toast(deviceHas(id) ? `${m.name} is on. It runs on this device: free, no limits, and it works offline.`
+      : `${m.name} is on. It downloads once (about ${sizeText(m.size)})${isOpen(id) ? ' with your first message' : ''}, then runs on this device: free, no limits, and it works offline.`);
+    preload(id);
   }
+  if (isClaude(id) && id !== was) brain.then((b) => { if (b.kind === 'none') toast('Claude needs a Claude API key. Add one in Settings, under Claude.'); });
 }
 function pickModel(id) {
   setModel(id);
@@ -1609,9 +1743,12 @@ function pickLevel(modelId, levelId) {
   renderModelButton();
   renderUsage();
   closeMenu(true);
-  if (isOwn(modelId)) {
-    if (was !== modelId) loadOwn(modelId).catch(() => {});
-    if (l.id === 'megacode') toast(`MEGAcode is on. ${modelOf(modelId).name} makes games with Amboola's game kit: racing, platformers, space shooters, snake and more.`);
+  if (onDevice(modelId)) {
+    if (was !== modelId) preload(modelId);
+    if (l.id === 'megacode') {
+      toast(isOwn(modelId) ? `MEGAcode is on. ${modelOf(modelId).name} makes games with Amboola's game kit: racing, platformers, space shooters, snake and more.`
+        : `MEGAcode is on. ${modelOf(modelId).name} makes games with Amboola's game kit in seconds, and builds other apps itself.`);
+    }
   } else if (l.cost > 1) toast(`${l.name} is on. It can take about 10 minutes and counts as ${l.cost} messages.`);
 }
 
@@ -1951,10 +2088,12 @@ function roundOf(chat, reply) {
 
 // A fix is asked with the model and level that wrote the program (the ones Auto
 // picked, when it did), in Coding mode.
-// Amboola 1.3 and 1.5 can't fix code yet, so Amboola 4.4 fixes their programs.
-const OWN_FIXER = '4.4';
+// Amboola 1.3 and 1.5 can't fix code yet, and a game from the game kit is too long for
+// the models on the device to write again, so Claude fixes those (with a key or a server).
+const KIT_FIXER = 'claude';
+const kitFix = (reply) => isOwn(reply?.model) || Boolean(reply?.kit);
 function fixChoice(reply) {
-  if (isOwn(reply?.model)) return { model: OWN_FIXER, level: 'high', mode: 'coding' };
+  if (kitFix(reply)) return { model: KIT_FIXER, level: 'high', mode: 'coding' };
   const model = [reply?.model, prefs.model].find((id) => isModel(id) && !isOwn(id)) || CONFIG.defaultModel;
   let level = LEVELS.some((l) => l.id === reply?.level) ? reply.level : levelFor(model);
   if (needsGitHub(level) && !hasGitHub()) level = 'high';
@@ -1975,14 +2114,15 @@ function afterTest(chat, reply) {
     programCache.delete(chat);
     if (testReply(chat, reply)) { saveChats(); paintMessage(chat, reply); return; }
   }
-  // Amboola 1.3 and 1.5 don't fix code on their own: the Fix button asks Amboola 4.4.
-  if (problems && last && isOwn(reply.model)) t.next = 'own';
+  // Amboola 1.3 and 1.5 don't fix code on their own, and a kit game that still has
+  // problems isn't sent anywhere on its own: the Fix button asks Claude.
+  if (problems && last && kitFix(reply)) t.next = 'own';
   else if (problems && last) {
     const round = roundOf(chat, reply) + 1;
     const c = fixChoice(reply);
     if (round > CONFIG.coding.autoFixRounds) t.next = 'gave-up';
     else if (!canStart(c, true)) t.next = 'busy';
-    else if (!canAfford(1, true)) t.next = 'no-room';
+    else if (!canAfford(costOf(c, 'fix'), true)) t.next = 'no-room';
     else {
       sendFix(chat, reply, { auto: true, round });
       return;
@@ -2054,10 +2194,13 @@ function testHtml(chat, m, i) {
       busy: "It wasn't fixed on its own because other chats are busy.",
       'no-room': "It wasn't fixed on its own because your usage limit is nearly reached.",
       froze: 'The test froze the page, so it wasn\'t fixed on its own. Press Fix to send Amboola the problem.',
-      own: `${isModel(m.model) ? modelOf(m.model).name : 'This model'} can't fix code yet. Amboola ${OWN_FIXER} can fix it for you.`,
+      own: isOwn(m.model) ? `${isModel(m.model) ? modelOf(m.model).name : 'This model'} can't fix code yet. ${modelOf(KIT_FIXER).name} can fix it for you.`
+        : `The game kit couldn't make it pass. ${modelOf(KIT_FIXER).name} can fix it for you.`,
     }[t.next];
-    const fixLabel = isOwn(m.model) ? `Fix with Amboola ${OWN_FIXER}` : 'Fix it';
-    html += `<div class="test-foot">${why ? `<span>${why}</span>` : ''}<button type="button" class="fix-btn" data-fix="${i}">${icon('i-wrench')}<span>${fixLabel}</span></button><small>1 message</small></div>`;
+    const fixer = fixChoice(m).model;
+    const fixLabel = kitFix(m) ? `Fix with ${modelOf(fixer).name}` : 'Fix it';
+    const cost = onDevice(fixer) ? '<small>Free, on this device</small>' : '<small>1 message</small>';
+    html += `<div class="test-foot">${why ? `<span>${why}</span>` : ''}<button type="button" class="fix-btn" data-fix="${i}">${icon('i-wrench')}<span>${fixLabel}</span></button>${cost}</div>`;
   }
   if (!html) return '';
   return `<div class="test-strip ${t.state === 'passed' && !failed.length ? 'ok' : 'bad'}">${html}</div>`;

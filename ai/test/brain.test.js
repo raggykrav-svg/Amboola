@@ -33,10 +33,11 @@ test('greetings fit the time of day', () => {
   assert.ok(!TIME_GREETINGS.weekend.some((g) => seen(at(15, 2)).has(g)));
 });
 
-test('Amboola knows about the own models, and that it runs on Claude', () => {
-  assert.match(BRAIN, /you run on Claude, an AI model made by Anthropic/);
-  assert.match(BRAIN, /Amboola 1\.3 and Amboola 1\.5\. The Amboola team trained them from zero/);
-  assert.match(BRAIN, /Amboola 1\.3 and 1\.5 don't count/);
+test('Claude knows it is the Claude choice, and about the models on the device', () => {
+  assert.match(BRAIN, /you run on Claude, an AI model made by Anthropic: in the app's model button you are the choice called Claude/);
+  assert.match(BRAIN, /Amboola 2\.1 \(quick and light\) and Amboola 4\.4 \(smarter\) run right on the person's device: they're built on Qwen3\.5/);
+  assert.match(BRAIN, /Amboola 1\.3 and 1\.5 are small models the Amboola team trained from zero/);
+  assert.match(BRAIN, /Only Claude messages count/);
 });
 
 test('the three interests are reading, planning and discovering', () => {
@@ -131,8 +132,8 @@ test('Coding mode teaches how to work, test, fix and change programs like a codi
 
 test('with Auto, the context says what Auto picked', () => {
   const ctx = buildContext({ name: 'Ada' }, { model: '2.1', level: 'fast', auto: true });
-  assert.match(ctx, /Model: they use Auto, which picked Amboola 2\.1, level Fast, for this message/);
-  assert.match(BRAIN, /Auto, the third choice/);
+  assert.match(ctx, /Model: they use Auto, which picked Claude, level Fast, for this message/);
+  assert.match(BRAIN, /Auto picks Amboola 2\.1 or 4\.4 and the level for each message/);
 });
 
 test('a spoken message gets the Voice lessons: short, plain words that sound right', () => {

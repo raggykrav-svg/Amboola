@@ -114,7 +114,7 @@ test('Auto asks the quick model first, then answers with its pick', async () => 
   assert.equal(answer.stream, true);
   assert.equal(answer.output_config.effort, 'high');
   assert.equal(answer.max_tokens, 64000);
-  assert.match(systemText(answer), /they use Auto, which picked Amboola 4\.4, level High, for this message/);
+  assert.match(systemText(answer), /they use Auto, which picked Claude, level High, for this message/);
   assert.match(systemText(answer), /# Coding mode/);
   assert.deepEqual(evts.find((e) => e.type === 'auto'), { type: 'auto', model: '4.4', level: 'high', why: 'a whole new game' });
   assert.equal(evts.filter((e) => e.type === 'text').map((e) => e.text).join(''), 'Hello from the stand-in.');
@@ -139,7 +139,19 @@ test('a model picked by hand never asks the quick model', async () => {
   assert.equal(requests[0].model, 'claude-haiku-5-5');
   assert.equal(requests[0].output_config.effort, 'medium');
   assert.equal(evts.find((e) => e.type === 'auto'), undefined);
-  assert.match(systemText(requests[0]), /Model they picked: Amboola 2\.1, level Medium/);
+  assert.match(systemText(requests[0]), /Model they picked: Claude, level Medium/);
+});
+
+test('the Claude choice answers with Claude\'s main model, and unknown models fall back to it', async () => {
+  requests.length = 0;
+  await ask('Tell me about volcanoes', { model: 'claude', level: 'high' });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].model, 'claude-opus-5-5');
+  assert.equal(requests[0].output_config.effort, 'high');
+  assert.match(systemText(requests[0]), /Model they picked: Claude, level High/);
+  requests.length = 0;
+  await ask('Tell me about volcanoes', { model: '1.5', level: 'medium' }); // on the device only: the server answers as Claude
+  assert.equal(requests[0].model, 'claude-opus-5-5');
 });
 
 test('a spoken message asks Claude for a short spoken answer, and tells Auto it was spoken', async () => {
