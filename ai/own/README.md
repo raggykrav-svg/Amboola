@@ -2,7 +2,7 @@
 
 Amboola 2.1 and 4.4 run on Claude. **Amboola 1.3** and **Amboola 1.5** are different: they are Amboola's own AI models, **trained from zero** for Amboola. They started as random numbers and learned to chat from the training conversations this folder builds. They run **right on your device**, in the browser, so they are free, they work offline once downloaded, and they don't use up the usage limits.
 
-**What they are, honestly:** they're tiny. Amboola 1.3 has about 6 million parameters (the numbers a model learns) and Amboola 1.5 about 16 million. Big AIs like ChatGPT and Claude have hundreds of billions and were trained for months on huge computers. Amboola 1.3 and 1.5 were trained on one computer's processor, with no graphics card, in about 2 hours each. They're good at:
+**What they are, honestly:** they're tiny. Amboola 1.3 has about 6 million parameters (the numbers a model learns) and Amboola 1.5 about 16 million. Big AIs like ChatGPT and Claude have hundreds of billions and were trained for months on huge computers. Amboola 1.3 and 1.5 were trained on one computer's processor, with no graphics card: 1.3 in about 2 hours and 1.5 in about 3. They're good at:
 
 - small talk and questions about themselves and the app,
 - facts they can look up in their memory (13,000 Simple English Wikipedia articles),
@@ -26,7 +26,8 @@ With anything else they often make mistakes or wander off topic, so for real wor
 | Width × layers × attention heads | 256 × 6 × 8 | 384 × 8 × 8 |
 | Context (how much they read at once) | 1,024 tokens | 1,024 tokens |
 | File (weights in 8 bits) | 6.1 MB | 16 MB |
-| Writing speed on one CPU core | about 110 tokens a second | about 45 tokens a second |
+| Writing speed on one CPU core | about 110 tokens a second | about 43 tokens a second |
+| Answer loss (lower is better) | 1.66 | 1.59 |
 
 - **The model** is a transformer, the same kind of neural network as ChatGPT's, only much smaller: token and position embeddings, attention and feed-forward layers with RMSNorm and GELU, and the output tied to the token embeddings ([`train/train.py`](train/train.py)). It writes one token (a piece of a word) at a time.
 - **Its words** are a 4,096-token vocabulary, byte-level BPE, also learned from zero from the training text ([`train/tokenizer.py`](train/tokenizer.py)), so it can write any text, emoji included. [`tokenizer.js`](tokenizer.js) splits text in the browser exactly the same way.
@@ -55,7 +56,7 @@ With anything else they often make mistakes or wander off topic, so for real wor
 [`train/train.py`](train/train.py) then trains on them with the AdamW optimizer (a warm-up, then a learning rate that falls along a cosine curve), 16,384 tokens per step, and learns only from Amboola's side of each conversation. It ran on 4 CPU cores in bfloat16:
 
 - **Amboola 1.3:** 3,356 steps from zero (about 55 million tokens, 81 minutes), then two shorter rounds on improved data (793 steps each, about 20 minutes each). Final answer loss: 1.66 (small talk 0.16, coding lessons 0.02, Wikipedia questions 0.11, game plans 0.12).
-- **Amboola 1.5:** 2,746 steps from zero (about 45 million tokens, about 2 hours). Its training is still running; its results come here when it finishes.
+- **Amboola 1.5:** 2,746 steps from zero (about 45 million tokens, 113 minutes), then 1,831 more steps on the same data (about 30 million tokens, 78 minutes). Final answer loss: 1.59 (small talk 0.10, coding lessons 0.01, Wikipedia questions 0.10, game plans 0.11). It's bigger than 1.3, so it needed more training to beat it: after the first round alone it was at 1.79, worse than 1.3 in every part.
 
 Answer loss measures how surprised the model is by the right answer, on conversations it never trained on. Lower is better.
 
@@ -90,7 +91,7 @@ python export.py runs/1.3/final.pt ../models/amboola-1.3.bin --name "Amboola 1.3
 ```
 
 - `cp tokenizer.json` keeps the words the models know, which must match `models/vocab.json`. To start completely over with new words, run `python tokenizer.py corpus` instead, and copy its `corpus/vocab.json` to `models/`.
-- `--size 1.5` trains Amboola 1.5 (`--tokens 45e6`). `--resume` continues a training that stopped, and `--init runs/1.3/final.pt` trains a model further on new data. The full training files (`final.pt`) are too big for the repository, so training again starts from zero.
+- `--size 1.5` trains Amboola 1.5 (`--tokens 45e6`, then `--init runs/1.5/final.pt --tokens 30e6 --lr 5e-4` for the second round). `--resume` continues a training that stopped, and `--init runs/1.3/final.pt` trains a model further on new data. The full training files (`final.pt`) are too big for the repository, so training again starts from zero.
 - The memory goes to the app gzipped:
 
 ```bash
