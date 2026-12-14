@@ -24,7 +24,7 @@ The story was first written for an invented city called Solara; its places now s
 Keyboard and mouse, a standard gamepad, and touch screens all work. Pick **Low** graphics in Settings on older
 laptops and phones.
 
-## What is in this build (0.9.0)
+## What is in this build (0.9.1)
 
 - **Dubai, from your Blender file:** about 18 × 8.5 km of city between the Gulf and the desert — the Burj Khalifa
   and Downtown, the Dubai Mall and the lake, Business Bay and its canal, Sheikh Zayed Road with its towers and the
@@ -53,6 +53,12 @@ laptops and phones.
   building is a hotel (marble lobby, reception, sofas, a chandelier; book a room to sleep and heal), a restaurant
   (tables of people eating, a waiter, a chef at the pass; order from its menu) or someone's home (living room with the
   TV on, kitchen, bedroom, and the people who live there). The same door always opens onto the same place.
+- **Al Qudra Airport:** the desert runway now has an airport: a terminal with a glass front and the airport's
+  name, a control tower, three hangars, an apron with taxi lines, runway lights and seven parked planes (three
+  business jets, a tour plane, two light planes and a stunt biplane, ✈ on the map at the end of Airfield Road). Any of
+  them can be stolen: get in, line up on the runway and take off (hold sprint for throttle, W/S to climb or dive,
+  A/D to bank). Stealing one sets off the alarm (two stars), and the airport radar keeps the police on the plane
+  for 40 seconds. The stand gets a new plane once you are gone. Jets now have a proper jet body and more thrust.
 - **Ten story jobs (#51–#60):** short stories in the phone's Challenges app, each with its own place, villain and
   ending: a bag thief in the fruit souk, a getaway driver in Business Bay, a protection racket in Al Quoz, a fake
   taxi at the Dubai Mall, a kidnapped chef at Jebel Ali, a midnight street-racing grudge at the Autodrome, a stolen
