@@ -65,7 +65,7 @@ export default {
       size: 13,
       blurb: "Amboola's own small model, trained from zero. Runs on your device: free, and works offline.",
       levelBlurbs: {
-        fast: 'Short answers, right away.',
+        fast: 'Short answers, in 2 seconds at most.',
         medium: 'Answers of a few sentences. Good for most things.',
         high: 'Longer answers that explain more.',
         megacode: "Makes games: racing, platformers, space shooters, snake and more, built with Amboola's game kit and tested. Takes seconds.",
@@ -78,7 +78,7 @@ export default {
       size: 23,
       blurb: "Amboola's own bigger model, trained from zero. Smarter than 1.3, and still on your device.",
       levelBlurbs: {
-        fast: 'Short answers, right away.',
+        fast: 'Short answers, in 2 seconds at most.',
         medium: 'Answers of a few sentences. Good for most things.',
         high: 'Longer answers that explain more.',
         megacode: "Makes games: racing, platformers, space shooters, snake and more, built with Amboola's game kit and tested. Takes seconds.",

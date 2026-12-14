@@ -2,7 +2,8 @@
 // the models menu, download to the device with progress, answer on the device (no
 // server call, no usage), MEGAcode builds a game with the game kit that passes the
 // app's own test, a follow-up changes it, the game is rebuilt from its plan after a
-// reload, and Settings lists the models with Download and Remove. Also Connect apps'
+// reload, Settings lists the models with Download and Remove, and on Fast both answer
+// within 2 seconds of pressing Send. Also Connect apps'
 // "Your devices" and its AI, Messages and MEGAcode groups, and the new-chat greetings.
 //   node .claude/skills/run-amboola-ai/own.cjs <outDir>
 // Needs ai/own/models/amboola-1.3.bin (trained and exported, see ai/own/README.md).
@@ -46,6 +47,47 @@ const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 async function lastReply(page, timeout = 120000) {
   await page.waitForSelector('.msg.ai:last-child .actions', { timeout });
   return clean(await page.textContent('.msg.ai:last-child .md').catch(() => ''));
+}
+// Times one answer on the page itself, from the click on Send to the finished reply
+// (timing it from here would add Playwright's own steps, a few hundred ms).
+async function timedAnswer(page, question) {
+  await page.fill('#input', question);
+  await page.evaluate(() => {
+    const before = document.querySelectorAll('.msg.ai').length;
+    window.answerTime = new Promise((resolve) => {
+      let sent = 0;
+      document.querySelector('#send').addEventListener('click', () => { sent = performance.now(); }, { once: true, capture: true });
+      const watch = new MutationObserver(() => {
+        const all = document.querySelectorAll('.msg.ai');
+        if (sent && all.length > before && all[all.length - 1].querySelector('.actions')) {
+          watch.disconnect();
+          resolve(Math.round(performance.now() - sent));
+        }
+      });
+      watch.observe(document.body, { subtree: true, childList: true });
+    });
+  });
+  await page.click('#send');
+  const ms = await page.evaluate(() => window.answerTime);
+  return { ms, reply: await lastReply(page, 20000) };
+}
+// On Fast, an answer is finished within 2 seconds of pressing Send.
+async function fastAnswers(page, id) {
+  await page.click('#new-chat');
+  await page.click('#model-btn');
+  await page.dblclick(`[data-model="${id}"]`);
+  await page.waitForSelector('[data-level="fast"]');
+  await page.click('[data-level="fast"]');
+  await page.fill('#input', 'hi');
+  await page.click('#send');
+  await lastReply(page); // the model is ready after this one
+  let worst = 0;
+  for (const q of ['what is a volcano?', 'tell me about the moon', 'how do airplanes fly?', 'tell me a story about a dragon', 'who was albert einstein?']) {
+    const { ms, reply } = await timedAnswer(page, q);
+    worst = Math.max(worst, ms);
+    console.log(`${id} Fast: ${q} -> ${reply.slice(0, 120)} (${ms} ms)`);
+  }
+  check(worst < 2000, `Amboola ${id} answers within 2 seconds on Fast (slowest ${worst} ms from Send to the finished answer)`);
 }
 
 (async () => {
@@ -228,6 +270,9 @@ async function lastReply(page, timeout = 120000) {
       check(/physic|relativity|scientist/i.test(einstein), 'Amboola 1.5 knows about Albert Einstein (its memory)');
       check(asked.length === 0, `Amboola 1.5 sent nothing to the server (${asked.length})`);
       await shot(page, 'own-08b-amboola-1.5');
+      await fastAnswers(page, '1.5');
+      await fastAnswers(page, '1.3');
+      await shot(page, 'own-08c-fast');
     } else console.log('(Amboola 1.5 is not trained yet: its check is skipped)');
 
     // A phone: the models sheet.

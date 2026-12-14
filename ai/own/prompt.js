@@ -39,15 +39,29 @@ function names(text, title) {
   const said = new Set(terms(text));
   return topic.length > 0 && topic.every((w) => said.has(w));
 }
+// The memory's document without its last paragraph, or without its last sentence when
+// it's one paragraph. Its first line (its title) and first sentence go last, together.
+function shorter(text) {
+  const start = text.indexOf('\n') + 1;
+  const para = text.lastIndexOf('\n\n');
+  if (para > start) return text.slice(0, para);
+  const body = text.slice(start).trimEnd();
+  let end = -1;
+  for (const m of body.matchAll(/[.!?]["')\]]*(?=\s)/g)) end = m.index + m[0].length;
+  return start > 0 && end > 0 ? text.slice(0, start + end) : '';
+}
+
 // A message that goes on from the one before: "and JavaScript?", "about a dragon".
 const GOES_ON = /^\W*(and|or|but|also|about|so|then|plus|with|what about|how about)\b/i;
 
 const LAST_USER = 300; // the newest message keeps its last 300 tokens at most
+const MIN_LAST = 48; // and at least its last 48 when there's little time to read
 const OLD_TURN = 260; // older messages keep their first 260 tokens at most
 
 // o: { level: 'fast'|'medium'|'high'|'mega', mode: 'chat'|'code', model: 'Amboola 1.3',
 //      person: 'Alex', now: Date, messages: [{ role: 'user'|'bot', text }] (the newest last, a user's),
-//      random: picks small talk's answer (Math.random when left out) }
+//      random: picks small talk's answer (Math.random when left out),
+//      most: the most tokens to read (Fast on a slow device; CTX - RESERVE[level] at most) }
 // Returns { ids, room, memory: the memory text, doc: the document or small talk shown (or null),
 //           fresh: true when the chat before was left out }.
 export function buildPrompt(tok, memory, o) {
@@ -89,23 +103,27 @@ export function buildPrompt(tok, memory, o) {
   const head = [ID.bos, ID[level], ID[mode]];
   let last = tok.encode(lastUser);
   if (last.length > LAST_USER) last = last.slice(-LAST_USER);
-  const tail = [ID.user, ...last, ID.end, ID.bot];
-  const budget = CTX - RESERVE[level];
+  // o.most: Fast on a slow device reads less, to answer in time (answer.js).
+  const budget = Math.min(CTX - RESERVE[level], o.most || Infinity);
 
   // The memory, made shorter until the question fits: the document loses paragraphs,
-  // then goes, and the clock goes last.
+  // then sentences, then goes.
   const memIds = (docPart) => {
     const text = [...lines, ...(docPart ? [docPart] : [])].join('\n');
     return { text, ids: [ID.mem, ...tok.encode(text), ID.end] };
   };
   let docPart = talk ? `Say: ${talkAnswer(talk, level, { model: o.model, person: o.person, now: o.now }, o.random)}` : doc ? docText(doc, level) : '';
   let mem = memIds(docPart);
-  while (head.length + mem.ids.length + tail.length > budget && docPart) {
-    const cut = docPart.lastIndexOf('\n\n');
-    docPart = cut > docPart.indexOf('\n') ? docPart.slice(0, cut) : '';
+  while (head.length + mem.ids.length + last.length + 3 > budget && docPart) {
+    docPart = shorter(docPart);
     if (!docPart) doc = null;
     mem = memIds(docPart);
   }
+  // Still too long (a long message, read on a slow device): the message keeps its end,
+  // where the question usually is.
+  const space = budget - head.length - mem.ids.length - 3;
+  if (last.length > space) last = last.slice(-Math.max(MIN_LAST, space));
+  const tail = [ID.user, ...last, ID.end, ID.bot];
 
   // Earlier messages, newest first, while they fit.
   const turns = [];

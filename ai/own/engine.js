@@ -1,20 +1,42 @@
 // Amboola's own models in the browser: reads a trained model file (amboola-1.3.bin
 // or amboola-1.5.bin, made by train/export.py) and runs it, one token at a time.
 // A GPT-style transformer: token and position embeddings, pre-norm attention and
-// MLP blocks (RMSNorm, GELU), tied output embeddings. Plain JavaScript with typed
-// arrays, so it runs in a Web Worker, in any browser, offline, and in Node for tests.
+// MLP blocks (RMSNorm, GELU), tied output embeddings. It runs in a Web Worker, in any
+// browser, offline, and in Node for tests. The big sums (matmul, nearly all the work)
+// run in WebAssembly SIMD (kernel.c) where the browser has it, which is several times
+// quicker, and in plain JavaScript where it doesn't.
+
+import { KERNEL } from './kernel.js';
 
 const MAGIC = 'AMB1';
+// The most tokens read in one step: a longer question is read in pieces this big.
+export const CHUNK = 64;
+// The model goes this far into the WebAssembly memory, after the part the kernel may use.
+const HEAP = 131072;
+
+// The kernel, ready to run, or null where this browser has no WebAssembly SIMD.
+let kernel;
+function simdKernel() {
+  if (kernel === undefined) {
+    kernel = null;
+    try {
+      const bytes = Uint8Array.from(atob(KERNEL), (c) => c.charCodeAt(0));
+      if (typeof WebAssembly === 'object' && WebAssembly.validate(bytes)) kernel = new WebAssembly.Module(bytes);
+    } catch {
+      kernel = null;
+    }
+  }
+  return kernel;
+}
 
 export class Model {
-  // buffer: the model file as an ArrayBuffer.
-  constructor(buffer) {
+  // buffer: the model file as an ArrayBuffer. simd: false keeps to plain JavaScript.
+  constructor(buffer, { simd = true } = {}) {
     const head = new DataView(buffer, 0, 8);
     const magic = String.fromCharCode(head.getUint8(0), head.getUint8(1), head.getUint8(2), head.getUint8(3));
     if (magic !== MAGIC) throw new Error("This isn't an Amboola model file.");
     const len = head.getUint32(4, true);
     const info = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, len)));
-    const base = 8 + len;
     this.info = info;
     this.d = info.d;
     this.layers = info.layers;
@@ -22,13 +44,48 @@ export class Model {
     this.ctx = info.ctx;
     this.vocab = info.vocab;
     this.eps = info.eps || 1e-5;
+    const d = this.d;
+    // What one step works in: the tokens being read (x), their sums (h, qkv, y, o, u)
+    // and the next token's scores.
+    const sizes = { x: CHUNK * d, h: CHUNK * d, qkv: CHUNK * 3 * d, y: CHUNK * d, o: CHUNK * d, u: CHUNK * 4 * d, logits: this.vocab };
+    const room = Object.values(sizes).reduce((a, b) => a + b, 0) * 4;
+
+    // With SIMD, the model file and the working space go in the kernel's memory, so the
+    // kernel can read them; else they stay in ordinary memory.
+    const k = simd ? simdKernel() : null;
+    let file = buffer; // holds the model file, from byte `at`
+    let at = 0;
+    let space; // holds the working space, from byte `work`
+    let work = 0;
+    if (k) {
+      at = HEAP;
+      work = at + Math.ceil(buffer.byteLength / 16) * 16;
+      const memory = new WebAssembly.Memory({ initial: Math.ceil((work + room) / 65536) });
+      new Uint8Array(memory.buffer, at, buffer.byteLength).set(new Uint8Array(buffer));
+      const { matmul: sum } = new WebAssembly.Instance(k, { env: { memory } }).exports;
+      file = space = memory.buffer;
+      this.mm = (out, X, T, W) => sum(out.byteOffset, X.byteOffset, T, W.at, W.sat, W.rows, W.cols);
+    } else {
+      space = new ArrayBuffer(room);
+      this.mm = matmul;
+    }
+    this.simd = Boolean(k);
+    this.work = { att: new Float32Array(this.ctx) };
+    for (const [name, n] of Object.entries(sizes)) {
+      this.work[name] = new Float32Array(space, work, n);
+      work += n * 4;
+    }
+
+    const base = at + 8 + len;
     const t = {};
     for (const x of info.tensors) {
       const [rows, cols = 1] = x.shape;
       if (x.kind === 'q8') {
-        t[x.name] = { rows, cols, q: new Int8Array(buffer, base + x.data, rows * cols), s: new Float32Array(buffer, base + x.scales, rows) };
+        const q = new Int8Array(file, base + x.data, rows * cols);
+        const s = new Float32Array(file, base + x.scales, rows);
+        t[x.name] = { rows, cols, q, s, at: q.byteOffset, sat: s.byteOffset };
       } else {
-        t[x.name] = { rows, cols, f: new Float32Array(buffer, base + x.data, rows) };
+        t[x.name] = { rows, cols, f: new Float32Array(file, base + x.data, rows) };
       }
     }
     this.t = t;
@@ -90,7 +147,8 @@ function gelu(X, n) {
 }
 
 // One conversation with the model: remembers what it has read (the attention keys
-// and values), so each new token only costs one step.
+// and values), so each new token only costs one step. A step works in the model's
+// working space, so sessions of one model take turns (they never run at once).
 export class Session {
   constructor(model) {
     this.m = model;
@@ -98,34 +156,23 @@ export class Session {
     this.keys = Array.from({ length: layers }, () => new Float32Array(ctx * d));
     this.vals = Array.from({ length: layers }, () => new Float32Array(ctx * d));
     this.pos = 0;
-    this.cap = 0;
     this.logits = new Float32Array(model.vocab);
   }
 
   get left() { return this.m.ctx - this.pos; }
 
-  buffers(T) {
-    if (T <= this.cap) return;
-    const d = this.m.d;
-    this.cap = T;
-    this.x = new Float32Array(T * d);
-    this.h = new Float32Array(T * d);
-    this.qkv = new Float32Array(T * 3 * d);
-    this.y = new Float32Array(T * d);
-    this.o = new Float32Array(T * d);
-    this.u = new Float32Array(T * 4 * d);
-    this.att = new Float32Array(this.m.ctx);
-  }
-
   // Reads tokens (the question, or one new token) and leaves the next token's scores in this.logits.
   feed(ids) {
     const m = this.m;
-    const { d, heads, eps } = m;
+    const { d, heads, eps, mm } = m;
     const T = ids.length;
     if (!T) return this.logits;
     if (this.pos + T > m.ctx) throw new Error('context full');
-    this.buffers(T);
-    const { x, h, qkv, y, o, u, att } = this;
+    if (T > CHUNK) {
+      for (let i = 0; i < T; i += CHUNK) this.feed(ids.slice(i, i + CHUNK));
+      return this.logits;
+    }
+    const { x, h, qkv, y, o, u, att } = m.work;
     const tok = m.t['tok.weight'];
     const pos = m.t['pos.weight'];
     for (let t = 0; t < T; t++) {
@@ -142,7 +189,7 @@ export class Session {
       const K = this.keys[l];
       const V = this.vals[l];
       rmsnorm(h, x, T, d, b.n1, eps);
-      matmul(qkv, h, T, b.qkv);
+      mm(qkv, h, T, b.qkv);
       for (let t = 0; t < T; t++) {
         const p = this.pos + t;
         K.set(qkv.subarray(t * 3 * d + d, t * 3 * d + 2 * d), p * d);
@@ -173,12 +220,12 @@ export class Session {
           }
         }
       }
-      matmul(o, y, T, b.proj);
+      mm(o, y, T, b.proj);
       for (let i = 0; i < T * d; i++) x[i] += o[i];
       rmsnorm(h, x, T, d, b.n2, eps);
-      matmul(u, h, T, b.up);
+      mm(u, h, T, b.up);
       gelu(u, T * 4 * d);
-      matmul(o, u, T, b.down);
+      mm(o, u, T, b.down);
       for (let i = 0; i < T * d; i++) x[i] += o[i];
     }
     this.pos += T;
@@ -186,7 +233,8 @@ export class Session {
     const last = x.subarray((T - 1) * d, T * d);
     const fin = h.subarray(0, d);
     rmsnorm(fin, last, 1, d, m.t['norm.weight'].f, eps);
-    matmul(this.logits, fin, 1, tok);
+    mm(m.work.logits, fin, 1, tok);
+    this.logits.set(m.work.logits);
     return this.logits;
   }
 }

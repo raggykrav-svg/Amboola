@@ -8,7 +8,8 @@ import zlib from 'node:zlib';
 import { Tokenizer, ID, SPECIAL } from '../own/tokenizer.js';
 import { Memory, mathFact, queryFor, talkKeys, talkAnswer } from '../own/memory.js';
 import { buildPrompt, fixSelf, samplingFor, CTX, MAX_NEW } from '../own/prompt.js';
-import { Model, pick } from '../own/engine.js';
+import { Model, pick, CHUNK } from '../own/engine.js';
+import { writeAnswer, warmUp, newSpeed, endInTime, endsSentence, fastReading, FAST_MS, MIN_READ, READ_SHARE, ANSWER_TOKENS } from '../own/answer.js';
 import { GAMES, GAME_IDS, COLORS, gameFromWords, readPlan, fixPlan, planFor, planBlock, describePlan, changeSentence, buildGame, howToPlay } from '../own/kit.js';
 import { FILES } from '../own/files.js';
 import CONFIG from '../config.js';
@@ -263,5 +264,111 @@ for (const id of Object.keys(FILES)) {
     }
     assert.ok(out.length > 0, 'it says something');
     assert.ok(tok.decode(out).trim().length > 0);
+  });
+}
+
+// ---------- Fast: an answer in 2 seconds at most ----------
+test('Fast keeps time for a sentence of answer and reads what fits in the rest', () => {
+  assert.equal(fastReading(undefined), Infinity); // before the speed is known
+  // A quick device reads as much as Fast allows; a slow one less, never under MIN_READ.
+  assert.equal(fastReading({ read: 1, write: 3 }), Math.floor(FAST_MS * READ_SHARE));
+  assert.equal(fastReading({ read: 14, write: 25 }), Math.floor((FAST_MS - ANSWER_TOKENS * 25) / 14));
+  assert.equal(fastReading({ read: 100, write: 200 }), MIN_READ);
+  assert.ok(FAST_MS < 2000);
+  // Each answer's measure counts for half; tiny answers don't count.
+  assert.deepEqual(newSpeed({ read: 2, write: 6 }, { promptTokens: 100, readMs: 4, tokens: 20, writeMs: 10 }), { read: 3, write: 8 });
+  assert.deepEqual(newSpeed({ read: 2, write: 6 }, { promptTokens: 10, readMs: 4, tokens: 2, writeMs: 10 }), { read: 2, write: 6 });
+  assert.deepEqual(newSpeed(undefined, { promptTokens: 100, readMs: 4, tokens: 20, writeMs: 10 }), { read: 4, write: 10 });
+});
+
+test('an answer that runs out of time ends at its last full sentence', () => {
+  const moon = "The Moon is Earth's only natural satellite. We usually see it in the night";
+  assert.deepEqual(endInTime(moon), { text: "The Moon is Earth's only natural satellite.", cut: false });
+  assert.deepEqual(endInTime('It was done. '), { text: 'It was done.', cut: false });
+  // Not down to a word or two: then it keeps what it has and says it's cut.
+  assert.deepEqual(endInTime('Sure! Photosynthesis is how plants and some microorganisms make'), { text: 'Sure! Photosynthesis is how plants and some microorganisms make', cut: true });
+  assert.equal(endInTime('No full stop here at all').cut, true);
+  // Numbers and code aren't sentence ends; an open code block is closed.
+  assert.deepEqual(endInTime('Pi is about 3.14 and'), { text: 'Pi is about 3.14 and', cut: true });
+  assert.deepEqual(endInTime('Here:\n```js\nconst a = 1;\nconst b'), { text: 'Here:\n```js\nconst a = 1;\nconst b\n```', cut: true });
+  assert.ok(endsSentence('Really?!') && endsSentence('(see below.)') && endsSentence('He said "yes." ') && !endsSentence('3.14'));
+});
+
+test('on a slow device Fast reads less: the memory loses sentences, the message keeps its end', { skip: !memory && 'own/models/memory.json.gz is not built yet' }, () => {
+  const now = new Date(2026, 11, 14, 9, 30);
+  const ask = (text, most) => buildPrompt(tok, memory, { level: 'fast', mode: 'chat', model: 'Amboola 1.5', person: 'Alex', now, messages: [{ role: 'user', text }], most });
+  const full = ask('what is a volcano?');
+  const less = ask('what is a volcano?', full.ids.length - 15);
+  assert.ok(less.ids.length <= full.ids.length - 15);
+  assert.match(less.memory, /^Article: Volcano$/m, 'it still has the article');
+  assert.ok(less.memory.length < full.memory.length);
+  assert.match(less.memory, /[.!?]["')\]]*$/, 'in whole sentences');
+  assert.ok(full.memory.startsWith(less.memory));
+  // A long message keeps its end, where the question is, and at least 48 tokens.
+  const long = ask(`${'I was out in the garden today and the weather was lovely. '.repeat(20)}So, what is a volcano?`, MIN_READ);
+  assert.ok(long.ids.length <= MIN_READ + 48, long.ids.length);
+  assert.match(tok.decode(long.ids.filter((id) => id >= SPECIAL.length)), /what is a volcano\?$/);
+  // Without a limit nothing changes.
+  assert.deepEqual(ask('what is a volcano?', Infinity).ids, full.ids);
+});
+
+for (const id of Object.keys(FILES)) {
+  const name = `Amboola ${id}`;
+  const load = (o) => {
+    const buf = fs.readFileSync(modelFile(id));
+    return new Model(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), o);
+  };
+  test(`${name}: WebAssembly SIMD gives the same answers as plain JavaScript`, { skip: !fs.existsSync(modelFile(id)) && `${FILES[id]} is not trained yet` }, () => {
+    const simd = load();
+    const plain = load({ simd: false });
+    assert.equal(simd.simd, true, 'Node has WebAssembly SIMD');
+    assert.equal(plain.simd, false);
+    const p = buildPrompt(tok, memory, { level: 'medium', mode: 'chat', model: name, person: 'Alex', now: new Date(2026, 11, 14, 9, 30), messages: [{ role: 'user', text: 'what is photosynthesis?' }] });
+    assert.ok(p.ids.length > CHUNK, 'long enough to be read in pieces');
+    const a = simd.session();
+    const b = plain.session();
+    let x = a.feed(p.ids);
+    let y = b.feed(p.ids);
+    for (let step = 0; step < 12; step++) {
+      let most = 0;
+      for (let i = 0; i < x.length; i++) most = Math.max(most, Math.abs(x[i] - y[i]));
+      assert.ok(most < 1e-3, `step ${step}: scores differ by ${most}`);
+      const next = pick(x, { temperature: 0 });
+      assert.equal(next, pick(y, { temperature: 0 }));
+      x = a.feed([next]);
+      y = b.feed([next]);
+    }
+  });
+
+  test(`${name} answers within 2 seconds on Fast`, { skip: !fs.existsSync(modelFile(id)) && `${FILES[id]} is not trained yet` }, async () => {
+    const model = load();
+    let speed = warmUp(model);
+    for (const text of ['hi', 'what is a volcano?', 'tell me a story about a dragon', 'how do airplanes fly?']) {
+      const t = performance.now();
+      const r = await writeAnswer({ model, tok, memory, level: 'fast', mode: 'chat', name, person: 'Alex', now: new Date(), messages: [{ role: 'user', text }], speed });
+      const ms = performance.now() - t;
+      assert.ok(ms < 2000, `${text}: ${Math.round(ms)} ms`);
+      assert.ok(r.text.trim(), text);
+      assert.ok(!r.late || endsSentence(r.text) || r.cut, text);
+      speed = newSpeed(speed, r);
+    }
+  });
+
+  test(`${name} keeps to Fast's time on a slow device too`, { skip: !fs.existsSync(modelFile(id)) && `${FILES[id]} is not trained yet` }, async () => {
+    const model = load();
+    // A device 20 times slower than a computer: each token read takes 30 ms, each written 120 ms.
+    let now = 0;
+    const slow = { session() { const s = model.session(); return { feed: (ids) => { now += ids.length > 1 ? 30 * ids.length : 120; return s.feed(ids); }, get left() { return s.left; } }; } };
+    for (const text of ['what is a volcano?', 'tell me a story about a dragon']) {
+      const r = await writeAnswer({ model: slow, tok, memory, level: 'fast', mode: 'chat', name, person: 'Alex', now: new Date(), messages: [{ role: 'user', text }], speed: { read: 30, write: 120 }, clock: () => now });
+      assert.ok(r.ms <= FAST_MS, `${text}: ${r.ms} ms`);
+      assert.ok(r.promptTokens <= MIN_READ + 48, `it read ${r.promptTokens} tokens`);
+      assert.ok(r.text.trim(), text);
+      assert.ok(endsSentence(r.text) || r.cut, `${text}: ${r.text}`);
+    }
+    // Medium has no time limit.
+    const r = await writeAnswer({ model: slow, tok, memory, level: 'medium', mode: 'chat', name, person: 'Alex', now: new Date(), messages: [{ role: 'user', text: 'what is a volcano?' }], speed: { read: 30, write: 120 }, clock: () => now });
+    assert.equal(r.late, false);
+    assert.ok(r.ms > FAST_MS);
   });
 }

@@ -8,18 +8,18 @@
 //   { type: 'progress', model, file, loaded, total }    while downloading
 //   { type: 'ready', model, info }
 //   { type: 'text', job, text }                          the answer, a few letters at a time
-//   { type: 'done', job, text, tokens, ms, cut, doc, stopped }
+//   { type: 'done', job, text, tokens, ms, cut, late, doc, stopped }   late: Fast ran out of time
 //   { type: 'error', job?, model?, message }
 // Answers are worked out one at a time; a second chat's question waits its turn.
+// On Fast, an answer takes 2 seconds at most (answer.js).
 
-import { Model, pick } from './engine.js';
-import { Tokenizer, ID } from './tokenizer.js';
+import { Model } from './engine.js';
+import { Tokenizer } from './tokenizer.js';
 import { Memory } from './memory.js';
-import { buildPrompt, samplingFor, BANNED } from './prompt.js';
+import { writeAnswer, warmUp, newSpeed } from './answer.js';
 import { FILES, fileUrl, openCache } from './files.js';
 
 const NAMES = { '1.3': 'Amboola 1.3', '1.5': 'Amboola 1.5' };
-const REPEAT = 10; // see answer()
 
 const post = (msg, transfer) => self.postMessage(msg, transfer || []);
 
@@ -81,6 +81,10 @@ function loadShared(onProgress) {
   return shared;
 }
 
+// How fast each model reads and writes on this device, in ms a token: measured when it
+// loads (warmUp), then again with each answer. Fast uses it to answer in time (answer.js).
+const speed = new Map(); // '1.3' → { read, write }
+
 const models = new Map(); // '1.3' → Promise<Model>
 function loadModel(id) {
   if (!FILES[id]) return Promise.reject(new Error(`There's no Amboola ${id}.`));
@@ -96,7 +100,11 @@ function loadModel(id) {
       };
     };
     const p = Promise.all([
-      getFile(FILES[id], progress('model')).then((bytes) => new Model(bytes.buffer)),
+      getFile(FILES[id], progress('model')).then((bytes) => {
+        const model = new Model(bytes.buffer);
+        speed.set(id, warmUp(model));
+        return model;
+      }),
       loadShared(progress('memory')),
     ]).then(([model]) => model);
     p.catch(() => models.delete(id));
@@ -119,56 +127,15 @@ const breathe = () => new Promise((resolve) => { waiting.push(resolve); channel.
 async function answer(job) {
   const model = await loadModel(job.model);
   const { tok, memory } = await loadShared();
-  const level = job.level;
-  const t0 = performance.now();
-  const prompt = buildPrompt(tok, memory, {
-    level, mode: job.mode, model: NAMES[job.model], person: job.person, now: new Date(job.now || Date.now()), messages: job.messages,
+  const r = await writeAnswer({
+    model, tok, memory, level: job.level, mode: job.mode, name: NAMES[job.model], person: job.person,
+    now: new Date(job.now || Date.now()), messages: job.messages, speed: speed.get(job.model),
+    breathe, stopped: () => stopped.has(job.job), onText: (text) => post({ type: 'text', job: job.job, text }),
   });
-  const s = model.session();
-  // Reads the question in pieces, so Stop still works while it does.
-  let logits;
-  for (let i = 0; i < prompt.ids.length; i += 48) {
-    logits = s.feed(prompt.ids.slice(i, i + 48));
-    await breathe();
-    if (stopped.has(job.job)) break;
-  }
-  const out = [];
-  const stream = tok.streamer();
-  let text = '';
-  let cut = false;
-  const settings = samplingFor(prompt, level);
-  const firstBan = [...BANNED, ID.end];
-  // Small models can get stuck saying the same thing over and over: no run of
-  // REPEAT tokens may come twice in one answer.
-  const follows = new Map(); // the REPEAT - 1 tokens before → the tokens that came next
-  const before = () => out.slice(1 - REPEAT).join(',');
-  while (!stopped.has(job.job)) {
-    if (out.length >= prompt.room) { cut = true; break; }
-    let banned = out.length ? BANNED : firstBan;
-    const used = out.length >= REPEAT - 1 && follows.get(before());
-    if (used) banned = [...banned, ...used];
-    const id = pick(logits, { ...settings, recent: out, banned });
-    if (id === ID.end) break;
-    if (out.length >= REPEAT - 1) {
-      const key = before();
-      if (!follows.has(key)) follows.set(key, new Set());
-      follows.get(key).add(id);
-    }
-    out.push(id);
-    const piece = stream.push(id);
-    if (piece) {
-      text += piece;
-      post({ type: 'text', job: job.job, text: piece });
-    }
-    if (s.left <= 0) { cut = true; break; }
-    logits = s.feed([id]);
-    await breathe();
-  }
-  const rest = stream.end();
-  if (rest) { text += rest; post({ type: 'text', job: job.job, text: rest }); }
+  if (!r.stopped) speed.set(job.model, newSpeed(speed.get(job.model), r));
   post({
-    type: 'done', job: job.job, text, tokens: out.length, promptTokens: prompt.ids.length, ms: Math.round(performance.now() - t0), cut,
-    doc: prompt.doc ? prompt.doc.t : '', stopped: stopped.has(job.job),
+    type: 'done', job: job.job, text: r.text, tokens: r.tokens, promptTokens: r.promptTokens, ms: r.ms, cut: r.cut, late: r.late,
+    doc: r.doc, stopped: r.stopped, simd: model.simd,
   });
 }
 
