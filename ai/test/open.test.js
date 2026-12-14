@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { openSystem, openSettings, openHistory, fixOpenSelf } from '../open/prompt.js';
+import { openSystem, openSettings, openHistory, openAsk, fixOpenSelf } from '../open/prompt.js';
 import CONFIG from '../config.js';
 
 const now = new Date('2026-12-13T18:42:00Z');
@@ -65,6 +65,34 @@ test('how long each model may write, thinking only at High, cooler sampling for 
   assert.equal(openSettings({ model: '2.1', level: 'medium', device: 'webgpu' }).maxTokens, 700);
   assert.equal(openSettings({ model: '2.1', level: 'medium', mode: 'coding', device: 'wasm' }).maxTokens, 700);
   assert.equal(openSettings({ model: '2.1', level: 'megacode', device: 'wasm' }).maxTokens, 6000);
+});
+
+test('questions of fact: the facts it found go in the teaching, and it answers from them, briefly and without dice', () => {
+  const found = { kind: 'fact', facts: [{ source: 'book', text: 'Australia: capital Canberra.' }] };
+  const asked = [{ role: 'user', content: 'what is the capital of australia' }];
+  const msgs = openAsk({ name: 'Sam' }, asked, { model: '2.1', level: 'medium', now, facts: found });
+  assert.equal(msgs[0].role, 'system');
+  assert.match(msgs[0].content, /Facts for this question[^\n]*\n- Australia: capital Canberra\.\nAnswer from these facts/);
+  assert.match(msgs[0].content, /never contradict these/);
+  assert.match(msgs[0].content, /Length: answer in one to three sentences[^\n]*$/);
+  assert.deepEqual(msgs.slice(1), asked);
+  assert.equal(openSettings({ model: '2.1', level: 'medium', facts: found }).sampling.temperature, 0, 'its single best guess');
+  // Or after the question instead (the eval compares the two).
+  const after = openAsk({}, asked, { now, facts: found, factsIn: 'user' });
+  assert.doesNotMatch(after[0].content, /Facts for this question/);
+  assert.match(after.at(-1).content, /^what is the capital of australia\n\n\(Facts for this question/);
+  // A sum: the calculator's answer.
+  const sum = { kind: 'math', facts: [{ source: 'calculator', text: 'Calculator: 7 × 8 = 56' }] };
+  assert.match(openSystem({}, { now, facts: sum }), /The calculator worked this out, and it is right: 7 × 8 = 56\./);
+  assert.equal(openSettings({ facts: sum }).sampling.temperature, 0);
+  // Nothing found: say so rather than guess.
+  assert.match(openSystem({}, { now, facts: { kind: 'fact', facts: [] } }), /If you aren't sure of the answer, say so instead of guessing/);
+  // Chat and coding get no facts part, and their own length and sampling; High keeps its length.
+  assert.doesNotMatch(openSystem({}, { now, facts: { kind: 'chat', facts: [] } }), /Facts for this question|question of fact/);
+  assert.doesNotMatch(openSystem({}, { now, mode: 'coding', facts: found }), /Facts for this question/);
+  assert.match(openSystem({}, { now, level: 'high', facts: found }), /Length: give a complete/);
+  assert.ok(openSettings({ mode: 'coding', facts: found }).sampling.temperature > 0);
+  assert.ok(openSettings({ facts: { kind: 'chat', facts: [] } }).sampling.temperature > 0);
 });
 
 test('the chat is fitted in: old long programs become a note, the newest stays whole, the oldest messages drop', () => {

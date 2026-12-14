@@ -818,6 +818,8 @@ const TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.bin': 'application/octet-stream',
   '.gz': 'application/gzip',
+  // Amboola's fact book (facts/), which 2.1 and 4.4 check facts in.
+  '.txt': 'text/plain; charset=utf-8',
 };
 const PRIVATE = new Set(['server.js', 'package.json', 'package-lock.json']);
 

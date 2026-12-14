@@ -1,0 +1,370 @@
+# Countries. Capitals, continents, currencies and areas from Wikidata (CC0); how many people live there from the United Nations (World Population Prospects 2024, estimates for 1 July 2023).
+Afghanistan: capital Kabul; largest city Kabul; continent Asia; population about 41.5 million (UN estimate, 2023); area about 652,200 km²; languages Pashto and Dari; currency afghani. || afghan country money people speak
+Albania: capital Tirana; continent Europe; population about 2.8 million (UN estimate, 2023); area about 28,700 km²; language Albanian; currency Albanian lek. || albanian albanians country money people speak
+Algeria: capital Algiers; largest city Algiers; continent Africa; population about 46.2 million (UN estimate, 2023); area about 2.38 million km²; languages Arabic and Berber (Tamazight); currency Algerian dinar. || algerian country money people speak
+Andorra: capital Andorra la Vella; continent Europe; population about 81,000 (UN estimate, 2023); area about 468 km²; language Catalan; currency euro. || andorran country money people speak
+Angola: capital Luanda; continent Africa; population about 36.7 million (UN estimate, 2023); area about 1.25 million km²; language Portuguese; currency kwanza. || angolan country money people speak
+Antigua and Barbuda: capital St. John's; continent North America; population about 93,000 (UN estimate, 2023); area about 440 km²; languages English and Spanish; currency Eastern Caribbean dollar. || antigua and barbuda antiguan barbudan country money people speak
+Argentina: capital Buenos Aires; largest city Buenos Aires; continent South America; population about 45.5 million (UN estimate, 2023); area about 2.78 million km²; language Spanish; currency Argentine peso. || argentine argentinian country money people speak
+Armenia: capital Yerevan; continent Asia; population about 2.9 million (UN estimate, 2023); area about 29,700 km²; language Armenian; currency Armenian dram. || armenian country money people speak
+Australia: capital Canberra; largest city Sydney (Melbourne is close behind); continent Oceania; population about 26.5 million (UN estimate, 2023); area about 7.69 million km²; language English; currency Australian dollar. || australian aussie aussies australians country money people speak
+Austria: capital Vienna; largest city Vienna; continent Europe; population about 9.1 million (UN estimate, 2023); area about 83,900 km²; language German; currency euro. || austrian country money people speak
+Azerbaijan: capital Baku; continent Asia; population about 10.3 million (UN estimate, 2023); area about 86,600 km²; languages Azerbaijani and Azerbaijani Sign Language; currency Azerbaijani manat. || azerbaijani azerbaijanis azeris azeri country money people speak
+Bahamas: capital Nassau; continent North America; population about 399,000 (UN estimate, 2023); area about 13,900 km²; language English; currency Bahamian dollar. || bahamian country money people speak
+Bahrain: capital Manama; continent Asia; population about 1.6 million (UN estimate, 2023); area about 787 km²; language Arabic; currency Bahraini dinar. || bahraini country money people speak
+Bangladesh: capital Dhaka; largest city Dhaka; continent Asia; population about 171 million (UN estimate, 2023); area about 147,600 km²; language Bengali (Bangla); currency Bangladeshi taka. || bangladeshi country money people speak
+Barbados: capital Bridgetown; continent North America; population about 282,000 (UN estimate, 2023); area about 439 km²; languages Bajan Creole and English; currency Barbadian dollar. || barbadian country money people speak
+Belarus: capital Minsk; continent Europe; population about 9.1 million (UN estimate, 2023); area about 207,600 km²; languages Belarusian and Russian; currency Belarusian ruble. || belarusian country money people speak
+Belgium: capital Brussels; continent Europe; population about 11.7 million (UN estimate, 2023); area about 30,700 km²; languages Dutch, French and German; currency euro. || belgian country money people speak
+Belize: capital Belmopan; continent North America; population about 411,000 (UN estimate, 2023); area about 23,000 km²; language English; currency Belize dollar. || belizean country money people speak
+Benin: capital Porto-Novo (the government works in Cotonou); largest city Cotonou; continent Africa; population about 14.1 million (UN estimate, 2023); area about 114,800 km²; language French; currency West African CFA franc. || beninese country money people speak
+Bhutan: capital Thimphu; continent Asia; population about 786,000 (UN estimate, 2023); area about 38,400 km²; language Dzongkha; currency ngultrum. || bhutanese country money people speak
+Bolivia: capital Sucre (constitutional capital) and La Paz (seat of government); largest city Santa Cruz de la Sierra; continent South America; population about 12.2 million (UN estimate, 2023); area about 1.10 million km²; languages Spanish, Quechua, Aymara and others; currency boliviano. || bolivian country money people speak
+Bosnia and Herzegovina: capital Sarajevo; continent Europe; population about 3.2 million (UN estimate, 2023); languages Bosnian, Croatian and Serbian; currency convertible mark. || herzegovinian bosnian country money people speak
+Botswana: capital Gaborone; continent Africa; population about 2.5 million (UN estimate, 2023); area about 581,700 km²; language English; currency Botswana pula. || botswanan botswanans batswana motswana country money people speak
+Brazil: capital Brasília; largest city São Paulo; continent South America; population about 211 million (UN estimate, 2023); area about 8.51 million km²; language Portuguese; currency Brazilian real. || brazilian brazilians country money people speak
+Brunei: capital Bandar Seri Begawan; continent Asia; population about 459,000 (UN estimate, 2023); area about 5,800 km²; languages British English and Malay; currency Brunei dollar. || country money people speak
+Bulgaria: capital Sofia; continent Europe; population about 6.8 million (UN estimate, 2023); area about 111,000 km²; language Bulgarian; currency euro. || bulgarian country money people speak
+Burkina Faso: capital Ouagadougou; continent Africa; population about 23.0 million (UN estimate, 2023); area about 274,200 km²; languages Bissa, Dioula and Mooré; currency West African CFA franc. || burkinabé burkinabè burkinabe country money people speak
+Burundi: capital Gitega; largest city Bujumbura; continent Africa; population about 13.7 million (UN estimate, 2023); area about 27,800 km²; languages English, French and Kirundi; currency Burundian franc. || burundian country money people speak
+Cambodia: capital Phnom Penh; continent Asia; population about 17.4 million (UN estimate, 2023); area about 181,000 km²; language Khmer; currency riel. || cambodian country money people speak
+Cameroon: capital Yaoundé; largest city Douala; continent Africa; population about 28.4 million (UN estimate, 2023); area about 475,400 km²; languages French and English; currency Central African CFA franc. || cameroonian country money people speak
+Canada: capital Ottawa; largest city Toronto; continent North America; population about 39.3 million (UN estimate, 2023); area about 9.98 million km²; languages English and French; currency Canadian dollar. || canadian canadians country money people speak
+Cape Verde: capital Praia; continent Africa; population about 522,000 (UN estimate, 2023); area about 4,000 km²; languages Cape Verdean Creole and Portuguese; currency Cape Verdean escudo. || cabo verde cabo verdean cape verdean country money people speak
+Central African Republic: capital Bangui; continent Africa; population about 5.2 million (UN estimate, 2023); area about 623,000 km²; languages French and Sango; currency Central African CFA franc. || central african country money people speak
+Chad: capital N'Djamena; continent Africa; population about 19.3 million (UN estimate, 2023); area about 1.28 million km²; languages Arabic and French; currency Central African CFA franc. || chadian country money people speak
+Chile: capital Santiago; largest city Santiago; continent South America; population about 19.7 million (UN estimate, 2023); area about 756,100 km²; language Spanish; currency Chilean peso. || chilean country money people speak
+China: capital Beijing; largest city Shanghai; continent Asia; population about 1.42 billion (UN estimate, 2023); area about 9.56 million km²; language Mandarin Chinese; currency renminbi (yuan). || people's republic of china prc chinese country money people speak
+Colombia: capital Bogotá; largest city Bogotá; continent South America; population about 52.3 million (UN estimate, 2023); area about 1.14 million km²; language Spanish; currency Colombian peso. || colombian country money people speak
+Comoros: capital Moroni; continent Africa; population about 850,000 (UN estimate, 2023); area about 2,000 km²; languages Arabic, Comorian and French; currency Comorian franc. || comorian comoran comorans comorians country money people speak
+Costa Rica: capital San José; continent North America; population about 5.1 million (UN estimate, 2023); area about 51,200 km²; language Spanish; currency Costa Rican colón. || costa rican costa ricans country money people speak
+Croatia: capital Zagreb; continent Europe; population about 3.9 million (UN estimate, 2023); area about 56,600 km²; language Croatian; currency euro. || croatian country money people speak
+Cuba: capital Havana; largest city Havana; continent North America; population about 11.0 million (UN estimate, 2023); area about 109,900 km²; language Spanish; currency Cuban peso. || cuban country money people speak
+Cyprus: capital Nicosia; continent Europe; population about 1.3 million (UN estimate, 2023); area about 9,200 km²; languages Greek and Turkish; currency euro. || cypriot country money people speak
+Czech Republic: capital Prague; continent Europe; population about 10.8 million (UN estimate, 2023); area about 78,900 km²; language Czech; currency Czech koruna. || czechia czech country money people speak
+Democratic Republic of the Congo: capital Kinshasa; largest city Kinshasa; continent Africa; population about 106 million (UN estimate, 2023); area about 2.35 million km²; languages French, plus Lingala, Swahili and others; currency Congolese franc. || drc dr congo congo-kinshasa congolese country money people speak
+Denmark: capital Copenhagen; largest city Copenhagen; continent Europe; population about 5.9 million (UN estimate, 2023); area about 42,900 km² (2.2 million km² with Greenland and the Faroe Islands); language Danish; currency Danish krone. || danish dane danes country money people speak
+Djibouti: capital Djibouti; continent Africa; population about 1.2 million (UN estimate, 2023); area about 23,200 km²; languages Arabic and French; currency Djiboutian franc. || djiboutian country money people speak
+Dominica: capital Roseau; continent North America; population about 67,000 (UN estimate, 2023); area about 751 km²; language English; currency Eastern Caribbean dollar. || dominican country money people speak
+Dominican Republic: capital Santo Domingo; largest city Santo Domingo; continent North America; population about 11.3 million (UN estimate, 2023); area about 48,700 km²; language Spanish; currency Dominican peso. || dominican country money people speak
+Ecuador: capital Quito; largest city Guayaquil; continent South America; population about 18.0 million (UN estimate, 2023); area about 257,200 km²; languages Northern Quichua, Shuar and Spanish; currency United States dollar. || ecuadorian ecuadoran country money people speak
+Egypt: capital Cairo; largest city Cairo; continent Africa (the Sinai Peninsula is in Asia); population about 115 million (UN estimate, 2023); area about 1.01 million km²; language Arabic; currency Egyptian pound. || egyptian country money people speak
+El Salvador: capital San Salvador; continent North America; population about 6.3 million (UN estimate, 2023); area about 21,000 km²; language Spanish; currency United States dollar. || salvadoran country money people speak
+Equatorial Guinea: capital Ciudad de la Paz (since January 2026; before that Malabo); continent Africa; population about 1.8 million (UN estimate, 2023); area about 28,100 km²; languages French, Portuguese and Spanish; currency Central African CFA franc. || equatorial guinean equatoguinean country money people speak
+Eritrea: capital Asmara; continent Africa; population about 3.5 million (UN estimate, 2023); area about 117,600 km²; languages Arabic, English and Tigrinya; currency nakfa. || eritrean country money people speak
+Estonia: capital Tallinn; continent Europe; population about 1.4 million (UN estimate, 2023); area about 45,300 km²; language Estonian; currency euro. || estonian country money people speak
+Eswatini: capital Mbabane (government) and Lobamba (royal and parliament); continent Africa; population about 1.2 million (UN estimate, 2023); area about 17,400 km²; languages English and Swazi; currency lilangeni. || swaziland swazi swazis emaswati liswati country money people speak
+Ethiopia: capital Addis Ababa; largest city Addis Ababa; continent Africa; population about 129 million (UN estimate, 2023); area about 1.13 million km²; languages Amharic, Oromo and others; currency Ethiopian birr. || ethiopian country money people speak
+Fiji: capital Suva; continent Oceania; population about 924,000 (UN estimate, 2023); area about 18,300 km²; languages English, Fijian and Fiji Hindi; currency Fijian dollar. || fijian country money people speak
+Finland: capital Helsinki; largest city Helsinki; continent Europe; population about 5.6 million (UN estimate, 2023); area about 338,500 km²; languages Finnish and Swedish; currency euro. || finn finnish country money people speak
+France: capital Paris; largest city Paris; continent Europe; population about 66.4 million (UN estimate, 2023); area about 643,800 km²; language French; currency euro. || french country money people speak
+Gabon: capital Libreville; continent Africa; population about 2.5 million (UN estimate, 2023); area about 267,700 km²; language French; currency Central African CFA franc. || gabonese country money people speak
+Gambia: capital Banjul; continent Africa; population about 2.7 million (UN estimate, 2023); area about 11,300 km²; language English; currency dalasi. || gambian country money people speak
+Georgia: capital Tbilisi; continent Europe; population about 3.8 million (UN estimate, 2023); area about 69,700 km²; language Georgian; currency Georgian lari. || georgian country money people speak
+Germany: capital Berlin; largest city Berlin; continent Europe; population about 84.5 million (UN estimate, 2023); area about 357,600 km²; language German; currency euro. || german country money people speak
+Ghana: capital Accra; continent Africa; population about 33.8 million (UN estimate, 2023); area about 238,500 km²; language English; currency Ghana cedi. || ghanaian country money people speak
+Greece: capital Athens; largest city Athens; continent Europe; population about 10.2 million (UN estimate, 2023); area about 132,000 km²; language Greek; currency euro. || greek country money people speak
+Grenada: capital St. George's; continent North America; population about 117,000 (UN estimate, 2023); area about 349 km²; languages English and Grenadian Creole English; currency Eastern Caribbean dollar. || grenadian country money people speak
+Guatemala: capital Guatemala City; largest city Guatemala City; continent North America; population about 18.1 million (UN estimate, 2023); area about 108,900 km²; language Spanish; currency quetzal. || guatemalan country money people speak
+Guinea: capital Conakry; continent Africa; population about 14.4 million (UN estimate, 2023); area about 245,900 km²; languages French and languages of Guinea; currency Guinean franc. || guinean country money people speak
+Guinea-Bissau: capital Bissau; continent Africa; population about 2.2 million (UN estimate, 2023); area about 36,100 km²; language Portuguese; currency West African CFA franc. || guinea-bissauan bissau-guinean country money people speak
+Guyana: capital Georgetown; continent South America; population about 826,000 (UN estimate, 2023); area about 215,000 km²; language English; currency Guyanese dollar. || guyanese country money people speak
+Haiti: capital Port-au-Prince; largest city Port-au-Prince; continent North America; population about 11.6 million (UN estimate, 2023); area about 27,800 km²; languages Haitian Creole and French; currency gourde. || haitian country money people speak
+Honduras: capital Tegucigalpa; continent North America; population about 10.6 million (UN estimate, 2023); area about 112,500 km²; language Spanish; currency Honduran lempira. || honduran country money people speak
+Hungary: capital Budapest; continent Europe; population about 9.7 million (UN estimate, 2023); area about 93,000 km²; language Hungarian; currency forint. || hungarian country money people speak
+Iceland: capital Reykjavík; continent Europe; population about 388,000 (UN estimate, 2023); area about 103,000 km²; language Icelandic; currency Icelandic króna. || country money people speak
+India: capital New Delhi; largest city Mumbai (Delhi has the biggest metropolitan area); continent Asia; population about 1.44 billion (UN estimate, 2023); area about 3.29 million km²; languages Hindi and English, plus 20 more official languages; currency Indian rupee. || indian country money people speak
+Indonesia: capital Jakarta; largest city Jakarta; continent Asia; population about 281 million (UN estimate, 2023); area about 1.92 million km²; language Indonesian; currency rupiah. || indonesian country money people speak
+Iran: capital Tehran; largest city Tehran; continent Asia; population about 90.6 million (UN estimate, 2023); area about 1.65 million km²; language Persian (Farsi); currency Iranian rial. || iranian persian country money people speak
+Iraq: capital Baghdad; largest city Baghdad; continent Asia; population about 45.1 million (UN estimate, 2023); area about 437,100 km²; languages Arabic and Kurdish; currency Iraqi dinar. || iraqi country money people speak
+Ireland: capital Dublin; largest city Dublin; continent Europe; population about 5.2 million (UN estimate, 2023); area about 69,800 km²; languages English and Irish; currency euro. || irish country money people speak
+Israel: capital Jerusalem (not recognized by most countries; most embassies are in Tel Aviv); continent Asia; population about 9.3 million (UN estimate, 2023); area about 20,800 km²; language Hebrew; currency new shekel. || israeli israelis country money people speak
+Italy: capital Rome; largest city Rome; continent Europe; population about 59.5 million (UN estimate, 2023); area about 302,100 km²; language Italian; currency euro. || italian country money people speak
+Ivory Coast: capital Yamoussoukro; largest city Abidjan; continent Africa; population about 31.2 million (UN estimate, 2023); area about 322,500 km²; language French; currency West African CFA franc. || cote d'ivoire côte d'ivoire ivoirian ivorian country money people speak
+Jamaica: capital Kingston; largest city Kingston; continent North America; population about 2.8 million (UN estimate, 2023); area about 11,000 km²; language English; currency Jamaican dollar. || jamaican country money people speak
+Japan: capital Tokyo; largest city Tokyo; continent Asia; population about 124 million (UN estimate, 2023); area about 378,000 km²; language Japanese; currency yen. || japanese country money people speak
+Jordan: capital Amman; continent Asia; population about 11.4 million (UN estimate, 2023); area about 89,300 km²; language Arabic; currency Jordanian dinar. || jordanian country money people speak
+Kazakhstan: capital Astana; largest city Almaty; continent Asia and Europe; population about 20.3 million (UN estimate, 2023); area about 2.72 million km²; languages Kazakh and Russian; currency Kazakhstani tenge. || kazakh kazakhstani country money people speak
+Kenya: capital Nairobi; largest city Nairobi; continent Africa; population about 55.3 million (UN estimate, 2023); area about 581,300 km²; languages Swahili and English; currency Kenyan shilling. || kenyan country money people speak
+Kiribati: capital South Tarawa; continent Oceania; population about 133,000 (UN estimate, 2023); area about 811 km²; languages English and Gilbertese; currency Australian dollar. || i-kiribati country money people speak
+Kosovo: capital Pristina; continent Europe; area about 10,900 km²; languages Albanian and Serbian; currency euro. || kosovan kosovar country money people speak
+Kuwait: capital Kuwait City; continent Asia; population about 4.8 million (UN estimate, 2023); area about 17,800 km²; language Arabic; currency Kuwaiti dinar. || kuwaiti country money people speak
+Kyrgyzstan: capital Bishkek; continent Asia; population about 7.1 million (UN estimate, 2023); area about 200,000 km²; language Kyrgyz; currency Kyrgyz som. || kyrgyzstani kyrgyz country money people speak
+Laos: capital Vientiane; continent Asia; population about 7.7 million (UN estimate, 2023); area about 236,800 km²; language Lao; currency Lao kip. || laos laotian laotians lao country money people speak
+Latvia: capital Riga; continent Europe; population about 1.9 million (UN estimate, 2023); area about 64,600 km²; language Latvian; currency euro. || latvian latvians country money people speak
+Lebanon: capital Beirut; continent Asia; population about 5.7 million (UN estimate, 2023); area about 10,500 km²; language Arabic; currency Lebanese pound. || lebanese country money people speak
+Lesotho: capital Maseru; continent Africa; population about 2.3 million (UN estimate, 2023); area about 30,400 km²; languages English and Sesotho; currency loti and rand. || basotho mosotho country money people speak
+Liberia: capital Monrovia; continent Africa; population about 5.5 million (UN estimate, 2023); area about 111,400 km²; language English; currency Liberian dollar. || liberian country money people speak
+Libya: capital Tripoli; continent Africa; population about 7.3 million (UN estimate, 2023); area about 1.76 million km²; language Arabic; currency Libyan dinar. || libyan country money people speak
+Liechtenstein: capital Vaduz; continent Europe; population about 40,000 (UN estimate, 2023); area about 161 km²; language German; currency Swiss franc. || liechtensteiner country money people speak
+Lithuania: capital Vilnius; continent Europe; population about 2.9 million (UN estimate, 2023); area about 65,300 km²; language Lithuanian; currency euro. || lithuanian country money people speak
+Luxembourg: capital Luxembourg; continent Europe; population about 665,000 (UN estimate, 2023); area about 2,600 km²; languages Luxembourgish, French and German; currency euro. || luxembourgish luxembourgian country money people speak
+Madagascar: capital Antananarivo; continent Africa; population about 31.2 million (UN estimate, 2023); area about 587,300 km²; languages Malagasy and French; currency ariary. || malagasy country money people speak
+Malawi: capital Lilongwe; continent Africa; population about 21.1 million (UN estimate, 2023); area about 118,500 km²; languages Chewa, English and Tumbuka; currency Malawian kwacha. || malawian country money people speak
+Malaysia: capital Kuala Lumpur (the government works in Putrajaya); largest city Kuala Lumpur; continent Asia; population about 35.1 million (UN estimate, 2023); area about 330,800 km²; language Malay; currency Malaysian ringgit. || malaysian country money people speak
+Maldives: capital Malé; continent Asia; population about 526,000 (UN estimate, 2023); area about 298 km²; language Maldivian; currency Maldivian rufiyaa. || maldivian country money people speak
+Mali: capital Bamako; continent Africa; population about 23.8 million (UN estimate, 2023); area about 1.24 million km²; languages Bambara and 12 other national languages; currency West African CFA franc. || malian country money people speak
+Malta: capital Valletta; continent Europe; population about 533,000 (UN estimate, 2023); area about 316 km²; languages Maltese and English; currency euro. || maltese country money people speak
+Marshall Islands: capital Majuro; continent Oceania; population about 39,000 (UN estimate, 2023); area about 181 km²; languages English and Marshallese; currency United States dollar. || marshallese country money people speak
+Mauritania: capital Nouakchott; continent Africa; population about 5.0 million (UN estimate, 2023); area about 1.03 million km²; languages Arabic and French; currency Mauritanian ouguiya. || mauritanian country money people speak
+Mauritius: capital Port Louis; continent Africa; population about 1.3 million (UN estimate, 2023); area about 2,000 km²; languages English and French; currency Mauritian rupee. || mauritian country money people speak
+Mexico: capital Mexico City; largest city Mexico City; continent North America; population about 130 million (UN estimate, 2023); area about 1.96 million km²; language Spanish; currency Mexican peso. || mexican mexicans country money people speak
+Micronesia: capital Palikir; continent Oceania; population about 113,000 (UN estimate, 2023); area about 702 km²; language English; currency United States dollar. || micronesian country money people speak
+Moldova: capital Chișinău; continent Europe; population about 3.1 million (UN estimate, 2023); area about 33,800 km²; language Romanian; currency Moldovan leu. || moldavian moldovan country money people speak
+Monaco: capital Monaco; continent Europe; population about 39,000 (UN estimate, 2023); area about 2.08 km²; language French; currency euro. || monacan monégasque monegasque country money people speak
+Mongolia: capital Ulaanbaatar; continent Asia; population about 3.4 million (UN estimate, 2023); area about 1.56 million km²; language Mongolian; currency Mongolian tögrög. || mongol mongolian country money people speak
+Montenegro: capital Podgorica; continent Europe; population about 634,000 (UN estimate, 2023); area about 13,900 km²; language Montenegrin; currency euro. || montenegrin country money people speak
+Morocco: capital Rabat; largest city Casablanca; continent Africa; population about 37.7 million (UN estimate, 2023); area about 446,600 km²; languages Arabic and Berber (Tamazight); currency Moroccan dirham. || moroccan country money people speak
+Mozambique: capital Maputo; continent Africa; population about 33.6 million (UN estimate, 2023); area about 801,600 km²; language Portuguese; currency Mozambican metical. || mozambican country money people speak
+Myanmar: capital Naypyidaw; largest city Yangon; continent Asia; population about 54.1 million (UN estimate, 2023); area about 676,600 km²; language Burmese; currency kyat. || burma burmese myanma country money people speak
+Namibia: capital Windhoek; continent Africa; population about 3.0 million (UN estimate, 2023); area about 825,600 km²; language English; currency Namibian dollar and rand. || namibian country money people speak
+Nauru: capital none officially (the government is in Yaren District); continent Oceania; population about 12,000 (UN estimate, 2023); area about 21 km²; languages English and Nauruan; currency Australian dollar. || nauruan country money people speak
+Nepal: capital Kathmandu; largest city Kathmandu; continent Asia; population about 30.0 million (UN estimate, 2023); area about 147,200 km²; language Nepali; currency Nepalese rupee. || nepalese nepali country money people speak
+Netherlands: capital Amsterdam (the government and king work in The Hague); largest city Amsterdam; continent Europe; population about 18.1 million (UN estimate, 2023); area about 42,200 km²; language Dutch; currency euro. || holland dutch country money people speak
+New Zealand: capital Wellington; largest city Auckland; continent Oceania; population about 5.2 million (UN estimate, 2023); area about 268,000 km²; languages English, Māori and New Zealand Sign Language; currency New Zealand dollar. || new zealand new zealander country money people speak
+Nicaragua: capital Managua; continent North America; population about 6.8 million (UN estimate, 2023); area about 120,300 km²; language Spanish; currency Nicaraguan córdoba. || nicaraguan country money people speak
+Niger: capital Niamey; continent Africa; population about 26.2 million (UN estimate, 2023); area about 1.27 million km²; language Hausa; currency West African CFA franc. || nigerien country money people speak
+Nigeria: capital Abuja; largest city Lagos; continent Africa; population about 228 million (UN estimate, 2023); area about 923,800 km²; languages English, plus Hausa, Yoruba, Igbo and hundreds more; currency naira. || nigerian nigerians country money people speak
+North Korea: capital Pyongyang; largest city Pyongyang; continent Asia; population about 26.4 million (UN estimate, 2023); area about 120,500 km²; language Korean; currency North Korean won. || dprk north korean country money people speak
+North Macedonia: capital Skopje; continent Europe; population about 1.8 million (UN estimate, 2023); area about 25,700 km²; languages Albanian and Macedonian; currency Macedonian denar. || macedonia macedonian country money people speak
+Norway: capital Oslo; largest city Oslo; continent Europe; population about 5.5 million (UN estimate, 2023); area about 385,200 km²; language Norwegian; currency Norwegian krone. || norwegian country money people speak
+Oman: capital Muscat; continent Asia; population about 5.0 million (UN estimate, 2023); area about 309,500 km²; language Arabic; currency Omani rial. || omani country money people speak
+Pakistan: capital Islamabad; largest city Karachi; continent Asia; population about 248 million (UN estimate, 2023); area about 881,900 km²; languages Urdu and English; currency Pakistani rupee. || pakistani country money people speak
+Palau: capital Ngerulmud; continent Oceania; population about 18,000 (UN estimate, 2023); area about 466 km²; languages English, Japanese and Palauan; currency United States dollar. || palauan country money people speak
+Palestine: capital East Jerusalem (claimed) and Ramallah (where the government works); continent Asia; population about 5.4 million (UN estimate, 2023); area about 6,000 km²; language Arabic; currency new shekel. || palestinian country money people speak
+Panama: capital Panama City; continent North America; population about 4.5 million (UN estimate, 2023); area about 74,200 km²; language Spanish; currency Panamanian balboa and United States dollar. || panamanian country money people speak
+Papua New Guinea: capital Port Moresby; continent Oceania; population about 10.4 million (UN estimate, 2023); area about 462,800 km²; languages English, Tok Pisin and Hiri Motu (and more than 800 others); currency kina. || papua new guinean country money people speak
+Paraguay: capital Asunción; continent South America; population about 6.8 million (UN estimate, 2023); area about 406,800 km²; languages Spanish and Guarani; currency Paraguayan guaraní. || paraguayan country money people speak
+Peru: capital Lima; largest city Lima; continent South America; population about 33.8 million (UN estimate, 2023); area about 1.29 million km²; languages Spanish, Quechua and Aymara; currency Peruvian sol. || peruvian country money people speak
+Philippines: capital Manila; largest city Quezon City (in Metro Manila); continent Asia; population about 115 million (UN estimate, 2023); area about 343,400 km²; languages Filipino and English; currency Philippine peso. || filipino filipina philippine country money people speak
+Poland: capital Warsaw; largest city Warsaw; continent Europe; population about 38.8 million (UN estimate, 2023); area about 312,700 km²; language Polish; currency złoty. || polish country money people speak
+Portugal: capital Lisbon; largest city Lisbon; continent Europe; population about 10.4 million (UN estimate, 2023); area about 92,200 km²; language Portuguese; currency euro. || portuguese country money people speak
+Qatar: capital Doha; continent Asia; population about 3.0 million (UN estimate, 2023); area about 11,400 km²; language Arabic; currency Qatari riyal. || qatari country money people speak
+Republic of the Congo: capital Brazzaville; continent Africa; population about 6.2 million (UN estimate, 2023); area about 342,000 km²; language French; currency Central African CFA franc. || congo-brazzaville congolese country money people speak
+Romania: capital Bucharest; continent Europe; population about 19.1 million (UN estimate, 2023); area about 238,400 km²; language Romanian; currency Romanian leu. || romanian country money people speak
+Russia: capital Moscow; largest city Moscow; continent Europe and Asia; population about 145 million (UN estimate, 2023); area about 17.10 million km²; language Russian; currency Russian ruble. || russian country money people speak
+Rwanda: capital Kigali; continent Africa; population about 14.0 million (UN estimate, 2023); area about 26,300 km²; languages Kinyarwanda, English, French and Swahili; currency Rwandan franc. || rwandan rwandese country money people speak
+Saint Kitts and Nevis: capital Basseterre; continent North America; population about 47,000 (UN estimate, 2023); area about 272 km²; language English; currency Eastern Caribbean dollar. || nevisian kittitian country money people speak
+Saint Lucia: capital Castries; continent North America; population about 179,000 (UN estimate, 2023); area about 617 km²; language English; currency Eastern Caribbean dollar. || saint lucian country money people speak
+Saint Vincent and the Grenadines: capital Kingstown; continent North America; population about 101,000 (UN estimate, 2023); area about 389 km²; language English; currency Eastern Caribbean dollar. || saint vincentians vincentians vincy vincentian saint vincentian country money people speak
+Samoa: capital Apia; continent Oceania; population about 217,000 (UN estimate, 2023); area about 2,800 km²; languages English and Samoan; currency Samoan tālā. || samoan country money people speak
+San Marino: capital San Marino; continent Europe; population about 34,000 (UN estimate, 2023); area about 61 km²; language Italian; currency euro. || sammarinese country money people speak
+São Tomé and Príncipe: capital São Tomé; continent Africa; population about 231,000 (UN estimate, 2023); area about 1,000 km²; language Portuguese; currency São Tomé and Príncipe dobra. || santomean sao tomean são toméan sao tomeans são toméans country money people speak
+Saudi Arabia: capital Riyadh; largest city Riyadh; continent Asia; population about 32.3 million (UN estimate, 2023); area about 2.25 million km²; language Arabic; currency Saudi riyal. || country money people speak
+Senegal: capital Dakar; continent Africa; population about 18.1 million (UN estimate, 2023); area about 196,700 km²; language French (Wolof is widely spoken); currency West African CFA franc. || senegalese country money people speak
+Serbia: capital Belgrade; continent Europe; population about 6.8 million (UN estimate, 2023); area about 88,500 km²; language Serbian; currency Serbian dinar. || serbian country money people speak
+Seychelles: capital Victoria; continent Africa; population about 128,000 (UN estimate, 2023); area about 459 km²; languages English, French and Seychellois Creole; currency Seychellois rupee. || seychellois seychelloise country money people speak
+Sierra Leone: capital Freetown; continent Africa; population about 8.5 million (UN estimate, 2023); area about 71,700 km²; languages English and Krio; currency leone. || sierra leonean country money people speak
+Singapore: capital Singapore; continent Asia; population about 5.8 million (UN estimate, 2023); area about 719 km²; languages English, Malay, Mandarin Chinese and Tamil; currency Singapore dollar. || singaporean country money people speak
+Slovakia: capital Bratislava; continent Europe; population about 5.5 million (UN estimate, 2023); area about 49,000 km²; language Slovak; currency euro. || slovak country money people speak
+Slovenia: capital Ljubljana; continent Europe; population about 2.1 million (UN estimate, 2023); area about 20,300 km²; language Slovene; currency euro. || slovene slovenian country money people speak
+Solomon Islands: capital Honiara; continent Oceania; population about 800,000 (UN estimate, 2023); area about 28,400 km²; language English; currency Solomon Islands dollar. || solomon islands solomon islander country money people speak
+Somalia: capital Mogadishu; continent Africa; population about 18.4 million (UN estimate, 2023); area about 637,700 km²; languages Somali and Arabic; currency Somali shilling. || somali somalian country money people speak
+South Africa: capital three capitals: Pretoria (government), Cape Town (parliament) and Bloemfontein (courts); largest city Johannesburg; continent Africa; population about 63.2 million (UN estimate, 2023); area about 1.22 million km²; languages 12 official languages, including Zulu, Xhosa, Afrikaans and English; currency rand. || south african country money people speak
+South Korea: capital Seoul; largest city Seoul; continent Asia; population about 51.7 million (UN estimate, 2023); area about 100,300 km²; language Korean; currency South Korean won. || korea republic of korea south korean country money people speak
+South Sudan: capital Juba; continent Africa; population about 11.5 million (UN estimate, 2023); area about 644,300 km²; language English; currency South Sudanese pound. || south sudanese country money people speak
+Spain: capital Madrid; largest city Madrid; continent Europe; population about 47.9 million (UN estimate, 2023); area about 506,000 km²; languages Spanish (plus Catalan, Basque and Galician in their regions); currency euro. || spanish spaniard country money people speak
+Sri Lanka: capital Sri Jayawardenepura Kotte; largest city Colombo; continent Asia; population about 23.0 million (UN estimate, 2023); area about 65,600 km²; languages Sinhala and Tamil; currency Sri Lankan rupee. || sri lankan country money people speak
+Sudan: capital Khartoum; continent Africa; population about 50.0 million (UN estimate, 2023); area about 1.88 million km²; languages Arabic and English; currency Sudanese pound. || sudanese country money people speak
+Suriname: capital Paramaribo; continent South America; population about 629,000 (UN estimate, 2023); area about 163,300 km²; language Dutch; currency Surinamese dollar. || surinamese country money people speak
+Sweden: capital Stockholm; largest city Stockholm; continent Europe; population about 10.6 million (UN estimate, 2023); area about 447,400 km²; language Swedish; currency Swedish krona. || swedish country money people speak
+Switzerland: capital Bern; largest city Zürich; continent Europe; population about 8.9 million (UN estimate, 2023); area about 41,300 km²; languages German, French, Italian and Romansh; currency Swiss franc. || swiss country money people speak
+Syria: capital Damascus; continent Asia; population about 23.6 million (UN estimate, 2023); area about 185,200 km²; language Arabic; currency Syrian pound. || syrian country money people speak
+Taiwan: capital Taipei; continent Asia; population about 23.3 million (UN estimate, 2023); area about 36,200 km²; language Mandarin Chinese; currency New Taiwan dollar. || taiwan taiwanese taiwanese country money people speak
+Tajikistan: capital Dushanbe; continent Asia; population about 10.4 million (UN estimate, 2023); area about 143,100 km²; language Tajik; currency Tajikistani somoni. || tajikistani country money people speak
+Tanzania: capital Dodoma; largest city Dar es Salaam; continent Africa; population about 66.6 million (UN estimate, 2023); area about 947,300 km²; languages Swahili and English; currency Tanzanian shilling. || tanzanian country money people speak
+Thailand: capital Bangkok; largest city Bangkok; continent Asia; population about 71.7 million (UN estimate, 2023); area about 513,100 km²; language Thai; currency baht. || thai country money people speak
+Timor-Leste: capital Dili; continent Asia; population about 1.4 million (UN estimate, 2023); area about 14,900 km²; languages Portuguese and Tetum; currency United States dollar. || east timor east timorese country money people speak
+Togo: capital Lomé; continent Africa; population about 9.3 million (UN estimate, 2023); area about 56,800 km²; language French; currency West African CFA franc. || togolese country money people speak
+Tonga: capital Nukuʻalofa; continent Oceania; population about 105,000 (UN estimate, 2023); area about 749 km²; languages English and Tongan; currency Tongan paʻanga. || tongan country money people speak
+Trinidad and Tobago: capital Port of Spain; continent North America; population about 1.5 million (UN estimate, 2023); area about 5,100 km²; language English; currency Trinidad and Tobago dollar. || trinidadian country money people speak
+Tunisia: capital Tunis; continent Africa; population about 12.2 million (UN estimate, 2023); area about 163,600 km²; language Arabic; currency Tunisian dinar. || tunisian country money people speak
+Turkey: capital Ankara; largest city Istanbul; continent Asia and Europe; population about 87.3 million (UN estimate, 2023); area about 783,600 km²; language Turkish; currency Turkish lira. || türkiye turkiye turkish country money people speak
+Turkmenistan: capital Ashgabat; continent Asia; population about 7.4 million (UN estimate, 2023); area about 491,200 km²; language Turkmen; currency Turkmenistan new manat. || turkmen turkmenistani country money people speak
+Tuvalu: capital Funafuti; continent Oceania; population about 9820 (UN estimate, 2023); area about 26 km²; languages English and Tuvaluan; currency Australian dollar. || tuvaluan country money people speak
+Uganda: capital Kampala; continent Africa; population about 48.7 million (UN estimate, 2023); area about 241,000 km²; languages English and Swahili; currency Ugandan shilling. || ugandan country money people speak
+Ukraine: capital Kyiv; largest city Kyiv; continent Europe; population about 37.7 million (UN estimate, 2023); area about 603,600 km²; language Ukrainian; currency hryvnia. || country money people speak
+United Arab Emirates: capital Abu Dhabi; largest city Dubai; continent Asia; population about 10.6 million (UN estimate, 2023); area about 83,600 km²; language Arabic; currency United Arab Emirates dirham. || emirati emiri emirian country money people speak
+United Kingdom: capital London; largest city London; continent Europe; population about 68.7 million (UN estimate, 2023); area about 242,500 km²; languages English (Welsh, Scottish Gaelic and Irish are spoken too); currency pound sterling. || uk britain great britain briton british country money people speak
+United States: capital Washington, D.C.; largest city New York City; continent North America; population about 343 million (UN estimate, 2023); area about 9.83 million km²; language English (Spanish is the second most spoken); currency United States dollar. || usa us america united states of america american americans country money people speak
+Uruguay: capital Montevideo; continent South America; population about 3.4 million (UN estimate, 2023); area about 176,200 km²; language Spanish; currency Uruguayan peso. || uruguayan country money people speak
+Uzbekistan: capital Tashkent; largest city Tashkent; continent Asia; population about 35.7 million (UN estimate, 2023); area about 449,000 km²; language Uzbek; currency Uzbek som. || uzbek uzbekistani country money people speak
+Vanuatu: capital Port Vila; continent Oceania; population about 320,000 (UN estimate, 2023); area about 12,200 km²; languages Bislama, English and French; currency Vanuatu vatus. || vanuatuan vanuatuans ni-vanuatu country money people speak
+Vatican City: capital Vatican City; continent Europe; population about 500 (UN estimate, 2023); area about 0.44 km²; languages Italian and Latin; currency euro. || vatican holy see vatican country money people speak
+Venezuela: capital Caracas; continent South America; population about 28.3 million (UN estimate, 2023); area about 912,100 km²; language Spanish; currency Venezuelan bolívar. || venezuelan venezuelans country money people speak
+Vietnam: capital Hanoi; largest city Ho Chi Minh City; continent Asia; population about 100 million (UN estimate, 2023); area about 331,700 km²; language Vietnamese; currency Vietnamese đồng. || vietnamese country money people speak
+Yemen: capital Sanaa (the government has worked from Aden during the war); continent Asia; population about 39.4 million (UN estimate, 2023); area about 455,500 km²; language Arabic; currency Yemeni rial. || yemeni country money people speak
+Zambia: capital Lusaka; continent Africa; population about 20.7 million (UN estimate, 2023); area about 752,600 km²; language English; currency Zambian Kwacha. || zambian zambians country money people speak
+Zimbabwe: capital Harare; continent Africa; population about 16.3 million (UN estimate, 2023); area about 390,800 km²; languages 16 official languages, including English, Shona and Ndebele; currency Zimbabwe Gold (ZiG) and the United States dollar. || zimbabwean zimbabweans country money people speak
+
+# U.S. states and their capitals, from Wikidata (CC0).
+Alabama is a U.S. state; its capital is Montgomery. || usa us united states america
+Alaska is a U.S. state; its capital is Juneau. || usa us united states america
+Arizona is a U.S. state; its capital is Phoenix. || usa us united states america
+Arkansas is a U.S. state; its capital is Little Rock. || usa us united states america
+California is a U.S. state; its capital is Sacramento. || usa us united states america
+Colorado is a U.S. state; its capital is Denver. || usa us united states america
+Connecticut is a U.S. state; its capital is Hartford. || usa us united states america
+Delaware is a U.S. state; its capital is Dover. || usa us united states america
+Florida is a U.S. state; its capital is Tallahassee. || usa us united states america
+Georgia is a U.S. state; its capital is Atlanta. || usa us united states america
+Hawaii is a U.S. state; its capital is Honolulu. || usa us united states america
+Idaho is a U.S. state; its capital is Boise. || usa us united states america
+Illinois is a U.S. state; its capital is Springfield. || usa us united states america
+Indiana is a U.S. state; its capital is Indianapolis. || usa us united states america
+Iowa is a U.S. state; its capital is Des Moines. || usa us united states america
+Kansas is a U.S. state; its capital is Topeka. || usa us united states america
+Kentucky is a U.S. state; its capital is Frankfort. || usa us united states america
+Louisiana is a U.S. state; its capital is Baton Rouge. || usa us united states america
+Maine is a U.S. state; its capital is Augusta. || usa us united states america
+Maryland is a U.S. state; its capital is Annapolis. || usa us united states america
+Massachusetts is a U.S. state; its capital is Boston. || usa us united states america
+Michigan is a U.S. state; its capital is Lansing. || usa us united states america
+Minnesota is a U.S. state; its capital is Saint Paul. || usa us united states america
+Mississippi is a U.S. state; its capital is Jackson. || usa us united states america
+Missouri is a U.S. state; its capital is Jefferson City. || usa us united states america
+Montana is a U.S. state; its capital is Helena. || usa us united states america
+Nebraska is a U.S. state; its capital is Lincoln. || usa us united states america
+Nevada is a U.S. state; its capital is Carson City. || usa us united states america
+New Hampshire is a U.S. state; its capital is Concord. || usa us united states america
+New Jersey is a U.S. state; its capital is Trenton. || usa us united states america
+New Mexico is a U.S. state; its capital is Santa Fe. || usa us united states america
+New York is a U.S. state; its capital is Albany. || usa us united states america
+North Carolina is a U.S. state; its capital is Raleigh. || usa us united states america
+North Dakota is a U.S. state; its capital is Bismarck. || usa us united states america
+Ohio is a U.S. state; its capital is Columbus. || usa us united states america
+Oklahoma is a U.S. state; its capital is Oklahoma City. || usa us united states america
+Oregon is a U.S. state; its capital is Salem. || usa us united states america
+Pennsylvania is a U.S. state; its capital is Harrisburg. || usa us united states america
+Rhode Island is a U.S. state; its capital is Providence. || usa us united states america
+South Carolina is a U.S. state; its capital is Columbia. || usa us united states america
+South Dakota is a U.S. state; its capital is Pierre. || usa us united states america
+Tennessee is a U.S. state; its capital is Nashville. || usa us united states america
+Texas is a U.S. state; its capital is Austin. || usa us united states america
+Utah is a U.S. state; its capital is Salt Lake City. || usa us united states america
+Vermont is a U.S. state; its capital is Montpelier. || usa us united states america
+Virginia is a U.S. state; its capital is Richmond. || usa us united states america
+Washington is a U.S. state; its capital is Olympia. || usa us united states america
+West Virginia is a U.S. state; its capital is Charleston. || usa us united states america
+Wisconsin is a U.S. state; its capital is Madison. || usa us united states america
+Wyoming is a U.S. state; its capital is Cheyenne. || usa us united states america
+
+# Chemical elements: symbols and atomic numbers, from Wikidata (CC0).
+Hydrogen is a chemical element: symbol H, atomic number 1. || element chemistry periodic table
+Helium is a chemical element: symbol He, atomic number 2. || element chemistry periodic table
+Lithium is a chemical element: symbol Li, atomic number 3. || element chemistry periodic table
+Beryllium is a chemical element: symbol Be, atomic number 4. || element chemistry periodic table
+Boron is a chemical element: symbol B, atomic number 5. || element chemistry periodic table
+Carbon is a chemical element: symbol C, atomic number 6. || element chemistry periodic table
+Nitrogen is a chemical element: symbol N, atomic number 7. || element chemistry periodic table
+Oxygen is a chemical element: symbol O, atomic number 8. || element chemistry periodic table
+Fluorine is a chemical element: symbol F, atomic number 9. || element chemistry periodic table
+Neon is a chemical element: symbol Ne, atomic number 10. || element chemistry periodic table
+Sodium is a chemical element: symbol Na, atomic number 11. || element chemistry periodic table
+Magnesium is a chemical element: symbol Mg, atomic number 12. || element chemistry periodic table
+Aluminium is a chemical element: symbol Al, atomic number 13. || element chemistry periodic table
+Silicon is a chemical element: symbol Si, atomic number 14. || element chemistry periodic table
+Phosphorus is a chemical element: symbol P, atomic number 15. || element chemistry periodic table
+Sulfur is a chemical element: symbol S, atomic number 16. || element chemistry periodic table
+Chlorine is a chemical element: symbol Cl, atomic number 17. || element chemistry periodic table
+Argon is a chemical element: symbol Ar, atomic number 18. || element chemistry periodic table
+Potassium is a chemical element: symbol K, atomic number 19. || element chemistry periodic table
+Calcium is a chemical element: symbol Ca, atomic number 20. || element chemistry periodic table
+Scandium is a chemical element: symbol Sc, atomic number 21. || element chemistry periodic table
+Titanium is a chemical element: symbol Ti, atomic number 22. || element chemistry periodic table
+Vanadium is a chemical element: symbol V, atomic number 23. || element chemistry periodic table
+Chromium is a chemical element: symbol Cr, atomic number 24. || element chemistry periodic table
+Manganese is a chemical element: symbol Mn, atomic number 25. || element chemistry periodic table
+Iron is a chemical element: symbol Fe, atomic number 26. || element chemistry periodic table
+Cobalt is a chemical element: symbol Co, atomic number 27. || element chemistry periodic table
+Nickel is a chemical element: symbol Ni, atomic number 28. || element chemistry periodic table
+Copper is a chemical element: symbol Cu, atomic number 29. || element chemistry periodic table
+Zinc is a chemical element: symbol Zn, atomic number 30. || element chemistry periodic table
+Gallium is a chemical element: symbol Ga, atomic number 31. || element chemistry periodic table
+Germanium is a chemical element: symbol Ge, atomic number 32. || element chemistry periodic table
+Arsenic is a chemical element: symbol As, atomic number 33. || element chemistry periodic table
+Selenium is a chemical element: symbol Se, atomic number 34. || element chemistry periodic table
+Bromine is a chemical element: symbol Br, atomic number 35. || element chemistry periodic table
+Krypton is a chemical element: symbol Kr, atomic number 36. || element chemistry periodic table
+Rubidium is a chemical element: symbol Rb, atomic number 37. || element chemistry periodic table
+Strontium is a chemical element: symbol Sr, atomic number 38. || element chemistry periodic table
+Yttrium is a chemical element: symbol Y, atomic number 39. || element chemistry periodic table
+Zirconium is a chemical element: symbol Zr, atomic number 40. || element chemistry periodic table
+Niobium is a chemical element: symbol Nb, atomic number 41. || element chemistry periodic table
+Molybdenum is a chemical element: symbol Mo, atomic number 42. || element chemistry periodic table
+Technetium is a chemical element: symbol Tc, atomic number 43. || element chemistry periodic table
+Ruthenium is a chemical element: symbol Ru, atomic number 44. || element chemistry periodic table
+Rhodium is a chemical element: symbol Rh, atomic number 45. || element chemistry periodic table
+Palladium is a chemical element: symbol Pd, atomic number 46. || element chemistry periodic table
+Silver is a chemical element: symbol Ag, atomic number 47. || element chemistry periodic table
+Cadmium is a chemical element: symbol Cd, atomic number 48. || element chemistry periodic table
+Indium is a chemical element: symbol In, atomic number 49. || element chemistry periodic table
+Tin is a chemical element: symbol Sn, atomic number 50. || element chemistry periodic table
+Antimony is a chemical element: symbol Sb, atomic number 51. || element chemistry periodic table
+Tellurium is a chemical element: symbol Te, atomic number 52. || element chemistry periodic table
+Iodine is a chemical element: symbol I, atomic number 53. || element chemistry periodic table
+Xenon is a chemical element: symbol Xe, atomic number 54. || element chemistry periodic table
+Caesium is a chemical element: symbol Cs, atomic number 55. || element chemistry periodic table
+Barium is a chemical element: symbol Ba, atomic number 56. || element chemistry periodic table
+Lanthanum is a chemical element: symbol La, atomic number 57. || element chemistry periodic table
+Cerium is a chemical element: symbol Ce, atomic number 58. || element chemistry periodic table
+Praseodymium is a chemical element: symbol Pr, atomic number 59. || element chemistry periodic table
+Neodymium is a chemical element: symbol Nd, atomic number 60. || element chemistry periodic table
+Promethium is a chemical element: symbol Pm, atomic number 61. || element chemistry periodic table
+Samarium is a chemical element: symbol Sm, atomic number 62. || element chemistry periodic table
+Europium is a chemical element: symbol Eu, atomic number 63. || element chemistry periodic table
+Gadolinium is a chemical element: symbol Gd, atomic number 64. || element chemistry periodic table
+Terbium is a chemical element: symbol Tb, atomic number 65. || element chemistry periodic table
+Dysprosium is a chemical element: symbol Dy, atomic number 66. || element chemistry periodic table
+Holmium is a chemical element: symbol Ho, atomic number 67. || element chemistry periodic table
+Erbium is a chemical element: symbol Er, atomic number 68. || element chemistry periodic table
+Thulium is a chemical element: symbol Tm, atomic number 69. || element chemistry periodic table
+Ytterbium is a chemical element: symbol Yb, atomic number 70. || element chemistry periodic table
+Lutetium is a chemical element: symbol Lu, atomic number 71. || element chemistry periodic table
+Hafnium is a chemical element: symbol Hf, atomic number 72. || element chemistry periodic table
+Tantalum is a chemical element: symbol Ta, atomic number 73. || element chemistry periodic table
+Tungsten is a chemical element: symbol W, atomic number 74. || element chemistry periodic table
+Rhenium is a chemical element: symbol Re, atomic number 75. || element chemistry periodic table
+Osmium is a chemical element: symbol Os, atomic number 76. || element chemistry periodic table
+Iridium is a chemical element: symbol Ir, atomic number 77. || element chemistry periodic table
+Platinum is a chemical element: symbol Pt, atomic number 78. || element chemistry periodic table
+Gold is a chemical element: symbol Au, atomic number 79. || element chemistry periodic table
+Mercury is a chemical element: symbol Hg, atomic number 80. || element chemistry periodic table
+Thallium is a chemical element: symbol Tl, atomic number 81. || element chemistry periodic table
+Lead is a chemical element: symbol Pb, atomic number 82. || element chemistry periodic table
+Bismuth is a chemical element: symbol Bi, atomic number 83. || element chemistry periodic table
+Polonium is a chemical element: symbol Po, atomic number 84. || element chemistry periodic table
+Astatine is a chemical element: symbol At, atomic number 85. || element chemistry periodic table
+Radon is a chemical element: symbol Rn, atomic number 86. || element chemistry periodic table
+Francium is a chemical element: symbol Fr, atomic number 87. || element chemistry periodic table
+Radium is a chemical element: symbol Ra, atomic number 88. || element chemistry periodic table
+Actinium is a chemical element: symbol Ac, atomic number 89. || element chemistry periodic table
+Thorium is a chemical element: symbol Th, atomic number 90. || element chemistry periodic table
+Protactinium is a chemical element: symbol Pa, atomic number 91. || element chemistry periodic table
+Uranium is a chemical element: symbol U, atomic number 92. || element chemistry periodic table
+Neptunium is a chemical element: symbol Np, atomic number 93. || element chemistry periodic table
+Plutonium is a chemical element: symbol Pu, atomic number 94. || element chemistry periodic table
+Americium is a chemical element: symbol Am, atomic number 95. || element chemistry periodic table
+Curium is a chemical element: symbol Cm, atomic number 96. || element chemistry periodic table
+Berkelium is a chemical element: symbol Bk, atomic number 97. || element chemistry periodic table
+Californium is a chemical element: symbol Cf, atomic number 98. || element chemistry periodic table
+Einsteinium is a chemical element: symbol Es, atomic number 99. || element chemistry periodic table
+Fermium is a chemical element: symbol Fm, atomic number 100. || element chemistry periodic table
+Mendelevium is a chemical element: symbol Md, atomic number 101. || element chemistry periodic table
+Nobelium is a chemical element: symbol No, atomic number 102. || element chemistry periodic table
+Lawrencium is a chemical element: symbol Lr, atomic number 103. || element chemistry periodic table
+Rutherfordium is a chemical element: symbol Rf, atomic number 104. || element chemistry periodic table
+Dubnium is a chemical element: symbol Db, atomic number 105. || element chemistry periodic table
+Seaborgium is a chemical element: symbol Sg, atomic number 106. || element chemistry periodic table
+Bohrium is a chemical element: symbol Bh, atomic number 107. || element chemistry periodic table
+Hassium is a chemical element: symbol Hs, atomic number 108. || element chemistry periodic table
+Meitnerium is a chemical element: symbol Mt, atomic number 109. || element chemistry periodic table
+Darmstadtium is a chemical element: symbol Ds, atomic number 110. || element chemistry periodic table
+Roentgenium is a chemical element: symbol Rg, atomic number 111. || element chemistry periodic table
+Copernicium is a chemical element: symbol Cn, atomic number 112. || element chemistry periodic table
+Nihonium is a chemical element: symbol Nh, atomic number 113. || element chemistry periodic table
+Flerovium is a chemical element: symbol Fl, atomic number 114. || element chemistry periodic table
+Moscovium is a chemical element: symbol Mc, atomic number 115. || element chemistry periodic table
+Livermorium is a chemical element: symbol Lv, atomic number 116. || element chemistry periodic table
+Tennessine is a chemical element: symbol Ts, atomic number 117. || element chemistry periodic table
+Oganesson is a chemical element: symbol Og, atomic number 118. || element chemistry periodic table

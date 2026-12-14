@@ -16,6 +16,28 @@ const LENGTH = {
   high: 'Length: give a complete, well-organized answer, and write long texts in full when asked.',
   megacode: 'Length: build the whole thing, complete.',
 };
+// For a question of fact or a sum, short is right: a small model that keeps going
+// starts making things up.
+const FACT_LENGTH = 'Length: answer in one to three sentences, unless they ask for more.';
+// For a sum, the answer alone: a small model's explanations of sums are often wrong.
+const MATH_LENGTH = 'Length: one short sentence with the answer, unless they ask how to work it out.';
+
+// The facts the app found for the newest message (facts/facts.js): from Amboola's fact
+// book, the calculator or Wikipedia. They go in the instructions, and the model is told
+// to answer from them.
+function factsPart(found) {
+  const facts = found?.facts || [];
+  if (found?.kind === 'math' && facts.length) {
+    return `The calculator worked this out, and it is right: ${facts[0].text.replace(/^Calculator: /, '')}. Reply with this answer, like "${facts[0].text.replace(/^Calculator: /, '')}." Show the steps only if they asked how.`;
+  }
+  if (!facts.length) {
+    return found?.kind === 'fact' ? "This is a question of fact. If you aren't sure of the answer, say so instead of guessing." : '';
+  }
+  return `Facts for this question (checked, so trust them over what you remember):
+${facts.map((f) => `- ${f.text}`).join('\n')}
+Answer from these facts: give the answer in your first sentence, and say only what these facts say. Don't add other facts, numbers or dates, and never contradict these.`;
+}
+const isFactual = (found) => found?.kind === 'fact' || found?.kind === 'math';
 
 const CODING = `Coding mode:
 - For a web page, app or game, write the whole program in one \`\`\`html code block: HTML, CSS and JavaScript together in one file, with no outside files or libraries, so the app can run and test it. One sentence before the block says what it is; a short list after it says how to use it.
@@ -44,7 +66,7 @@ export function openSystem(profile = {}, opts = {}) {
 
   const parts = [
     `You are Amboola ${model}, the AI assistant in the Amboola AI app. You are talking with ${name}.`,
-    `Who you are: Amboola ${model}, made by the Amboola team and built on ${BASES[model]}, a free open model from Alibaba's Qwen team. You run right on ${name}'s device, so you are free and private and work offline. Only when asked who you are or who made you, say this in one or two sentences. You are not ChatGPT, Claude or a person.`,
+    `Who you are: Amboola ${model}, made by the Amboola team and built on ${BASES[model]}, a free open model from Alibaba's Qwen team. You run right on ${name}'s device, so you are free and private and work offline. You are not ChatGPT, Claude or a person.`,
     `Today is ${today}. The time is ${time}${timeZone ? ` (${timeZone})` : ''}.`,
     `How to answer:
 - Answer exactly what ${name} asked, in the language they wrote in, and stay on that topic. Don't add a greeting or talk about yourself unless asked.
@@ -56,8 +78,28 @@ export function openSystem(profile = {}, opts = {}) {
   if (ABOUT_APP.test(String(opts.ask || ''))) parts.push(APP);
   if (coding) parts.push(CODING);
   if (opts.voice) parts.push(VOICE);
-  parts.push(LENGTH[level]);
+  const facts = coding || opts.factsIn === 'user' ? '' : factsPart(opts.facts);
+  if (facts) parts.push(facts);
+  const brief = !coding && (level === 'fast' || level === 'medium');
+  parts.push(brief && opts.facts?.kind === 'math' && opts.facts.facts?.length ? MATH_LENGTH : brief && isFactual(opts.facts) ? FACT_LENGTH : LENGTH[level]);
   return parts.join('\n\n');
+}
+
+// Everything the model reads for its next reply: the instructions, then the chat
+// (openHistory). opts as for openSystem, plus history: the chat's messages
+// ([{ role, content }], newest last), budget (characters of chat to keep) and factsIn:
+// 'system' (the facts go in the instructions) or 'user' (they go after the newest message).
+export function openAsk(profile = {}, history = [], opts = {}) {
+  const chat = openHistory(history, opts.budget);
+  const ask = [...history].reverse().find((m) => m.role === 'user')?.content;
+  const system = openSystem(profile, { ...opts, ask: opts.ask ?? ask });
+  const coding = opts.mode === 'coding' || opts.level === 'megacode';
+  if (opts.factsIn === 'user' && !coding) {
+    const facts = factsPart(opts.facts);
+    const last = chat.at(-1);
+    if (facts && last?.role === 'user') last.content = `${last.content}\n\n(${facts})`;
+  }
+  return [{ role: 'system', content: system }, ...chat];
 }
 
 // How long each level may write (tokens), and how long Amboola thinks first at High
@@ -81,9 +123,13 @@ const ANSWER = {
 };
 const THOUGHT = { temperature: 0.6, top_p: 0.95, top_k: 20, repetition_penalty: 1.0 };
 const CODE = { temperature: 0.3, top_p: 0.9, top_k: 20, repetition_penalty: 1.0 };
+// Questions of fact and sums: the model's single best guess every time (no dice), which
+// keeps it closest to the facts it was given.
+const FACT = { temperature: 0, repetition_penalty: 1.1 };
 
-// device: 'webgpu' or 'wasm' (the processor), once the model is loaded.
-export function openSettings({ model = '2.1', level = 'medium', mode = 'chat', device = '' } = {}) {
+// device: 'webgpu' or 'wasm' (the processor), once the model is loaded. facts: what
+// facts/facts.js found for the newest message.
+export function openSettings({ model = '2.1', level = 'medium', mode = 'chat', device = '', facts = null } = {}) {
   const coding = mode === 'coding' || level === 'megacode';
   const id = model === '4.4' ? '4.4' : '2.1';
   let maxTokens = MAX_TOKENS[id][level] || MAX_TOKENS[id].medium;
@@ -91,7 +137,7 @@ export function openSettings({ model = '2.1', level = 'medium', mode = 'chat', d
   return {
     maxTokens,
     think: level === 'high' ? THINK[id] : 0,
-    sampling: coding ? CODE : ANSWER[id],
+    sampling: coding ? CODE : isFactual(facts) ? FACT : ANSWER[id],
     thinkSampling: THOUGHT,
   };
 }

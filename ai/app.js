@@ -18,7 +18,8 @@ import { isOwn, askOwn, loadOwn, ownState, onOwnChange, isDownloaded, removeOwn 
 import { readPlan, planFor, planBlock, describePlan, changeSentence, gameFromWords, buildGame, howToPlay } from './own/kit.js';
 import { fixSelf } from './own/prompt.js';
 import { isOpen, askOpen, loadOpen, openState, onOpenChange, openDownloaded, removeOpen } from './open/open.js';
-import { openSystem, openSettings as openAskSettings, openHistory, fixOpenSelf } from './open/prompt.js';
+import { openAsk, openSettings as openAskSettings, fixOpenSelf } from './open/prompt.js';
+import { loadBook, findFacts, kindOf } from './facts/facts.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -153,6 +154,9 @@ function loadPrefs() {
     model: saved.model === AUTO || isModel(saved.model) ? saved.model : startModel(),
     levels,
     mode: saved.mode === 'coding' ? 'coding' : 'chat',
+    // Whether 2.1 and 4.4 may look a question up on Wikipedia when Amboola's fact book
+    // doesn't have the answer (Settings, Models on this device).
+    factsOnline: saved.factsOnline !== false,
     // The voice assistant (Settings, Voice): the voice that reads ('' picks the best one),
     // its speed, the language you speak ('' automatic), whether it keeps listening after
     // Amboola talks, and whether every reply is read aloud.
@@ -516,6 +520,10 @@ function replyTag(m, i) {
 const autoNote = (m) => (wasPicked(m)
   ? `<p class="auto-note">${icon('i-auto')}<span>Auto picked <strong>${escapeHtml(pickedName(m))}</strong>${m.why ? `: ${escapeHtml(m.why)}` : ''}</span></p>` : '');
 
+// Under a reply from 2.1 or 4.4: where the facts it answered from came from (factsFor).
+// Wikipedia shows as a link instead.
+const CHECKED = { book: "From Amboola's fact book", calculator: 'Worked out with the calculator' };
+
 function aiInner(chat, m, i) {
   const last = i === chat.messages.length - 1;
   const live = Boolean(last && ui.running.has(chat.id));
@@ -546,6 +554,7 @@ function aiInner(chat, m, i) {
       ? ' <button type="button" class="link-btn" data-connect="github">Connect GitHub</button>' : '';
     html += `<div class="error-box">${escapeHtml(m.error || 'Something went wrong.')}${connect}</div>`;
   }
+  if (m.checked && m.text && !live && CHECKED[m.checked]) html += `<p class="checked">${icon('i-check')}<span>${CHECKED[m.checked]}</span></p>`;
   const sources = (m.sources || []).filter((s) => /^https:\/\//.test(s.url)).slice(0, 6);
   if (sources.length) {
     html += `<div class="sources">${sources.map((s) =>
@@ -1279,10 +1288,48 @@ function openActivity(id, s = openState(id)) {
 // model downloads from Hugging Face (then it stays on the device), and the reply shows
 // how far that got. At High they think first, which the reply shows while it lasts.
 // With MEGAcode, a game Amboola's game kit knows is built by the kit, in seconds.
+// Amboola's fact book (facts/): read the first time a question needs it, then kept.
+let factBook = null;
+const getFactBook = () => (factBook ||= loadBook().catch((e) => { factBook = null; throw e; }));
+
+// What 2.1 and 4.4 should know before they answer the newest message (facts/facts.js):
+// lines from Amboola's fact book, the calculator's answer to a sum, and, when the book
+// has nothing good and Settings allow it, the start of a Wikipedia article. Only the
+// question (and, for a follow-up like "and its population?", the one before) goes to
+// Wikipedia. Never for coding. If anything fails, the model just answers without facts.
+async function factsFor(chat, c, signal) {
+  if (c.mode === 'coding' || c.level === 'megacode') return null;
+  const asks = chat.messages.filter((m) => m.role === 'user');
+  const message = String(asks.at(-1)?.text || '');
+  if (!message.trim()) return null;
+  try {
+    return await findFacts(message, {
+      book: kindOf(message) === 'fact' ? await getFactBook() : null,
+      previous: String(asks.at(-2)?.text || ''),
+      online: prefs.factsOnline && navigator.onLine !== false,
+      signal,
+    });
+  } catch {
+    return null;
+  }
+}
+
+// What the reply shows about its facts: a note, and a link for each Wikipedia article.
+function noteFacts(reply, found) {
+  const facts = found?.facts || [];
+  const wiki = facts.filter((f) => f.source === 'wikipedia' && /^https:\/\//.test(f.url || ''));
+  if (wiki.length) reply.sources = wiki.map((f) => ({ title: `Wikipedia: ${f.title}`, url: f.url }));
+  if (facts.some((f) => f.source === 'calculator')) reply.checked = 'calculator';
+  else if (facts.some((f) => f.source === 'book')) reply.checked = 'book';
+}
+
 async function askOpenReply(chat, reply, signal, c) {
   const name = modelOf(c.model).name;
   if (c.level === 'megacode' && finishGame(chat, reply, '')) return;
   const working = c.level === 'megacode' ? `${name} is building` : 'Thinking';
+  // Questions of fact and sums are looked up while the model gets ready.
+  let checking = true;
+  const factsWork = factsFor(chat, c, signal).finally(() => { checking = false; });
   const off = onOpenChange((id, s) => {
     if (id !== c.model || reply.text) return;
     reply.activity = s.status === 'loading' ? openActivity(id, s) : working;
@@ -1294,17 +1341,24 @@ async function askOpenReply(chat, reply, signal, c) {
   let result;
   try {
     await loadOpen(c.model);
+    if (checking && !reply.text) {
+      reply.activity = 'Checking the facts';
+      paintSoon(chat);
+    }
+    const facts = await factsWork;
+    noteFacts(reply, facts);
+    if (reply.activity === 'Checking the facts') {
+      reply.activity = working;
+      paintSoon(chat);
+    }
     // On the processor (no graphics chip the browser can use) it reads less of a long
     // chat, so it answers sooner.
     const budget = openState(c.model).device === 'webgpu' ? 12000 : 6000;
-    const messages = [
-      { role: 'system', content: openSystem({ name: profile.name }, { ...c, timeZone: TIME_ZONE, ask: chat.messages.filter((m) => m.role === 'user').at(-1)?.text }) },
-      ...openHistory(openMessages(chat), budget),
-    ];
+    const messages = openAsk({ name: profile.name }, openMessages(chat), { ...c, timeZone: TIME_ZONE, budget, facts });
     result = await askOpen({
       model: c.model,
       messages,
-      ...openAskSettings({ ...c, device: openState(c.model).device }),
+      ...openAskSettings({ ...c, device: openState(c.model).device, facts }),
       signal,
       onThinking: () => {
         if (reply.text || reply.activity === `${name} is thinking`) return;
@@ -1443,6 +1497,7 @@ function openSettings({ brain: toBrain = false } = {}) {
   renderOwnSettings();
   renderBrainSettings(toBrain);
   renderVoiceSettings();
+  $('#facts-online').checked = prefs.factsOnline;
   brain.then((b) => { $('#limits-claude').hidden = b.kind !== 'artifact'; });
   $('#account').innerHTML = `<div class="account">${avatarHtml()}<div><strong>${escapeHtml(profile.name)}</strong>` +
     `<small>Signed in with ${PROVIDER_NAMES[profile.provider] || 'demo'}${profile.demo ? ' (demo)' : ''}${profile.email ? ` · ${escapeHtml(profile.email)}` : ''}</small></div></div>` +
@@ -2987,6 +3042,14 @@ function bindVoiceSettings() {
   $('#voice-try').addEventListener('click', tryVoice);
 }
 
+// Settings: whether 2.1 and 4.4 may check facts on Wikipedia.
+function bindFactSettings() {
+  $('#facts-online').addEventListener('change', (e) => {
+    prefs.factsOnline = e.target.checked;
+    if (profile) savePrefs();
+  });
+}
+
 // ---------- Download the app ----------
 // Amboola installs like an app (on the home screen, the dock or the Start menu) from
 // browsers that can: Chrome, Edge, Samsung Internet, Safari on iPhone, iPad and Mac.
@@ -3285,6 +3348,7 @@ function bindApp() {
   $('#talk-mute').addEventListener('click', toggleMute);
   $('#talk-end').addEventListener('click', closeTalk);
   bindVoiceSettings();
+  bindFactSettings();
   // Escape closes what's open. Escapes the app uses are claimed (preventDefault), so
   // inside Claude they don't also stop Claude's voice; any other Escape stops reading.
   document.addEventListener('keydown', (e) => {

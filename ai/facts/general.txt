@@ -1,0 +1,394 @@
+# Amboola's fact book: everyday facts, one per line, written by the Amboola team.
+# A line is what Amboola reads; words after "||" only help find it (Amboola doesn't see them).
+# Facts that change carry a year. Countries, U.S. states and chemical elements are in world.txt.
+
+# Space
+The Solar System has eight planets. In order from the Sun: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus and Neptune. || how many planets order
+Pluto was called a planet until 2006; now it is a dwarf planet. Other dwarf planets are Ceres, Eris, Haumea and Makemake. || is pluto a planet
+Jupiter is the largest planet in the Solar System: a gas giant more than 11 times wider than Earth. || biggest planet
+Mercury is the smallest planet and the closest planet to the Sun. It has no moons. || nearest planet
+Venus is the hottest planet (about 465 °C on its surface) because its thick carbon dioxide air traps heat. It is the brightest planet in the night sky and has no moons. || hottest planet
+A day on Venus (243 Earth days) is longer than its year (225 Earth days). || venus day year
+Mars is called the Red Planet because rusty iron dust covers it. It has two small moons, Phobos and Deimos. || red planet moons of mars
+Olympus Mons on Mars is the tallest volcano in the Solar System, about 22 km high. || biggest volcano
+Saturn is famous for its bright rings, made mostly of ice and rock. Saturn has the most known moons: 274 (as of 2025). || planet with most moons rings
+Jupiter has more than 90 known moons. Its moon Ganymede is the largest moon in the Solar System. Jupiter's Great Red Spot is a storm bigger than Earth. || jupiter moons
+Uranus is an ice giant that spins on its side. Neptune is the farthest planet from the Sun and has the fastest winds. || farthest planet
+Earth is the third planet from the Sun and the only planet known to have life. It has one moon. || earth planet
+Earth takes about 365.25 days to go around the Sun (a year) and about 24 hours to spin once (a day). || how long year orbit sun
+The Moon is about 384,400 km (238,900 miles) from Earth on average. It takes about 27.3 days to go around Earth and is about 3,474 km across, a quarter as wide as Earth. || how far moon distance
+Gravity on the Moon is about one-sixth of Earth's. The Moon's pull causes the ocean tides. || moon gravity tides
+The Sun is a star, about 4.6 billion years old and about 109 times wider than Earth. It is made mostly of hydrogen and helium. || sun made of
+The Sun is about 150 million km (93 million miles) from Earth. Its light takes about 8 minutes and 20 seconds to reach Earth. || how far sun light reach earth
+The closest star to Earth is the Sun. The next closest star is Proxima Centauri, about 4.2 light-years away. || nearest star
+We live in the Milky Way galaxy, which has about 100 to 400 billion stars. The nearest big galaxy is Andromeda, about 2.5 million light-years away. || our galaxy
+A light-year is how far light travels in a year: about 9.46 trillion km (5.88 trillion miles). || light year
+The speed of light is about 299,792 km per second (about 186,000 miles per second). Nothing travels faster. || speed light fast
+The universe is about 13.8 billion years old. Earth is about 4.54 billion years old. || age universe earth old
+Neil Armstrong was the first person to walk on the Moon, on July 20, 1969, during NASA's Apollo 11 mission. Buzz Aldrin walked with him; Michael Collins stayed in orbit. || first man moon landing
+Twelve people have walked on the Moon, all on NASA's Apollo missions from 1969 to 1972. || how many people walked moon
+Yuri Gagarin of the Soviet Union was the first person in space, on April 12, 1961. || first man person space
+Valentina Tereshkova of the Soviet Union was the first woman in space, in 1963. || first woman space
+Alan Shepard was the first American in space (1961). John Glenn was the first American to orbit Earth (1962). || first american space
+Sputnik 1, launched by the Soviet Union in 1957, was the first artificial satellite. || first satellite
+People have lived on the International Space Station (ISS) without a break since November 2000. || iss space station
+The Hubble Space Telescope was launched in 1990. The James Webb Space Telescope was launched on December 25, 2021. || telescope
+Halley's Comet comes back about every 76 years. It last passed Earth in 1986 and will return in 2061. || comet
+The asteroid belt lies between Mars and Jupiter. A shooting star is a meteor: a small space rock burning up in Earth's air. || asteroid meteor shooting star
+A black hole is a place where gravity is so strong that not even light can escape. || black hole
+Space is usually said to begin at the Kármán line, about 100 km above Earth. || where does space start
+
+# Earth and places
+There are seven continents: Asia, Africa, North America, South America, Antarctica, Europe and Australia (Oceania). || how many continents
+Asia is the largest continent, by area and by number of people. Australia is the smallest continent. || biggest continent smallest continent
+Antarctica is the coldest, windiest and driest continent. No one lives there permanently, but scientists stay at research stations. || antarctica cold
+There are five oceans: the Pacific, Atlantic, Indian, Southern and Arctic. The Pacific Ocean is the largest and deepest; the Arctic Ocean is the smallest. || how many oceans biggest ocean
+About 71% of Earth's surface is covered by water, and about 97% of Earth's water is in the oceans. || how much water earth
+Mount Everest, on the border of Nepal and China (Tibet), is the tallest mountain above sea level: 8,849 metres (29,032 feet). || highest mountain world
+Edmund Hillary of New Zealand and Tenzing Norgay, a Sherpa from Nepal, were the first to climb Mount Everest, on May 29, 1953. || first climb everest
+K2, on the border of Pakistan and China, is the second-tallest mountain (8,611 metres). || second highest mountain
+Measured from its base on the sea floor, Mauna Kea in Hawaii (about 10,200 metres) is taller than Everest. || tallest base
+Kilimanjaro in Tanzania is the tallest mountain in Africa (5,895 m). Aconcagua in Argentina is the tallest in South America (6,961 m). || highest mountain africa south america
+Denali in Alaska is the tallest mountain in North America (6,190 m). Mount Elbrus in Russia is the tallest in Europe (5,642 m). Vinson Massif is the tallest in Antarctica (4,892 m). || highest mountain north america europe
+Mount Kosciuszko (2,228 m) is the tallest mountain on mainland Australia. Mount Fuji (3,776 m) is the tallest in Japan. || highest mountain australia japan
+The Nile in Africa (about 6,650 km) is usually called the longest river in the world. The Amazon in South America (about 6,400 km) is close behind and carries the most water. || longest river
+The Yangtze in China is the longest river in Asia (about 6,300 km). The Missouri–Mississippi is the longest river system in North America. The Volga is the longest river in Europe. The Murray is the longest river in Australia. || longest river asia europe north america australia
+The Amazon rainforest, mostly in Brazil, is the largest rainforest in the world. || biggest rainforest jungle
+The Sahara in northern Africa is the largest hot desert (about 9.2 million km²). Antarctica is the largest desert of all: a cold desert. || biggest desert
+The Mariana Trench in the Pacific Ocean is the deepest place in the ocean. Its deepest point, the Challenger Deep, is about 10,900 metres (nearly 11 km) deep. || deepest point ocean sea
+Greenland is the largest island in the world (Australia counts as a continent). || biggest island
+The Caspian Sea is the largest lake by area, and it is salty. Lake Superior in North America is the largest freshwater lake by area. || biggest lake world
+Lake Baikal in Russia is the deepest lake (1,642 m) and holds the most fresh water of any lake. || deepest lake
+Lake Victoria, shared by Uganda, Kenya and Tanzania, is the largest lake in Africa. || biggest lake africa
+The five Great Lakes of North America are Superior, Michigan, Huron, Erie and Ontario. || great lakes
+Angel Falls in Venezuela is the tallest waterfall in the world (979 metres). || highest waterfall
+Niagara Falls is on the border of the United States and Canada. Victoria Falls is on the border of Zambia and Zimbabwe. || waterfall
+The Dead Sea, between Jordan and Israel, is the lowest place on land (about 430 metres below sea level) and is so salty that people float in it. || lowest point
+The Great Barrier Reef, off the coast of Queensland in Australia, is the largest coral reef system in the world, about 2,300 km long. || great barrier reef where
+Uluru (Ayers Rock) is a giant sandstone rock in Australia's Northern Territory, sacred to the Aboriginal Anangu people. || ayers rock
+Russia is the largest country by area (about 17.1 million km²), followed by Canada, China and the United States. || biggest country world
+Vatican City, inside Rome in Italy, is the smallest country in the world (0.44 km²). Monaco is the second smallest. || smallest country
+India has the most people of any country: about 1.44 billion (UN estimate, 2023). It passed China in 2023. China is second, then the United States, Indonesia and Pakistan. || most populous country population biggest
+About 8.2 billion people live on Earth (UN estimate for 2025). || world population how many people earth
+Canada has the longest coastline of any country. || longest coastline
+Brazil is the largest country in South America. Canada is the largest country in North America. Algeria is the largest country in Africa. Australia is the largest country in Oceania. || biggest country continent
+Russia is the largest country in Europe and in Asia; the largest country entirely in Asia is China, and entirely in Europe is Ukraine. || biggest country europe asia
+The equator is an imaginary line around the middle of Earth (0° latitude). The Prime Meridian (0° longitude) runs through Greenwich in London. || equator prime meridian
+Earth is about 40,075 km (24,901 miles) around at the equator. || circumference earth how big
+Earth's layers, from the outside in, are the crust, the mantle, the outer core and the inner core. || layers earth
+Earth's air is about 78% nitrogen, 21% oxygen and 1% argon and other gases. The most common gas in the air is nitrogen. || atmosphere air made of
+The Ring of Fire around the Pacific Ocean has most of the world's earthquakes and volcanoes. || ring of fire
+Mount Vesuvius in Italy erupted in 79 AD and buried the Roman town of Pompeii. || pompeii volcano
+The hottest temperature ever recorded on Earth is 56.7 °C (134 °F), in Death Valley, California, in 1913. The coldest is −89.2 °C (−128.6 °F), at Vostok Station in Antarctica, in 1983. || hottest coldest place temperature record
+Earth's seasons come from its tilt (about 23.4 degrees), not from its distance to the Sun. Seasons are opposite in the Northern and Southern Hemispheres. || why seasons
+A rainbow has seven colors: red, orange, yellow, green, blue, indigo and violet. || rainbow colors
+Hurricanes, typhoons and cyclones are the same kind of storm, with different names in different oceans. || hurricane typhoon cyclone
+Lightning heats the air to about 30,000 °C, about five times hotter than the surface of the Sun. || lightning hot
+The water cycle: water evaporates, condenses into clouds, falls as rain or snow (precipitation) and collects in rivers, lakes and oceans. || water cycle
+A tsunami is a giant ocean wave, usually caused by an earthquake under the sea. || tsunami
+
+# Australia, Canada and the United Kingdom
+Australia has six states and two main territories: New South Wales (capital Sydney), Victoria (Melbourne), Queensland (Brisbane), Western Australia (Perth), South Australia (Adelaide), Tasmania (Hobart), the Australian Capital Territory (Canberra) and the Northern Territory (Darwin). || australian states capitals
+Sydney and Melbourne are Australia's two biggest cities, with about 5 million people each; Sydney is a little bigger by most counts. Canberra is the capital. || largest city australia
+Canberra became Australia's capital because Sydney and Melbourne both wanted to be it; Parliament moved there in 1927. || why canberra capital
+Canada has ten provinces and three territories. Ontario's capital is Toronto, Quebec's is Quebec City, British Columbia's is Victoria and Alberta's is Edmonton. || canadian provinces capitals
+More Canadian capitals: Manitoba – Winnipeg, Saskatchewan – Regina, Nova Scotia – Halifax, New Brunswick – Fredericton, Newfoundland and Labrador – St. John's, Prince Edward Island – Charlottetown, Yukon – Whitehorse, Northwest Territories – Yellowknife, Nunavut – Iqaluit. || canadian provinces capitals
+The United Kingdom is made of four countries: England (capital London), Scotland (capital Edinburgh), Wales (capital Cardiff) and Northern Ireland (capital Belfast). || uk countries britain
+Glasgow is the largest city in Scotland; Edinburgh is its capital. || largest city scotland
+
+The United States has 50 states. Washington, D.C., the capital, is not part of any state. Alaska and Hawaii became the newest states in 1959. || how many states usa
+The U.S. flag has 50 stars, one for each state, and 13 stripes for the first 13 colonies. || american flag stars stripes usa
+
+# Biggest cities
+The largest city in the United States is New York City. Los Angeles is second and Chicago third. || biggest city usa america
+The largest city in Canada is Toronto. The largest city in Mexico is Mexico City. || biggest city canada mexico
+The largest city in Brazil is São Paulo; Rio de Janeiro is second. Brazil's capital is Brasília. || biggest city brazil
+The largest city in India is Mumbai; Delhi has the largest metropolitan area. New Delhi is the capital. || biggest city india
+The largest city in China is Shanghai; Beijing, the capital, is second. || biggest city china
+The largest city in Turkey is Istanbul; the capital is Ankara. || biggest city turkey
+The largest city in Nigeria is Lagos; the capital is Abuja. || biggest city nigeria
+The largest city in Pakistan is Karachi; the capital is Islamabad. || biggest city pakistan
+The largest city in Vietnam is Ho Chi Minh City (Saigon); the capital is Hanoi. || biggest city vietnam
+The largest city in South Africa is Johannesburg. || biggest city south africa
+The largest city in New Zealand is Auckland; the capital is Wellington. || biggest city new zealand
+The largest city in Switzerland is Zürich; the capital is Bern. || biggest city switzerland
+The largest city in Morocco is Casablanca; the capital is Rabat. || biggest city morocco
+The largest city in the United Arab Emirates is Dubai; the capital is Abu Dhabi. || biggest city uae emirates
+The largest city in Kazakhstan is Almaty; the capital is Astana. || biggest city kazakhstan
+Tokyo in Japan, Jakarta in Indonesia and Dhaka in Bangladesh are the world's biggest urban areas, each with more than 30 million people; which is biggest depends on where a city's edges are drawn. || biggest city world largest
+The largest cities in Japan, the United Kingdom, France, Russia, Germany, Italy, Spain, Egypt, Argentina, Indonesia, Thailand and South Korea are their capitals: Tokyo, London, Paris, Moscow, Berlin, Rome, Madrid, Cairo, Buenos Aires, Jakarta, Bangkok and Seoul. || biggest city
+
+# Famous places
+The Eiffel Tower is in Paris, France. It was finished in 1889 for a World's Fair, was built by Gustave Eiffel's company, and is about 330 metres (1,083 feet) tall. || eiffel tower how tall when built
+The Statue of Liberty in New York Harbor was a gift from France to the United States, finished in 1886. || statue of liberty
+Big Ben is the great bell in the clock tower (the Elizabeth Tower) of the Houses of Parliament in London. || big ben
+The Colosseum in Rome, Italy, was finished in 80 AD and could hold about 50,000 people watching games and gladiator fights. || colosseum
+The Great Wall of China was built over many centuries; most of what stands today was built during the Ming dynasty (1368–1644). All its walls together are about 21,000 km long. || great wall china how long
+The Taj Mahal in Agra, India, was built by the Mughal emperor Shah Jahan as a tomb for his wife Mumtaz Mahal, between about 1632 and 1653. || taj mahal who built
+The Great Pyramid of Giza in Egypt was built about 4,500 years ago (around 2560 BC) as a tomb for the pharaoh Khufu. Ancient Egyptian workers built it; they were paid laborers, not slaves. || pyramids who built egypt
+Machu Picchu is a 15th-century Inca city high in the Andes mountains of Peru. || machu picchu
+Christ the Redeemer is a huge statue of Jesus above Rio de Janeiro, Brazil, finished in 1931. || christ redeemer
+The Sydney Opera House opened in 1973. It was designed by the Danish architect Jørn Utzon. || sydney opera house
+The Burj Khalifa in Dubai is the tallest building in the world: 828 metres (2,717 feet), opened in 2010. || tallest building world skyscraper
+Stonehenge in England is a prehistoric stone circle built about 5,000 years ago (around 3000 to 2000 BC). || stonehenge
+The Leaning Tower of Pisa in Italy leans because the ground under it is soft. || leaning tower pisa
+The Golden Gate Bridge in San Francisco opened in 1937. || golden gate bridge
+Mount Rushmore in South Dakota shows the faces of four U.S. presidents: George Washington, Thomas Jefferson, Theodore Roosevelt and Abraham Lincoln. || mount rushmore
+The Parthenon is an ancient Greek temple on the Acropolis in Athens. || parthenon acropolis
+Angkor Wat in Cambodia is the largest religious monument in the world. Petra in Jordan is an ancient city carved into rock. || angkor wat petra
+The Sagrada Família church in Barcelona, designed by Antoni Gaudí, was begun in 1882 and is still being finished. || sagrada familia
+The White House in Washington, D.C., is where the U.S. president lives and works. Buckingham Palace in London is the British monarch's official home. || white house buckingham palace
+The Louvre in Paris is the most visited art museum in the world; it holds the Mona Lisa. || louvre museum
+The Seven Wonders of the Ancient World were the Great Pyramid of Giza (the only one still standing), the Hanging Gardens of Babylon, the Statue of Zeus at Olympia, the Temple of Artemis, the Mausoleum at Halicarnassus, the Colossus of Rhodes and the Lighthouse of Alexandria. || seven wonders ancient
+The New Seven Wonders of the World (chosen in 2007) are the Great Wall of China, Petra, Christ the Redeemer, Machu Picchu, Chichén Itzá, the Colosseum and the Taj Mahal. || seven wonders new modern
+
+# Science
+Water boils at 100 °C (212 °F) at sea level and freezes at 0 °C (32 °F). || boiling freezing point water temperature
+Water's chemical formula is H₂O: two hydrogen atoms and one oxygen atom. || h2o water formula
+Carbon dioxide is CO₂, oxygen gas is O₂, and table salt is sodium chloride (NaCl). || co2 o2 nacl salt formula
+The three main states of matter are solid, liquid and gas. Plasma is a fourth. || states of matter
+Sound travels through air at about 343 metres per second (about 1,235 km/h). It can't travel through empty space. || speed of sound
+Gravity makes things fall toward Earth, speeding up by about 9.8 metres per second every second. Isaac Newton described gravity and the laws of motion in 1687; the story says a falling apple gave him the idea. || gravity newton who discovered
+Albert Einstein developed the theory of relativity (special relativity in 1905, general relativity in 1915). His formula E = mc² says energy equals mass times the speed of light squared. || relativity einstein e=mc2
+Diamond is the hardest natural material. It is made of carbon. || hardest substance
+Hydrogen is the lightest and most common element in the universe. Oxygen is the most common element in Earth's crust. || most common element
+Mercury is the only metal that is liquid at room temperature. || liquid metal
+Absolute zero, the coldest possible temperature, is −273.15 °C (0 kelvin). || coldest temperature possible
+An atom has protons and neutrons in its center (the nucleus) and electrons moving around it. || atom parts
+Pure water has a pH of 7 (neutral). Acids have a pH below 7 and bases above 7. || ph acid base
+Dmitri Mendeleev made the first periodic table of the elements in 1869. There are 118 known elements. || periodic table how many elements
+Gold's symbol Au comes from the Latin word aurum; silver's symbol Ag from argentum; iron's symbol Fe from ferrum; lead's symbol Pb from plumbum. || chemical symbol why
+Plants make their food by photosynthesis: they use sunlight, water and carbon dioxide from the air to make sugar, and give off oxygen. It happens in their green chloroplasts. || photosynthesis plants need
+Plants take in carbon dioxide and give off oxygen. People and animals breathe in oxygen and breathe out carbon dioxide. || plants breathe gas take in
+Benjamin Franklin's kite experiment in 1752 showed that lightning is electricity. || electricity franklin
+Michael Faraday discovered electromagnetic induction in 1831, which made electric generators possible. Nikola Tesla developed alternating current (AC) power systems. || faraday tesla
+Alessandro Volta made the first electric battery in 1800. || battery invented
+Alexander Fleming discovered penicillin, the first antibiotic, in 1928. || penicillin who discovered
+Marie Curie discovered the elements polonium and radium in 1898, with Pierre Curie. She was the first woman to win a Nobel Prize and the only person to win Nobel Prizes in two different sciences (physics in 1903, chemistry in 1911). || marie curie radium
+Charles Darwin explained evolution by natural selection in his book On the Origin of Species (1859). || evolution darwin
+Edward Jenner made the first vaccine, against smallpox, in 1796. || first vaccine
+Jonas Salk made the first successful polio vaccine (1955); Albert Sabin later made one taken by mouth. || polio vaccine who invented
+Louis Pasteur invented pasteurization and made vaccines against rabies and anthrax. || pasteur
+Galileo Galilei used a telescope to discover four moons of Jupiter in 1610. Nicolaus Copernicus said in 1543 that Earth goes around the Sun. || galileo copernicus
+DNA stands for deoxyribonucleic acid. It carries the instructions for how living things grow and work. || dna stand for
+James Watson and Francis Crick described DNA's double helix shape in 1953, using X-ray pictures made by Rosalind Franklin. || dna discovered structure
+Gregor Mendel is called the father of genetics for his experiments with pea plants in the 1860s. || father of genetics
+Wilhelm Röntgen discovered X-rays in 1895. || x-ray who discovered
+Stephen Hawking was a scientist who studied black holes; he wrote A Brief History of Time (1988). || stephen hawking
+Isaac Newton showed that white light is made of all the colors of the rainbow, by splitting it with a prism. || prism light colors
+
+# The human body
+An adult human has 206 bones. A baby is born with about 270 to 300, and some join together as it grows. || how many bones body
+The femur (thigh bone) is the longest and strongest bone in the body. The stapes (stirrup), in the ear, is the smallest. || longest bone smallest bone
+The skin is the largest organ of the human body. The liver is the largest organ inside the body. || biggest organ
+Adults usually have 32 permanent teeth, including 4 wisdom teeth. Children have 20 baby teeth. || how many teeth
+The human heart has four chambers: two atria and two ventricles. At rest it beats about 60 to 100 times a minute. || heart chambers beats
+An adult has about 5 litres (about 1.3 gallons) of blood. Arteries carry blood away from the heart; veins bring it back. || how much blood
+Red blood cells carry oxygen, white blood cells fight germs, and platelets help blood clot. || blood cells
+The main blood types are A, B, AB and O, each positive or negative. Type O negative can be given to almost anyone in an emergency. || blood types
+The brain weighs about 1.4 kg (3 pounds) and has about 86 billion nerve cells (neurons). || brain weight neurons
+Normal body temperature is about 37 °C (98.6 °F). || body temperature normal
+People have five main senses: sight, hearing, smell, taste and touch. || five senses
+Humans have 46 chromosomes, in 23 pairs. || chromosomes
+People have two lungs; the left lung is a little smaller, to make room for the heart. People have two kidneys, which clean the blood and make urine. || lungs kidneys
+The human body has more than 600 muscles. About 60% of an adult's body is water. || muscles water body
+The small intestine is about 6 metres (20 feet) long. || intestine long
+Hair and nails are made of a protein called keratin. Everyone's fingerprints are different, even identical twins'. || hair nails fingerprints
+Vitamin C (in oranges and other fruit and vegetables) helps the body heal; vitamin D is made in the skin in sunlight and keeps bones strong; vitamin A (in carrots) helps the eyes. || vitamins
+
+# Animals
+The cheetah is the fastest land animal: about 100 to 120 km/h (60 to 75 mph) in short bursts. || fastest animal land
+The peregrine falcon is the fastest bird and the fastest animal of all: more than 320 km/h (200 mph) when diving. || fastest bird
+The sailfish is often called the fastest fish. || fastest fish
+The blue whale is the largest animal that has ever lived: up to about 30 metres (98 feet) long and 150 tonnes or more. || biggest animal world
+The African bush elephant is the largest land animal; big males weigh about 6 tonnes. || biggest land animal
+The giraffe is the tallest animal: up to about 5.5 metres (18 feet) tall. || tallest animal
+The ostrich is the largest bird and lays the largest eggs. It can't fly, but it can run about 70 km/h. || biggest bird
+The bee hummingbird of Cuba is the smallest bird, about 5 to 6 cm long. Hummingbirds are the only birds that can fly backwards. || smallest bird
+The smallest mammals are the bumblebee bat and the Etruscan shrew, each about 2 grams. || smallest mammal animal
+The whale shark is the largest fish, up to about 18 metres long. The saltwater crocodile is the largest reptile. || biggest fish reptile
+The Siberian (Amur) tiger is the largest cat. The Komodo dragon of Indonesia is the largest lizard. || biggest cat lizard
+The Greenland shark may live for 250 to 500 years, longer than any other animal with a backbone. || longest living animal
+An octopus has eight arms, three hearts and blue blood. || octopus hearts
+Spiders have eight legs; they are arachnids, not insects. Insects have six legs and three body parts: head, thorax and abdomen. || how many legs spider insect
+Whales, dolphins and porpoises are mammals, not fish: they breathe air, are warm-blooded and feed their babies milk. || is a whale a fish mammal dolphin
+Bats are the only mammals that can truly fly. || flying mammal
+The platypus and the echidnas are mammals that lay eggs. || egg laying mammal
+Kangaroos, koalas and wombats are marsupials: their babies, called joeys, grow in their mother's pouch. || marsupial pouch
+A baby kangaroo, koala or wombat is called a joey. || baby kangaroo name
+A baby cat is a kitten; a baby dog is a puppy; a baby cow, elephant or whale is a calf; a baby horse is a foal; a baby sheep is a lamb; a baby goat is a kid. || baby animal name
+A baby bear, lion or tiger is a cub; a baby deer is a fawn; a baby pig is a piglet; a baby frog is a tadpole; a baby swan is a cygnet; a baby duck is a duckling; a baby goose is a gosling; a baby owl is an owlet. || baby animal name
+A group of lions is a pride; of wolves, a pack; of fish, a school; of crows, a murder; of owls, a parliament; of geese, a gaggle; of whales, a pod; of cows, a herd; of bees, a colony or swarm; of flamingos, a flamboyance. || group animals called
+Giant pandas eat almost only bamboo (about 99% of what they eat), often 12 kg or more a day. || what do pandas eat
+Koalas eat eucalyptus leaves and sleep up to 18 to 22 hours a day. || koala eat sleep
+The lion is called the "king of the jungle", though lions live mostly on grasslands (savannas) in Africa. || king of jungle
+Dogs came from wolves; people tamed them more than 15,000 years ago. Cats sleep about 12 to 16 hours a day. || dogs cats
+Camels store fat, not water, in their humps. || camel hump
+Penguins are birds that can't fly; almost all live in the Southern Hemisphere. Emperor penguins are the largest. || penguins
+Polar bears live in the Arctic. Their fur looks white, but their skin is black. || polar bear
+Snakes are reptiles with no legs; they smell with their tongues. Frogs are amphibians that start life in water as tadpoles. || snake frog
+Sharks are fish whose skeletons are made of cartilage, not bone. Sharks lived on Earth before the dinosaurs. || shark
+Butterflies change shape (metamorphosis): egg, caterpillar, chrysalis, then adult butterfly. || butterfly life cycle
+Bees make honey from the nectar of flowers. A honeybee colony has one queen. || bees honey
+Chameleons change color to show their mood and to control their temperature. Sloths are the slowest mammals. || chameleon sloth
+An elephant's pregnancy lasts about 22 months, the longest of any land animal. || elephant pregnancy
+The dinosaurs (except birds) died out about 66 million years ago, after a huge asteroid hit Earth near today's Mexico. Birds evolved from dinosaurs. || dinosaurs extinct when
+Tyrannosaurus rex lived about 68 to 66 million years ago in North America. || t rex
+The five main groups of animals with backbones are mammals, birds, reptiles, amphibians and fish. || animal groups vertebrates
+The unicorn is the national animal of Scotland. The bald eagle is the national bird of the United States. The beaver is a national symbol of Canada; the Bengal tiger is India's national animal. || national animal
+Australia has no official national animal, but its coat of arms shows a kangaroo and an emu. The kiwi bird is a symbol of New Zealand. || australia national animal
+
+# History
+George Washington was the first president of the United States, from 1789 to 1797. || first president usa america
+The United States declared independence from Britain on July 4, 1776. || us independence day
+Abraham Lincoln was the 16th U.S. president (1861–1865). He led the country through the Civil War (1861–1865) and was assassinated in 1865. Slavery in the U.S. was ended by the 13th Amendment in 1865. || lincoln civil war slavery
+World War I lasted from 1914 to 1918. It started after Archduke Franz Ferdinand was assassinated in Sarajevo in June 1914. || world war 1 ww1 when start end
+World War II lasted from 1939 to 1945. It began when Germany invaded Poland on September 1, 1939, and ended in Europe on May 8, 1945, and in Asia on September 2, 1945. || world war 2 ww2 when start end
+The Titanic sank on April 15, 1912, after hitting an iceberg on its first voyage. About 1,500 people died. || titanic when sink
+Christopher Columbus reached the Americas, landing on an island in the Bahamas, in 1492. || columbus america when
+The Berlin Wall fell on November 9, 1989. Germany reunited in 1990. || berlin wall
+The Cold War between the United States and the Soviet Union lasted from about 1947 to 1991, when the Soviet Union broke up. || cold war soviet union
+The Magna Carta was signed in England in 1215. || magna carta
+The French Revolution began in 1789. Napoleon Bonaparte became Emperor of France in 1804 and was defeated at Waterloo in 1815. || french revolution napoleon
+At the Battle of Hastings in 1066, William the Conqueror of Normandy defeated King Harold II of England. || battle hastings 1066
+Augustus was the first Roman emperor, from 27 BC. Julius Caesar was assassinated in 44 BC. The Western Roman Empire fell in 476 AD. || roman empire first emperor caesar
+Cleopatra VII was the last active ruler of ancient Egypt's Ptolemaic kingdom; she died in 30 BC. || cleopatra
+Howard Carter found the tomb of the pharaoh Tutankhamun in Egypt in 1922. || tutankhamun tomb
+The ancient Olympic Games began in 776 BC at Olympia in Greece. The modern Olympics began in Athens in 1896. || olympics history first
+The Renaissance began in Italy in the 1300s. The Industrial Revolution began in Britain around 1760. || renaissance industrial revolution
+The Black Death, a plague, killed about a third or more of Europe's people between 1347 and 1351. || black death plague
+The Great Fire of London was in 1666. || great fire london
+Ferdinand Magellan's expedition was the first to sail around the world (1519–1522); Magellan died on the way and Juan Sebastián Elcano finished the trip. || sail around world first
+Roald Amundsen of Norway led the first expedition to reach the South Pole, on December 14, 1911. || south pole first
+Amelia Earhart was the first woman to fly alone across the Atlantic Ocean (1932). She disappeared over the Pacific in 1937. || amelia earhart
+Martin Luther King Jr. gave his "I Have a Dream" speech in Washington, D.C., in 1963 and won the Nobel Peace Prize in 1964. || martin luther king
+Nelson Mandela became South Africa's first Black president in 1994, after 27 years in prison. || nelson mandela
+Mahatma Gandhi led India's peaceful struggle for independence from Britain, which came in 1947. || gandhi india independence
+Margaret Thatcher was the first woman to be prime minister of the United Kingdom (1979–1990). Sirimavo Bandaranaike of Sri Lanka was the world's first woman prime minister (1960). Julia Gillard was Australia's first woman prime minister (2010–2013). || first female woman prime minister
+Queen Elizabeth II reigned from 1952 to 2022, longer than any other British monarch. Her son Charles III became king in 2022. || queen elizabeth king charles
+New Zealand was the first country to let all women vote, in 1893. || women vote first country
+Aboriginal and Torres Strait Islander peoples have lived in Australia for at least 50,000 years, and probably more than 60,000. || aboriginal australia how long
+The British First Fleet arrived at Sydney Cove on January 26, 1788. Captain James Cook mapped Australia's east coast in 1770. Australia became one country (federation) on January 1, 1901. || australia history federation first fleet cook
+Anzac Day, on April 25, remembers the Australian and New Zealand soldiers who landed at Gallipoli in 1915. || anzac day
+Canada became a country (Confederation) on July 1, 1867. || canada day confederation
+The World Health Organization declared COVID-19 a pandemic on March 11, 2020. || covid pandemic when
+
+# Inventions and discoveries
+Alexander Graham Bell is credited with inventing the telephone; he got the patent in 1876. || telephone phone who invented
+Thomas Edison made the first practical, long-lasting light bulb in 1879; Joseph Swan made one in England at about the same time. || light bulb who invented
+Orville and Wilbur Wright, the Wright brothers, made the first powered airplane flight on December 17, 1903, at Kitty Hawk, North Carolina. || airplane plane who invented first flight
+Johannes Gutenberg invented the printing press with movable metal type around 1440 in Germany. || printing press who invented
+Tim Berners-Lee invented the World Wide Web in 1989 at CERN; the first website went online in 1991. || world wide web www who invented
+The internet grew from ARPANET, a U.S. computer network started in 1969. || internet who invented when
+Guglielmo Marconi made the first long-distance radio systems in the 1890s. || radio who invented
+John Logie Baird showed the first working television in 1926; Philo Farnsworth made the first all-electronic TV in 1927. || television tv who invented
+James Watt greatly improved the steam engine in the 1760s and 1770s; Thomas Newcomen built an earlier one in 1712. || steam engine who invented
+Karl Benz built the first practical car with a gasoline engine in 1885. Henry Ford made cars cheap with the Model T (1908) and the moving assembly line (1913). || car automobile who invented
+Samuel Morse helped invent the electric telegraph and created Morse code in the 1830s and 1840s. || morse code telegraph
+Charles Babbage is called the father of computers: he designed a mechanical computer, the Analytical Engine, in the 1830s. Ada Lovelace wrote what is often called the first computer program for it. || father of computer first programmer
+Alan Turing was a pioneer of computer science and helped break Germany's Enigma code in World War II. || alan turing
+The wheel was invented about 5,500 years ago (around 3500 BC) in Mesopotamia. || wheel who invented
+Paper, gunpowder, the compass and woodblock printing were invented in ancient China. || paper gunpowder compass invented
+Alfred Nobel invented dynamite (1867) and left his fortune to create the Nobel Prizes. || dynamite nobel prize
+Hans Lipperhey made the first known telescope in 1608. Antonie van Leeuwenhoek was the first to see bacteria with a microscope, in the 1670s. || telescope microscope who invented
+Apple was founded in 1976 by Steve Jobs, Steve Wozniak and Ronald Wayne. Apple released the first iPhone in 2007. || apple iphone founded
+Microsoft was founded in 1975 by Bill Gates and Paul Allen. || microsoft founded
+Google was founded in 1998 by Larry Page and Sergey Brin. YouTube was founded in 2005, and Google bought it in 2006. || google youtube founded
+Facebook was started in 2004 by Mark Zuckerberg. Amazon was founded by Jeff Bezos in 1994. || facebook amazon founded
+Minecraft was made by Markus "Notch" Persson and fully released by Mojang in 2011; Microsoft bought it in 2014. It is the best-selling video game of all time. || minecraft who made
+Mario was created by Shigeru Miyamoto at Nintendo; he first appeared in Donkey Kong (1981). Nintendo was founded in 1889 in Kyoto, Japan, making playing cards. || mario nintendo who made
+Pokémon began in 1996 with games made by Game Freak for Nintendo. Roblox launched in 2006. Fortnite was released by Epic Games in 2017. || pokemon roblox fortnite
+Sony released the first PlayStation in 1994; Microsoft released the first Xbox in 2001. || playstation xbox
+Walt Disney created Mickey Mouse with Ub Iwerks; Mickey's famous first cartoon was Steamboat Willie (1928). Disneyland opened in 1955. || mickey mouse disney
+
+# Art, books and music
+Leonardo da Vinci painted the Mona Lisa (about 1503 to 1519) and The Last Supper. The Mona Lisa hangs in the Louvre in Paris. || mona lisa who painted
+Michelangelo painted the ceiling of the Sistine Chapel in Vatican City (1508–1512) and carved the statue David. || sistine chapel who painted
+Vincent van Gogh painted The Starry Night (1889) and Sunflowers. || starry night who painted
+Pablo Picasso helped start Cubism and painted Guernica (1937). Claude Monet painted Water Lilies. Edvard Munch painted The Scream (1893). || picasso monet scream painter
+Frida Kahlo was a Mexican painter famous for her self-portraits. Johannes Vermeer painted Girl with a Pearl Earring. || frida kahlo vermeer
+William Shakespeare (1564–1616) was an English playwright who wrote Romeo and Juliet, Hamlet, Macbeth, Othello, King Lear and A Midsummer Night's Dream. || shakespeare romeo juliet who wrote
+J.K. Rowling wrote the seven Harry Potter books (1997–2007). The first is Harry Potter and the Philosopher's Stone (called the Sorcerer's Stone in the United States). || harry potter author who wrote
+J.R.R. Tolkien wrote The Hobbit (1937) and The Lord of the Rings. || hobbit lord of the rings who wrote author
+Roald Dahl wrote Charlie and the Chocolate Factory, Matilda, The BFG, James and the Giant Peach, The Witches and Fantastic Mr Fox. || roald dahl who wrote author
+C.S. Lewis wrote The Chronicles of Narnia, starting with The Lion, the Witch and the Wardrobe (1950). || narnia who wrote author
+Lewis Carroll wrote Alice's Adventures in Wonderland (1865). || alice in wonderland who wrote author
+Jane Austen wrote Pride and Prejudice (1813), Sense and Sensibility and Emma. || pride and prejudice who wrote author
+Charles Dickens wrote Oliver Twist, A Christmas Carol and Great Expectations. || dickens who wrote author
+Mark Twain wrote The Adventures of Tom Sawyer and Adventures of Huckleberry Finn. || tom sawyer who wrote author
+Homer, an ancient Greek poet, is said to have composed the Iliad and the Odyssey. || odyssey iliad who wrote author
+Louis Sachar wrote Holes (1998). Jeff Kinney writes the Diary of a Wimpy Kid books. Rick Riordan writes the Percy Jackson books. || holes wimpy kid percy jackson who wrote author
+Suzanne Collins wrote The Hunger Games. R.J. Palacio wrote Wonder. E.B. White wrote Charlotte's Web. || hunger games wonder charlotte who wrote author
+Dr. Seuss wrote The Cat in the Hat and Green Eggs and Ham. Eric Carle wrote The Very Hungry Caterpillar. Julia Donaldson wrote The Gruffalo. Maurice Sendak wrote Where the Wild Things Are. || cat in the hat gruffalo caterpillar who wrote author
+A.A. Milne wrote Winnie-the-Pooh. J.M. Barrie wrote Peter Pan. Beatrix Potter wrote The Tale of Peter Rabbit. || winnie the pooh peter pan rabbit who wrote author
+Mary Shelley wrote Frankenstein (1818). Bram Stoker wrote Dracula (1897). || frankenstein dracula who wrote author
+George Orwell wrote 1984 and Animal Farm. Harper Lee wrote To Kill a Mockingbird. F. Scott Fitzgerald wrote The Great Gatsby. || 1984 animal farm mockingbird gatsby who wrote author
+Anne Frank wrote The Diary of a Young Girl while hiding from the Nazis during World War II. || anne frank diary
+Antoine de Saint-Exupéry wrote The Little Prince. Robert Louis Stevenson wrote Treasure Island. Rudyard Kipling wrote The Jungle Book. || little prince treasure island jungle book who wrote author
+L. Frank Baum wrote The Wonderful Wizard of Oz. Louisa May Alcott wrote Little Women. Frances Hodgson Burnett wrote The Secret Garden. || wizard of oz little women secret garden who wrote author
+Miguel de Cervantes wrote Don Quixote. Leo Tolstoy wrote War and Peace. Herman Melville wrote Moby-Dick. || don quixote war and peace moby dick who wrote author
+Hans Christian Andersen wrote The Little Mermaid and The Ugly Duckling. The Brothers Grimm collected fairy tales such as Snow White, Cinderella and Hansel and Gretel. || fairy tales who wrote author
+Antonio Vivaldi composed The Four Seasons. Pyotr Ilyich Tchaikovsky composed The Nutcracker and Swan Lake. || four seasons nutcracker composer who wrote
+Ludwig van Beethoven composed nine symphonies (the Ninth has the "Ode to Joy") and Für Elise. He kept composing after he went deaf. || beethoven composer
+Wolfgang Amadeus Mozart, from Salzburg in Austria, composed more than 600 works, including The Magic Flute. || mozart composer
+The Beatles were a band from Liverpool, England: John Lennon, Paul McCartney, George Harrison and Ringo Starr. || beatles members
+Michael Jackson is called the "King of Pop"; his album Thriller (1982) is the best-selling album of all time. Elvis Presley is called the "King of Rock and Roll". || king of pop rock best selling album
+A standard piano has 88 keys: 52 white and 36 black. || piano keys
+A standard guitar has 6 strings. A violin, a cello, a ukulele and a bass guitar have 4. A concert harp has 47. || how many strings guitar violin
+An orchestra has four sections: strings, woodwinds, brass and percussion. || orchestra sections
+
+# Sports and games
+A soccer (association football) team has 11 players on the field, including the goalkeeper. A match lasts 90 minutes: two halves of 45 minutes. || soccer football players how many team
+A basketball team has 5 players on the court. The hoop is 10 feet (3.05 metres) high. James Naismith invented basketball in 1891. || basketball players how many team
+A baseball team has 9 players in the field, and a game has 9 innings. An American football team has 11 players on the field. || baseball american football players team
+Rugby union teams have 15 players; rugby league teams have 13. Cricket teams have 11. Australian rules football teams have 18 on the field. || rugby cricket afl players team
+Ice hockey teams have 6 players on the ice, including the goalie. Volleyball teams have 6 on the court. Water polo and netball teams have 7. || hockey volleyball netball players team
+The Summer Olympic Games are held every four years. The Olympic flag has five rings (blue, yellow, black, green and red) on white. || olympics how often rings
+The 2024 Summer Olympics were in Paris. The 2026 Winter Olympics were in Milan and Cortina d'Ampezzo, Italy. The 2028 Summer Olympics will be in Los Angeles and the 2032 Summer Olympics in Brisbane. || olympics where next
+The FIFA World Cup happens every four years. Brazil has won it the most times (five). Argentina won in 2022. The 2026 World Cup was held in the United States, Canada and Mexico. || world cup who won most
+A marathon is 42.195 km (26.2 miles) long. || marathon how long distance
+Usain Bolt holds the 100 metres world record: 9.58 seconds (2009). || fastest man 100m record
+Michael Phelps has won the most Olympic medals: 28, including 23 gold. || most olympic medals
+Tennis's four Grand Slam tournaments are the Australian Open, the French Open (Roland Garros), Wimbledon and the US Open. || tennis grand slam
+A chessboard has 64 squares. Each player starts with 16 pieces: 8 pawns, 2 rooks, 2 knights, 2 bishops, a queen and a king. || chess squares pieces
+The Tour de France is a bicycle race held in France every July. The Super Bowl is the championship game of the NFL (American football). || tour de france super bowl
+
+# Numbers and shapes
+Pi (π) is the ratio of a circle's circumference to its diameter: about 3.14159. || pi value
+The angles inside a triangle add up to 180 degrees; inside any four-sided shape, to 360 degrees. || angles triangle
+A right angle is 90 degrees. A straight line is 180 degrees, and a full turn is 360 degrees. || right angle degrees circle
+A triangle has 3 sides, a square or rectangle 4, a pentagon 5, a hexagon 6, a heptagon 7, an octagon 8, a nonagon 9, a decagon 10 and a dodecagon 12. || how many sides shape
+A prime number has exactly two factors, 1 and itself. The first primes are 2, 3, 5, 7, 11, 13, 17, 19, 23 and 29. 2 is the only even prime; 1 is not a prime. || prime numbers
+A dozen is 12, a baker's dozen 13, a score 20 and a gross 144. || dozen score gross
+A million is 1,000,000 (six zeros), a billion 1,000,000,000 (nine zeros) and a trillion has twelve zeros. A googol is 1 followed by 100 zeros. || million billion trillion zeros googol
+Roman numerals: I = 1, V = 5, X = 10, L = 50, C = 100, D = 500 and M = 1,000. || roman numerals
+In a right triangle, a² + b² = c² (the Pythagorean theorem), where c is the longest side. || pythagoras theorem
+A circle's area is π × r² and its circumference is 2 × π × r. A rectangle's area is length × width; a triangle's is ½ × base × height. || area formula circle rectangle triangle
+The idea of zero as a number came from India; the mathematician Brahmagupta wrote rules for it in the 7th century. || zero who invented
+
+# Time, measures and language
+A year has 365 days, or 366 in a leap year. Leap years come every four years (2024, 2028), except years ending in 00 that can't be divided by 400 (2000 was a leap year; 1900 wasn't). || leap year days year
+A year has 12 months, 52 weeks and 1 or 2 extra days. || weeks months year
+January, March, May, July, August, October and December have 31 days. April, June, September and November have 30. February has 28, or 29 in a leap year. || days in month
+A day has 24 hours, 1,440 minutes and 86,400 seconds. An hour has 60 minutes or 3,600 seconds. A week has 7 days, or 168 hours. || hours minutes seconds day hour
+A decade is 10 years, a century is 100 years and a millennium is 1,000 years. || decade century millennium
+Metric measures: 1 kilometre = 1,000 metres; 1 metre = 100 centimetres = 1,000 millimetres; 1 kilogram = 1,000 grams; 1 tonne = 1,000 kilograms; 1 litre = 1,000 millilitres. || metric units km cm kg
+Imperial measures: 1 foot = 12 inches; 1 yard = 3 feet; 1 mile = 1,760 yards = 5,280 feet; 1 pound = 16 ounces; 1 stone = 14 pounds. || imperial units feet inches miles pounds
+1 inch = 2.54 cm; 1 foot = 30.48 cm; 1 mile = 1.609 km; 1 km = 0.621 miles. || convert inches cm miles km
+1 kilogram = 2.205 pounds; 1 pound = 0.454 kg; 1 US gallon = 3.785 litres. || convert kg pounds gallon litres
+To turn Celsius into Fahrenheit, multiply by 9/5 and add 32. To turn Fahrenheit into Celsius, subtract 32 and multiply by 5/9. || convert celsius fahrenheit
+The English alphabet has 26 letters: 5 vowels (a, e, i, o, u; sometimes y) and 21 consonants. The most common letter in English is e. || alphabet letters vowels
+Mandarin Chinese has the most native speakers (nearly a billion). English has the most speakers in total, counting people who learned it (about 1.5 billion). Spanish has the second most native speakers. || most spoken language
+Some English plurals don't add s: mouse – mice, child – children, tooth – teeth, foot – feet, goose – geese, person – people, man – men, woman – women; sheep, deer and fish stay the same. || plural
+A noun names a person, place, thing or idea; a verb is an action or a state; an adjective describes a noun; an adverb describes a verb. || noun verb adjective
+A palindrome reads the same forwards and backwards, like "racecar" or "level". || palindrome
+
+# Food and plants
+Tomatoes, cucumbers and peppers are fruits to a botanist (they hold seeds), though cooks use them as vegetables. Bananas are berries; strawberries are not. || is tomato a fruit berries
+Chocolate is made from the beans of the cacao tree, first used by peoples of Central and South America. || chocolate made from
+Sealed honey can last thousands of years; edible honey has been found in ancient Egyptian tombs. || honey spoil
+Potatoes first came from the Andes in South America. Pizza comes from Naples in Italy, and sushi from Japan. || potato pizza sushi from
+Rice is the main food for more than half the world's people. || rice staple
+The tallest tree is a coast redwood in California named Hyperion, about 116 metres (380 feet) tall. A bristlecone pine in California called Methuselah is more than 4,800 years old. || tallest tree oldest tree
+Rafflesia arnoldii has the largest single flower, up to about 1 metre across, and it smells like rotting meat. || biggest flower
+Some bamboo grows up to 91 cm (35 inches) in a day, faster than any other plant. || fastest growing plant

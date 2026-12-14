@@ -228,6 +228,9 @@ button.reply-tag:hover { color: var(--ink); background: var(--panel-2); }
 .act { flex: none; height: 34px; padding: 0 10px; border-radius: 9px; color: var(--faint); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
 .act:hover { color: var(--ink); background: var(--panel-2); }
 .act svg { width: 17px; height: 17px; }
+.checked { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 13px; color: var(--faint); }
+.checked svg { width: 14px; height: 14px; flex: none; color: var(--red-hi); }
+.facts-rows { margin-top: 12px; }
 .sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .source { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; font-size: 13px; font-weight: 600; color: #d9d0d1; text-decoration: none; background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 5px 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .source:hover { border-color: var(--red-line); }

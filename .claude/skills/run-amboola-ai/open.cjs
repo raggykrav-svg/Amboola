@@ -1,8 +1,11 @@
 // Checks Amboola 2.1 and 4.4, the free open models that run on the device, in a real
 // browser: the models menu and its groups, 2.1 downloading with progress and answering on
-// the device (nothing sent to a server, nothing counted), Settings' "Models on this device",
-// a MEGAcode game from the game kit on 2.1, Auto answering on the device, a reload reading
-// 2.1 from the device, and Claude, the extra choice, answering through the server.
+// the device (nothing sent to a server, nothing counted), fact checks (an answer from
+// Amboola's fact book, one from a Wikipedia article with a link to it, from a stand-in for
+// Wikipedia, and nothing sent to Wikipedia once Settings switch it off), Settings' "Models on
+// this device", a MEGAcode game from the game kit on 2.1, Auto answering a sum on the device
+// with the calculator, a reload reading 2.1 from the device, and Claude, the extra choice,
+// answering through the server.
 //   node .claude/skills/run-amboola-ai/open.cjs <outDir> [modelCache]
 // The browser asks Hugging Face for the model files; this check answers those requests from
 // modelCache, a folder laid out like the Hugging Face repos (onnx-community/Qwen3.5-0.8B-Text-ONNX/
@@ -95,6 +98,17 @@ async function lastReply(page, timeout) {
         return route.fulfill({ status: 302, headers: { Location: hub.url + u.pathname.slice(1), 'Access-Control-Allow-Origin': '*' } });
       });
     }
+    // Stands in for Wikipedia: it knows one article, about the zipper (the fact book doesn't).
+    const wikiAsked = [];
+    await ctx.route(/^https:\/\/en\.wikipedia\.org\/w\/api\.php/, (route) => {
+      const u = new URL(route.request().url());
+      wikiAsked.push(u);
+      const pages = /zipper/i.test(u.searchParams.get('gsrsearch') || '') ? [{
+        title: 'Zipper', index: 1, fullurl: 'https://en.wikipedia.org/wiki/Zipper',
+        extract: 'A zipper is a device for binding together two edges of fabric. Whitcomb L. Judson invented an early version in 1893, and Gideon Sundback invented the modern zipper in 1913.',
+      }] : [];
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ query: { pages } }) });
+    });
     const page = await ctx.newPage();
     watch(page, 'desktop');
     const asked = [];
@@ -171,6 +185,36 @@ async function lastReply(page, timeout) {
     console.log(`2.1: capital of australia -> ${capital} (${Math.round((Date.now() - t1) / 1000)} s)`);
     check(/Canberra/.test(capital), 'Amboola 2.1 knows the capital of Australia');
     check(asked.length === 0, `Amboola 2.1 sent nothing to the server (${asked.length})`);
+    check(/fact book/.test(clean(await page.textContent('.msg.ai:last-child .checked').catch(() => ''))), "the reply says it's from Amboola's fact book");
+    check(wikiAsked.length === 0, `the book had it, so Wikipedia wasn't asked (${wikiAsked.length})`);
+
+    // A question the book doesn't have: 2.1 reads the start of a Wikipedia article first.
+    await page.fill('#input', 'who invented the zipper?');
+    await page.click('#send');
+    const zipper = await lastReply(page, 900000);
+    console.log(`2.1: who invented the zipper -> ${zipper}`);
+    check(/Sundback|Judson/.test(zipper), '2.1 answers from the Wikipedia article');
+    const chip = await page.$eval('.msg.ai:last-child .source', (a) => ({ text: a.textContent, href: a.href })).catch(() => null);
+    check(Boolean(chip && /Wikipedia: Zipper/.test(chip.text) && chip.href === 'https://en.wikipedia.org/wiki/Zipper'), `the reply links to the article (${JSON.stringify(chip)})`);
+    const searched = wikiAsked.map((u) => u.searchParams.get('gsrsearch'));
+    console.log('sent to Wikipedia:', searched.join(' | '));
+    check(wikiAsked.length >= 1 && wikiAsked.length <= 3, `Wikipedia was searched (${wikiAsked.length} times)`);
+    check(searched.every((w) => /zipper/i.test(w) && !/alex/i.test(w)), 'only the question went to Wikipedia');
+    await shot(page, 'open-03b-wikipedia');
+
+    // Settings: with "Check facts on Wikipedia" off, nothing goes to Wikipedia.
+    await page.click('#open-settings');
+    await page.waitForSelector('#facts-online');
+    check(await page.isChecked('#facts-online'), '"Check facts on Wikipedia" is on at the start');
+    await page.click('label:has(#facts-online)');
+    check(!(await page.isChecked('#facts-online')), 'and it switches off');
+    await page.click('#settings-modal [data-close]');
+    const wikiBefore = wikiAsked.length;
+    await page.click('#new-chat');
+    await page.fill('#input', 'who invented the zipper?');
+    await page.click('#send');
+    console.log(`2.1 without Wikipedia: ${(await lastReply(page, 900000)).slice(0, 160)}`);
+    check(wikiAsked.length === wikiBefore, `with it off, nothing went to Wikipedia (${wikiAsked.length - wikiBefore})`);
     console.log('fine print:', clean(await page.textContent('#fine-print')));
     check(await page.$eval('#limit', (el) => el.hidden || getComputedStyle(el).display === 'none').catch(() => true), 'no usage bar for an on-device model');
 
@@ -220,6 +264,7 @@ async function lastReply(page, timeout) {
     const auto = await lastReply(page, 900000);
     console.log(`auto: 7 times 8 -> ${auto} (${Math.round((Date.now() - t3) / 1000)} s) | picked: ${clean(await page.textContent('.msg.ai:last-child .meta, .msg.ai:last-child .picked').catch(() => '-'))}`);
     check(/56/.test(auto), 'Auto answers 7 times 8 = 56');
+    check(/calculator/.test(clean(await page.textContent('.msg.ai:last-child .checked').catch(() => ''))), 'the reply says the calculator worked it out');
     check(asked.length === 0, `Auto sent nothing to the server (${asked.length})`);
 
     // A reload: 2.1 comes from the device, nothing downloads again.
