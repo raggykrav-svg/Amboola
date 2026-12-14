@@ -46,11 +46,24 @@ On its own, Amboola 2.1 mixes facts up: asked plainly, it called Ho Chi Minh Cit
 
 1. **Amboola's fact book** ([`facts/general.txt`](facts/general.txt) and [`facts/world.txt`](facts/world.txt)): all 197 countries (capital, continent, population, area, languages and money, and the largest city for 71 of them), every U.S. state's capital, all 118 chemical elements, and about 360 everyday facts about space, the Earth, science, the body, animals, history, inventions, books, music, sports, numbers and food. It's on the device, so it works offline too. `world.txt` is made from [Wikidata](https://www.wikidata.org) (free to use, CC0) and the UN's population estimates by [`facts/build-world.mjs`](facts/build-world.mjs); `general.txt` is written by hand.
 2. **A calculator** for sums: *what is 17 × 23*, *15% of 200*, *3/4 of 60*, powers and square roots.
-3. **Wikipedia**, when the book has nothing good: the app searches English Wikipedia with the question and reads the start of the article that fits it best. Only the question is sent, never your chat or who you are. Settings, *Check facts on Wikipedia*, switches it off.
+3. **Wikipedia**, when the book has nothing good: the app searches English Wikipedia with the question and reads the start of the article that fits it best. Only the question is sent (with the one before it, for a follow-up), never your chat or who you are. Settings, *Check facts on Wikipedia*, switches it off.
 
 The model reads what was found, is told to answer from it, in a sentence or two, without adding facts or numbers of its own, and picks its single best answer every time (no dice). Under the reply, *From Amboola's fact book* or *Worked out with the calculator* says where the facts came from, and a Wikipedia article shows as a link. Hellos, stories, advice, code and questions about Amboola aren't looked up. A follow-up like *"and its population?"* is looked up together with the question before it.
 
-FACTS_RESULTS
+**How much it helps.** We asked Amboola 2.1 (at Medium, on a computer's processor) 233 questions with a known answer, once on its own and once with the facts, and checked each reply:
+
+| Questions | Amboola 2.1 on its own | With the facts |
+| --- | --- | --- |
+| 80 common questions (capitals, planets, inventors, the body…) | 65 right (81%) | 80 (100%) |
+| 37 harder ones | 20 (54%) | 37 (100%) |
+| 12 sums | 12 | 12 |
+| 54 new questions, written after the fact book | 32 (59%) | 44 (81%) |
+| 50 more new questions, kept back until everything was finished | 33 (66%) | 44 (88%) |
+| Replies with numbers that weren't in the question or the facts (made up) | 129 of 233 | 13 of 233 |
+| Length of a reply | about 5 sentences | 1 or 2 |
+| Time for a reply | 12 seconds | 4 seconds |
+
+To be fair about these numbers: the fact book was written while testing the first 129 questions, so the 100% there shows the lookups work, not how often it's right in general. The new questions are the real test. The first 54 were used to improve how the app finds facts (never the fact book itself), and the last 50 were written after all of that and asked once, so 88% is the fairest number. The misses show what's left: when neither the book nor Wikipedia has the answer, 2.1 still guesses, and it can guess wrong (it said the brain is the largest internal organ). It sometimes picks the wrong Wikipedia article (a soap opera character for "what sport does Serena Williams play"), and it can misread a fact (asked who first flew alone across the Atlantic, it gave Amelia Earhart, the first *woman*). Hellos, stories and the other chat questions were answered as before (5 of 5). Amboola 4.4 gets the same facts.
 
 To add facts, write them in `general.txt`, one fact a line (words after `||` only help find the line). To refresh the countries, run `node facts/build-world.mjs` (it needs the internet).
 
@@ -83,7 +96,7 @@ Every program any model writes is tested by the app, and problems go back to the
 
 ### Amboola's own models: Amboola 1.3 and 1.5
 
-Under *Trained from zero by Amboola · on your device* in the models menu are **Amboola 1.3** and **Amboola 1.5**. The Amboola team trained them from zero, and they run right on your device, in the browser: free, offline once downloaded (13 MB and 23 MB, once), and they never count toward the usage limits. They have the same four levels. With MEGAcode they plan a game, and Amboola's game kit builds the whole game from the plan (10 kinds: racing, platformer, space shooter, snake, brick breaker, flying, pong, endless runner, maze and memory).
+Under *Trained from zero by Amboola · on your device* in the models menu are **Amboola 1.3** and **Amboola 1.5**. The Amboola team trained them from zero, and they run right on your device, in the browser: free, offline once downloaded (13 MB and 23 MB, once), and they never count toward the usage limits. They have the same four levels, and on **Fast** they always finish an answer within 2 seconds of your question (once the model is on the device). With MEGAcode they plan a game, and Amboola's game kit builds the whole game from the plan (10 kinds: racing, platformer, space shooter, snake, brick breaker, flying, pong, endless runner, maze and memory).
 
 They are tiny (6 and 16 million parameters, against 800 million for Amboola 2.1 and hundreds of billions for ChatGPT or Claude), so they're good at small talk, facts they can look up in their memory (13,000 Simple English Wikipedia articles), the coding lessons they were given and planning games, and they often make mistakes with anything else. For real work, pick Amboola 4.4 or Claude. How they were made, how to train them again and where their training text comes from: [`own/README.md`](own/README.md).
 
