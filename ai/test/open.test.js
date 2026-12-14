@@ -1,0 +1,115 @@
+// Amboola 2.1 and 4.4 (open/): free open models that run on the device. What they read
+// before they answer (their teaching), how long they may write, how the chat is fitted
+// in, and the model list that puts them on the device and Claude as the extra.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { openSystem, openSettings, openHistory, fixOpenSelf } from '../open/prompt.js';
+import CONFIG from '../config.js';
+
+const now = new Date('2026-12-13T18:42:00Z');
+
+test('the models: 2.1 and 4.4 are open models on the device, 1.3 and 1.5 are trained from zero, Claude is the extra', () => {
+  const byId = Object.fromEntries(CONFIG.models.map((m) => [m.id, m]));
+  assert.equal(CONFIG.defaultModel, '2.1');
+  assert.equal(byId['2.1'].open.repo, 'onnx-community/Qwen3.5-0.8B-Text-ONNX');
+  assert.equal(byId['4.4'].open.repo, 'onnx-community/Qwen3.5-2B-ONNX');
+  assert.match(byId['2.1'].open.base, /^Qwen3\.5/);
+  assert.ok(byId['1.3'].own && byId['1.5'].own);
+  assert.ok(byId.claude.cloud && !byId.claude.open && !byId.claude.own);
+  for (const id of ['2.1', '4.4', '1.3', '1.5']) assert.ok(!byId[id].cloud, `${id} runs on the device`);
+});
+
+test('the teaching says who it is honestly: Amboola, built on Qwen3.5 by Alibaba\'s Qwen team', () => {
+  const s21 = openSystem({ name: 'Alex Smith' }, { model: '2.1', level: 'fast', now, timeZone: 'UTC' });
+  assert.match(s21, /^You are Amboola 2\.1, the AI assistant in the Amboola AI app\. You are talking with Alex\./);
+  assert.match(s21, /built on Qwen3\.5 0\.8B, a free open model from Alibaba's Qwen team/);
+  assert.match(s21, /You are not ChatGPT, Claude or a person/);
+  assert.match(s21, /Today is Sunday, December 13, 2026\. The time is 6:42 PM \(UTC\)\./);
+  assert.match(openSystem({ name: 'Alex' }, { model: '4.4', now }), /Amboola 4\.4, made by the Amboola team and built on Qwen3\.5 2B/);
+  assert.doesNotMatch(s21, /trained from zero/, '2.1 is not trained from zero');
+});
+
+test('the teaching keeps people safe and ends with the length for the level', () => {
+  const s = openSystem({ name: 'Sam' }, { model: '2.1', level: 'fast', now });
+  assert.match(s, /Kindly refuse anything that could seriously hurt someone/);
+  assert.match(s, /988 in the US/);
+  assert.match(s, /Length: reply in at most three short sentences[^\n]*$/);
+  assert.match(openSystem({}, { level: 'high', now }), /Length: give a complete, well-organized answer[^\n]*$/);
+  assert.match(openSystem({}, { level: 'nonsense', now }), /Length: reply in at most two short paragraphs/, 'an unknown level is Medium');
+});
+
+test('the app section only comes when the message is about the app; coding and voice only when needed', () => {
+  const plain = openSystem({ name: 'Sam' }, { ask: 'why is the sky blue?', now });
+  assert.doesNotMatch(plain, /About the Amboola AI app/);
+  assert.doesNotMatch(plain, /Coding mode:/);
+  const about = openSystem({ name: 'Sam' }, { ask: 'what is the difference between amboola 2.1 and 4.4?', now });
+  assert.match(about, /About the Amboola AI app/);
+  assert.match(about, /Claude, by Anthropic, needs a Claude key/);
+  assert.match(openSystem({}, { mode: 'coding', now }), /Coding mode:[\s\S]*one ```html code block/);
+  assert.match(openSystem({}, { level: 'megacode', now }), /Coding mode:/, 'MEGAcode is coding');
+  assert.ok(openSystem({}, { voice: true, now }).length > openSystem({}, { now }).length, 'a spoken message adds the voice lesson');
+  assert.ok(plain.length < 2600, `the teaching stays short for a small model (${plain.length})`);
+});
+
+test('how long each model may write, thinking only at High, cooler sampling for code', () => {
+  assert.deepEqual([openSettings({ model: '2.1', level: 'fast' }).maxTokens, openSettings({ model: '4.4', level: 'fast' }).maxTokens], [220, 300]);
+  assert.equal(openSettings({ model: '2.1', level: 'megacode' }).maxTokens, 6000);
+  assert.equal(openSettings({ model: '2.1', level: 'medium' }).think, 0);
+  assert.ok(openSettings({ model: '4.4', level: 'high' }).think > openSettings({ model: '2.1', level: 'high' }).think);
+  assert.ok(openSettings({ mode: 'coding' }).sampling.temperature < openSettings({ mode: 'chat' }).sampling.temperature);
+  assert.equal(openSettings({ model: 'claude' }).maxTokens, 700, 'anything else is read as 2.1');
+  // On the processor, chat answers are shorter; code isn't.
+  assert.equal(openSettings({ model: '2.1', level: 'medium', device: 'wasm' }).maxTokens, 350);
+  assert.equal(openSettings({ model: '4.4', level: 'high', device: 'wasm' }).maxTokens, 900);
+  assert.equal(openSettings({ model: '2.1', level: 'medium', device: 'webgpu' }).maxTokens, 700);
+  assert.equal(openSettings({ model: '2.1', level: 'medium', mode: 'coding', device: 'wasm' }).maxTokens, 700);
+  assert.equal(openSettings({ model: '2.1', level: 'megacode', device: 'wasm' }).maxTokens, 6000);
+});
+
+test('the chat is fitted in: old long programs become a note, the newest stays whole, the oldest messages drop', () => {
+  const game = (n) => `Here it is.\n\`\`\`html\n<!doctype html>\n${'<p>line</p>\n'.repeat(n)}\`\`\``;
+  const h = openHistory([
+    { role: 'user', content: 'make a game' },
+    { role: 'assistant', content: game(200) },
+    { role: 'user', content: 'make it red' },
+    { role: 'assistant', content: game(150) },
+    { role: 'user', content: 'thanks' },
+  ]);
+  assert.equal(h.length, 5);
+  assert.match(h[1].content, /\(a html block of \d+ lines\)/);
+  assert.match(h[3].content, /<!doctype html>/, 'the newest program stays whole');
+  const long = openHistory(Array.from({ length: 40 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `message ${i} ${'x'.repeat(600)}` })), 6000);
+  assert.ok(long.reduce((n, m) => n + m.content.length, 0) <= 6000);
+  assert.equal(long[0].role, 'user', 'it starts with a person\'s message');
+  assert.match(long.at(-1).content, /message 39/);
+  const huge = openHistory([{ role: 'user', content: `${'a'.repeat(20000)} QUESTION?` }], 1000);
+  assert.match(huge[0].content, /QUESTION\?$/, 'one huge message keeps its end');
+});
+
+test('a reply that calls itself Qwen is Amboola here', () => {
+  assert.equal(fixOpenSelf("Hi! I'm Qwen3.5, how can I help?", '2.1'), "Hi! I'm Amboola 2.1, how can I help?");
+  assert.equal(fixOpenSelf('I am Tongyi Qianwen.', '4.4'), 'I am Amboola 4.4.');
+  assert.equal(fixOpenSelf('Amboola 2.1 is built on Qwen3.5.', '2.1'), 'Amboola 2.1 is built on Qwen3.5.', 'saying what it is built on stays');
+});
+
+test('both engine builds and their licenses are in the repository, and the offline list has the open files', () => {
+  const vendor = new URL('../vendor/transformers/', import.meta.url);
+  for (const f of ['ort-wasm-simd-threaded.asyncify.mjs', 'ort-wasm-simd-threaded.asyncify.wasm', 'LICENSE-transformers.txt', 'LICENSE-onnxruntime.txt']) {
+    assert.ok(fs.existsSync(new URL(f, vendor)), `vendor/transformers/${f}`);
+  }
+  for (const f of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm', 'LICENSE.txt']) {
+    assert.ok(fs.existsSync(new URL(`../vendor/onnxruntime/${f}`, import.meta.url)), `vendor/onnxruntime/${f}`);
+  }
+  // The worker loads them by these names: the WebGPU build, and the processor build.
+  const worker = fs.readFileSync(new URL('../open/worker.js', import.meta.url), 'utf8');
+  for (const f of ['transformers/ort-wasm-simd-threaded.asyncify.mjs', 'onnxruntime/ort.wasm.min.mjs', 'onnxruntime/ort-wasm-simd-threaded.wasm']) {
+    assert.ok(worker.includes(`'${f}'`), `the worker loads ${f}`);
+  }
+  // Transformers.js comes from jsDelivr at a pinned version, and sw.js keeps that same file.
+  const pinned = worker.match(/TRANSFORMERS_URL = '([^']+)'/)?.[1];
+  assert.match(pinned, /^https:\/\/cdn\.jsdelivr\.net\/npm\/@huggingface\/transformers@\d+\.\d+\.\d+\/dist\/transformers\.min\.js$/);
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  for (const f of ['open/open.js', 'open/worker.js', 'open/prompt.js']) assert.ok(sw.includes(`'${f}'`), `sw.js keeps ${f}`);
+  assert.ok(sw.includes(`'${pinned}'`), 'sw.js keeps the same Transformers.js for offline use');
+});

@@ -21,19 +21,84 @@ export default {
   },
 
   // The models people pick with the button under the message box. Double-clicking
-  // a model shows its levels. The server decides which Claude model runs each one
-  // (AMBOOLA_MODEL_44 and AMBOOLA_MODEL_21 in .env.example).
+  // a model shows its levels.
+  // Amboola 2.1 and 4.4 (open): free open models that run right on the person's device
+  // (open/), so they need no key and no server, are free, don't count toward the usage
+  // limits and work offline once downloaded. They are Qwen3.5 (Alibaba's Qwen team,
+  // Apache 2.0), downloaded from Hugging Face the first time. size: about how many MB.
   models: [
-    { id: '2.1', name: 'Amboola 2.1', blurb: 'Quick and light. For everyday chats.' },
     {
       id: '4.4',
       name: 'Amboola 4.4',
-      blurb: 'Smartest. For hard questions and big projects.',
-      // On Amboola 4.4, MEGAcode runs on the most capable Claude model (AMBOOLA_MODEL_MEGACODE).
-      levelBlurbs: { megacode: 'For coding. Builds whole apps and realistic games with the most capable model, then tests and fixes them. Can take about 10 minutes.' },
+      open: { repo: 'onnx-community/Qwen3.5-2B-ONNX', base: 'Qwen3.5 2B' },
+      size: 1400,
+      blurb: 'Smartest on your device. For hard questions and big projects. Best on a computer.',
+      levelBlurbs: {
+        fast: 'Short answers, right away.',
+        medium: 'The normal one. Good for most things.',
+        high: 'For long texts and hard questions. With a graphics chip it thinks first, so it takes longer.',
+        megacode: "Makes games with Amboola's game kit in seconds, and builds other apps itself, then tests them.",
+      },
+    },
+    {
+      id: '2.1',
+      name: 'Amboola 2.1',
+      open: { repo: 'onnx-community/Qwen3.5-0.8B-Text-ONNX', base: 'Qwen3.5 0.8B' },
+      size: 500,
+      blurb: 'Quick and light. For everyday chats. Works on most phones.',
+      levelBlurbs: {
+        fast: 'Short answers, right away.',
+        medium: 'The normal one. Good for most things.',
+        high: 'For long texts and harder questions. With a graphics chip it thinks first, so it takes longer.',
+        megacode: "Makes games with Amboola's game kit in seconds, and builds simple apps itself, then tests them.",
+      },
+    },
+    // Amboola's own models: trained from zero by Amboola (own/train/), and run right on
+    // the person's device (own/), so they're free, don't count toward the usage limits
+    // and work offline once downloaded. They are small, so they know much less than
+    // 2.1 and 4.4 and make more mistakes. size: the first download, in MB (the memory
+    // both models share is in it, and is downloaded only once).
+    {
+      id: '1.3',
+      name: 'Amboola 1.3',
+      own: true,
+      size: 13,
+      blurb: "Amboola's own small model, trained from zero. Runs on your device: free, and works offline.",
+      levelBlurbs: {
+        fast: 'Short answers, right away.',
+        medium: 'Answers of a few sentences. Good for most things.',
+        high: 'Longer answers that explain more.',
+        megacode: "Makes games: racing, platformers, space shooters, snake and more, built with Amboola's game kit and tested. Takes seconds.",
+      },
+    },
+    {
+      id: '1.5',
+      name: 'Amboola 1.5',
+      own: true,
+      size: 23,
+      blurb: "Amboola's own bigger model, trained from zero. Smarter than 1.3, and still on your device.",
+      levelBlurbs: {
+        fast: 'Short answers, right away.',
+        medium: 'Answers of a few sentences. Good for most things.',
+        high: 'Longer answers that explain more.',
+        megacode: "Makes games: racing, platformers, space shooters, snake and more, built with Amboola's game kit and tested. Takes seconds.",
+      },
+    },
+    // The extra choice: Claude, made by Anthropic. It needs an Amboola server, a Claude
+    // API key saved on the device (Settings) or the app running inside Claude, and its
+    // messages count toward the usage limits. The server picks the Claude model
+    // (AMBOOLA_MODEL_CLAUDE in .env.example).
+    {
+      id: 'claude',
+      name: 'Claude',
+      badge: 'C',
+      cloud: true,
+      blurb: 'Made by Anthropic. The smartest choice, for hard coding and big projects. Needs a Claude key or an Amboola server.',
+      levelBlurbs: { megacode: 'For coding. Builds whole apps and realistic games with the most capable Claude model, then tests and fixes them. Can take about 10 minutes.' },
     },
   ],
-  // How hard the model thinks. cost = how many messages one message uses from the limits.
+  // How hard the model thinks. cost = how many messages one message uses from the limits
+  // (only Claude's messages count: the models on the device use none).
   // needs: 'github' means GitHub must be connected (Connect apps) to use the level.
   // A model's levelBlurbs can describe a level differently for that model.
   levels: [
@@ -42,10 +107,10 @@ export default {
     { id: 'high', name: 'High', blurb: 'For long texts and deeper thinking.', cost: 1 },
     { id: 'megacode', name: 'MEGAcode', blurb: 'For coding. Builds whole apps and realistic games, then tests and fixes them. Can take about 10 minutes.', cost: 5, needs: 'github' },
   ],
-  // Auto, the third choice on the model button: it picks the model and level for each
-  // message (see auto.js). It never picks MEGAcode, so an Auto message counts as 1.
-  auto: { name: 'Auto', blurb: 'Picks the model and how hard it thinks, for each message.' },
-  defaultModel: '4.4',
+  // Auto: it picks Amboola 2.1 or 4.4 and the level for each message, from its words
+  // (see auto.js). It never picks MEGAcode or Claude, so it's always free.
+  auto: { name: 'Auto', blurb: 'Picks Amboola 2.1 or 4.4, and how hard it thinks, for each message.' },
+  defaultModel: '2.1',
   defaultLevel: 'medium',
 
   // How many chats can answer at the same time, and how many of those may be coding
@@ -57,10 +122,11 @@ export default {
   // after that the person presses Fix. Each fix counts as 1 message.
   coding: { autoFixRounds: 2 },
 
-  // Usage limits, counted in messages sent, like Claude's: a 5-hour limit and a
-  // weekly limit. They are generous: 300 messages is about one a minute for 5 hours
-  // straight. The server enforces the same numbers (or the ones in .env). On your own
-  // server you pay for every message, so lower them if strangers can use it.
+  // Usage limits for Claude's messages, like Claude's own: a 5-hour limit and a
+  // weekly limit (the models on the device have none). They are generous: 300
+  // messages is about one a minute for 5 hours straight. The server enforces the same
+  // numbers (or the ones in .env). On your own server you pay for every message, so
+  // lower them if strangers can use it.
   limits: {
     sessionHours: 5,
     sessionMessages: 300,

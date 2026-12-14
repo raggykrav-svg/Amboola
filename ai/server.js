@@ -24,17 +24,21 @@ try { process.loadEnvFile(path.join(ROOT, '.env')); } catch { /* no .env file, o
 
 const env = process.env;
 const PORT = /^\d+$/.test(env.PORT || '') ? Number(env.PORT) : 8787; // 0 picks any free port
-// The Claude model behind each Amboola model.
+// The Claude model behind each choice this server answers. Amboola 2.1 and 4.4 now run
+// on the person's device (open/), and Claude is the extra choice in the models menu.
+// '4.4' and '2.1' stay for copies of the app from before, which still ask for them.
+const CLAUDE_MAIN = env.AMBOOLA_MODEL_CLAUDE || env.AMBOOLA_MODEL_44 || env.AMBOOLA_MODEL || 'claude-opus-5-5';
 const CLAUDE_MODELS = {
-  '4.4': env.AMBOOLA_MODEL_44 || env.AMBOOLA_MODEL || 'claude-opus-5-5',
+  claude: CLAUDE_MAIN,
+  '4.4': CLAUDE_MAIN,
   '2.1': env.AMBOOLA_MODEL_21 || 'claude-haiku-5-5',
 };
-// MEGAcode on Amboola 4.4 runs on the most capable Claude model open to everyone
-// ('off' keeps it on Amboola 4.4's model). When this server's Claude account can't
-// use that model, Amboola 4.4's model answers instead.
+// MEGAcode with Claude runs on the most capable Claude model open to everyone
+// ('off' keeps it on Claude's usual model). When this server's Claude account can't
+// use that model, the usual model answers instead.
 const MEGACODE_MODEL = env.AMBOOLA_MODEL_MEGACODE === 'off' ? '' : env.AMBOOLA_MODEL_MEGACODE || 'claude-fable-5-2';
 let megacodeDownUntil = 0; // after that model failed, Amboola 4.4's model answers until then
-const modelFor = (choice) => (choice.level === 'megacode' && choice.model === '4.4' && MEGACODE_MODEL && Date.now() > megacodeDownUntil
+const modelFor = (choice) => (choice.level === 'megacode' && choice.model !== '2.1' && MEGACODE_MODEL && Date.now() > megacodeDownUntil
   ? MEGACODE_MODEL : CLAUDE_MODELS[choice.model]);
 // How hard each level thinks (effort) and how long its answer may be, thinking included.
 // MEGAcode uses xhigh, the effort meant for the hardest long coding work (max is slower
@@ -49,7 +53,9 @@ const LEVEL_SETTINGS = {
 const settingsFor = (choice) => (choice.kind === 'fix' && choice.level === 'megacode' ? LEVEL_SETTINGS.high : LEVEL_SETTINGS[choice.level]);
 const MAX_TOKENS_CAP = Number(env.AMBOOLA_MAX_TOKENS) || Infinity;
 const LEVELS = Object.fromEntries(CONFIG.levels.map((l) => [l.id, l]));
-const MODEL_IDS = CONFIG.models.map((m) => m.id);
+// Amboola 1.3, 1.5, 2.1 and 4.4 run on the person's device, never on this server: it
+// answers only for Claude.
+const MODEL_IDS = Object.keys(CLAUDE_MODELS);
 // Server-side fallback lets another Claude model answer when a safety check declines
 // a message. Only the model families matched below offer it; the small fast one doesn't.
 const canFallBack = (model) => env.AMBOOLA_FALLBACKS !== 'off' && /^claude-(opus|sonnet|fable)/.test(model);
@@ -191,7 +197,7 @@ function cleanChoice(body) {
   const mode = body.mode === 'coding' ? 'coding' : 'chat';
   const voice = body.voice === true;
   if (body.model === AUTO) return { model: AUTO, level: AUTO, mode, auto: true, voice };
-  const model = MODEL_IDS.includes(body.model) ? body.model : CONFIG.defaultModel;
+  const model = MODEL_IDS.includes(body.model) ? body.model : 'claude';
   const level = Object.hasOwn(LEVELS, body.level) ? body.level : (body.deep === true ? 'high' : CONFIG.defaultLevel);
   return { model, level, mode, voice };
 }
@@ -800,11 +806,18 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  // The engine that runs Amboola 2.1 and 4.4 in the browser (vendor/transformers/).
+  '.wasm': 'application/wasm',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.webmanifest': 'application/manifest+json',
   '.ico': 'image/x-icon',
+  // Amboola's own models (own/models/): the words, the model files and the memory.
+  '.json': 'application/json; charset=utf-8',
+  '.bin': 'application/octet-stream',
+  '.gz': 'application/gzip',
 };
 const PRIVATE = new Set(['server.js', 'package.json', 'package-lock.json']);
 
@@ -813,7 +826,8 @@ async function serveStatic(req, res, pathname) {
   try { rel = decodeURIComponent(pathname).replace(/^\/+/, ''); } catch { rel = ''; }
   if (rel === '' || rel.endsWith('/')) rel += 'index.html';
   const parts = rel.split('/');
-  const blocked = parts.some((p) => p.startsWith('.') || ['node_modules', 'data', 'test'].includes(p)) || PRIVATE.has(rel);
+  // own/train holds the scripts that trained Amboola 1.3 and 1.5: not part of the app.
+  const blocked = parts.some((p) => p.startsWith('.') || ['node_modules', 'data', 'test', 'train', '__pycache__'].includes(p)) || PRIVATE.has(rel);
   const file = path.join(ROOT, rel);
   const type = TYPES[path.extname(file).toLowerCase()];
   if (blocked || !type || !file.startsWith(ROOT + path.sep)) return sendJson(res, 404, { message: 'Not found.' });
@@ -821,6 +835,7 @@ async function serveStatic(req, res, pathname) {
     const data = await readFile(file);
     res.writeHead(200, {
       'Content-Type': type,
+      'Content-Length': data.length, // so a download can show how far it got
       'Cache-Control': 'no-cache',
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -862,9 +877,8 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`\n  Amboola AI is running at http://localhost:${server.address().port}\n`);
-  console.log(`  Brain:  ${FAKE ? 'demo replies (AMBOOLA_FAKE_BRAIN=1), no AI' : `Amboola 4.4 = ${CLAUDE_MODELS['4.4']}, Amboola 2.1 = ${CLAUDE_MODELS['2.1']}, web search ${WEB_SEARCH ? 'on' : 'off'}`}`);
-  if (!FAKE) console.log(`  MEGAcode on Amboola 4.4: ${MEGACODE_MODEL || CLAUDE_MODELS['4.4']}`);
-  console.log(`  Auto:   ${AUTO_AI ? `${CLAUDE_MODELS['2.1']} picks the model and level for each message` : 'picks the model and level from the words of each message'}`);
+  console.log(`  Claude: ${FAKE ? 'demo replies (AMBOOLA_FAKE_BRAIN=1), no AI' : `${CLAUDE_MODELS.claude}, web search ${WEB_SEARCH ? 'on' : 'off'}`} (Amboola 1.3, 1.5, 2.1 and 4.4 run on each person's device)`);
+  if (!FAKE) console.log(`  MEGAcode with Claude: ${MEGACODE_MODEL || CLAUDE_MODELS.claude}`);
   console.log(`  Limits: ${LIMITS.sessionMessages} messages per ${LIMITS.sessionHours} hours, ${LIMITS.weeklyMessages} per ${LIMITS.weeklyDays} days`);
   console.log(`  At once: ${PARALLEL.chats} chats answering, ${PARALLEL.coding} of them coding`);
   if (!FAKE && !env.ANTHROPIC_API_KEY && !env.ANTHROPIC_AUTH_TOKEN) {

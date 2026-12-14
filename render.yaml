@@ -1,0 +1,26 @@
+# Amboola AI's brain on Render (render.com). Render reads this file when you press
+# "Deploy to Render" in ai/README.md, or New > Blueprint in Render's dashboard.
+# The Claude API key is never in this file: Render asks for it and keeps it secret.
+services:
+  - type: web
+    name: amboola-ai
+    runtime: node
+    plan: free
+    branch: claude/amboola-racing-game-2qawv9
+    rootDir: ai
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Paste your key when Render asks (platform.claude.com/settings/keys).
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # Render sits in front of the server, so the limits see each visitor's real address.
+      - key: AMBOOLA_TRUST_PROXY
+        value: "1"
+      # The website and the downloaded app may use this server.
+      - key: AMBOOLA_ALLOWED_ORIGINS
+        value: https://raggykrav-svg.github.io
