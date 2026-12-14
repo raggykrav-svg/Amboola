@@ -139,7 +139,8 @@ export class PlayerController {
       v.stolenFrom = victim;
     } else if (seat === 0 && v.owner !== 'player' && v.parked && !v.stolenFlagged) {
       v.stolenFlagged = true;
-      g.events.emit('crime', { type: 'car_theft', x: v.pos.x, z: v.pos.z, vehicle: v, alarm: v.locked });
+      const air = v.kind === 'plane' || v.kind === 'heli';
+      g.events.emit('crime', { type: air ? 'aircraft_theft' : 'car_theft', x: v.pos.x, z: v.pos.z, vehicle: v, alarm: v.locked || !!v.airportSlot });
     }
     this.enterVehicle(c, v, seat);
   }

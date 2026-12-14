@@ -1,6 +1,6 @@
 // Wanted tunables (doc 6.6). Heat per crime, level thresholds, response by level, evade times, fines.
 export const CRIME_HEAT = {
-  traffic: 0.4, speeding: 0.2, brandish: 0.7, assault: 1.3, car_theft: 1.0, carjack: 2.2, hit_and_run: 1.8, vandalism: 0.6,
+  traffic: 0.4, speeding: 0.2, brandish: 0.7, assault: 1.3, car_theft: 1.0, aircraft_theft: 4.5, carjack: 2.2, hit_and_run: 1.8, vandalism: 0.6,
   shots_fired: 2.6, injure_civ: 3.2, kill_civ: 6.5, assault_cop: 4, kill_cop: 13, explosion: 8, robbery: 4.5, trespass: 0.8,
   poaching: 2, harm_protected: 5, resist: 2,
 };

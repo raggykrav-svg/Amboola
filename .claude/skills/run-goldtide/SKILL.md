@@ -111,6 +111,8 @@ GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"
 GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"eval":"@.claude/skills/run-goldtide/tests/trailers.js"}]'
 # story jobs: all 10 play from the Challenges app through the arrival scene to the debrief; XP once; cleanup (about 6 min)
 GT_PARAMS="&start=free&who=marcus" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"eval":"@.claude/skills/run-goldtide/tests/autopilot.js"},{"eval":"@.claude/skills/run-goldtide/tests/story_jobs.js"}]'
+# Al Qudra Airport: 7 parked planes, steal the jet (two stars), take off and climb, radar, stand refilled
+GT_PARAMS="&start=free" node .claude/skills/run-goldtide/driver.mjs /tmp/gt '[{"eval":"@.claude/skills/run-goldtide/tests/airport.js"}]'
 # record trailers to MP4 (about 10 min each with software rendering; ids or "all")
 node .claude/skills/run-goldtide/record_trailer.mjs /tmp/gt-trailers jumps endurance
 # night trailers (lights, concert, crown) look cleaner at low quality: mid adds a heavy window bloom

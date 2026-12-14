@@ -29,7 +29,7 @@ export const WATERWAYS = DUBAI_WATER.map(w => ({ id: w.id, name: w.name, polys: 
 export const HILLS = [];
 export const FLATS = [
   { id: 'autodrome', rect: [-6050, 3420, -5150, 3880] },
-  { id: 'runway', rect: [-9500, 4380, -7980, 4520] },
+  { id: 'runway', rect: [-9500, 4250, -7980, 4520] }, // the runway, plus Al Qudra Airport's apron and buildings
   { id: 'airstrip', rect: [-3480, 4460, -2800, 4540] },
   // run-ups and landing zones for the stunt jumps
   ...JUMPS.map(j => ({ id: j.id, rect: Math.abs(Math.sin(j.yaw)) > 0.5 ? [j.x - 70, j.z - 18, j.x + 90, j.z + 18] : [j.x - 18, j.z - 70, j.x + 18, j.z + 90] })),
@@ -110,6 +110,24 @@ export const SPEEDWAY = { cx: -5600, cz: 3650, rx: 360, rz: 165, width: 18, bank
 // where the Autodrome's legal race nights sign you up (north gate, at the end of Autodrome Road)
 export const SPEEDWAY_GATE = { x: -5400, z: 3450 };
 export const RUNWAY = { x0: -9400, x1: -8100, z: 4450, width: 46 };
+// Al Qudra Airport on the north side of the runway (Airfield Road ends on its apron): a terminal, a control tower,
+// three hangars and parked planes that can be stolen (src/world/airport.js). Planes face the runway (+z).
+export const AIRPORT = {
+  id: 'airport.qudra', name: 'Al Qudra Airport', x: -8700, z: 4360,
+  apron: [-9120, 4330, -8380, 4422],
+  terminal: { x: -8930, z: 4298, w: 190, d: 36, h: 13 },
+  tower: { x: -8770, z: 4300 },
+  hangars: [-8600, -8520, -8440].map(x => ({ x, z: 4300, w: 62, d: 44 })),
+  planes: [
+    { spec: 'veh.plane.biz', x: -9040, z: 4388, paint: '#f4efe6' },
+    { spec: 'veh.plane.biz', x: -8990, z: 4388, paint: '#1b1d24' },
+    { spec: 'veh.plane.tour', x: -8930, z: 4392, paint: '#e8a33a' },
+    { spec: 'veh.plane.cessnaish', x: -8880, z: 4394, paint: '#c0392b' },
+    { spec: 'veh.plane.cessnaish', x: -8845, z: 4394, paint: '#2980b9' },
+    { spec: 'veh.plane.stunt', x: -8600, z: 4310, paint: '#d4af37' },
+    { spec: 'veh.plane.biz', x: -8520, z: 4306, paint: '#9aa3a8' },
+  ],
+};
 export const AIRSTRIP = { x0: -3400, x1: -2880, z: 4500, width: 26 };
 // Piers and boardwalks: Dubai's quays are seawalls, so only a few short jetties.
 const jetty = (id, x, len, width) => ({ id, pts: [[x, coastZ(x) + 30], [x, coastZ(x) - len]], width, height: 2.0 });
@@ -163,6 +181,7 @@ export const POIS = [
   }),
   // outdoor street markets: fruit stalls and a gun stall beside the road (yaw faces the road)
   ...MARKETS.map(m => ({ ...m, type: 'market' })),
+  { id: 'airport.qudra', type: 'airport', name: 'Al Qudra Airport', x: -8700, z: 4360 },
   // the three small properties of challenge #49 (Triple Property)
   ...CH_PROPERTIES,
   // the metro: one stop under each elevated station of the Red Line

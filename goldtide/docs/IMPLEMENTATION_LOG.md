@@ -3,6 +3,21 @@
 Entries follow the phased roadmap in section 8 of the design document. Build ids are the version in `src/main.js`
 plus the commit.
 
+## 2026-12-14 · build 0.9.1 · Al Qudra Airport
+
+- `data/world/layout.js` (`AIRPORT`, a map place, a larger flat area around the runway) and `src/world/airport.js`
+  (`Airport`): the terminal, control tower, three hangars, apron, taxi lines, runway edge and threshold lights,
+  flood lights and the sign, merged into three meshes with colliders; seven plane stands filled when you come within
+  1.1 km, emptied past 1.6 km, and refilled once you are 160 m from a stand whose plane was taken or wrecked. Stolen
+  planes left far away are cleaned up.
+- Getting into a parked plane or helicopter is now an `aircraft_theft` crime (4.5 heat, two stars); airport planes
+  always set off the alarm. For 40 s the police search zone follows the stolen plane (airport radar).
+- `src/vehicles/vehicle_models.js`: a business-jet body (nose cone, cockpit and cabin windows, swept wings with
+  winglets, rear engines, T-tail); plane crews are drawn inside (hidden). Jets have 22 instead of 14 thrust.
+- Tested (`.claude/skills/run-goldtide/tests/airport.js`): all 7 stands fill, stealing the jet gives two stars, it
+  takes off from the runway at about 290 km/h and climbs past 500 m, the stars hold while radar tracks it, and the
+  stand gets a new plane. Act 1 autopilot 18/18, free roam and trailers pass.
+
 ## 2026-12-12 · build 0.9.0 · Story jobs with arrival scenes
 
 - `data/activities/story_jobs_data.js`: 10 story jobs (#51–#60), each a mission def with its own cast, lines, steps,

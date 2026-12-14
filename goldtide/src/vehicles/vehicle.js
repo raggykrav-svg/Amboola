@@ -283,7 +283,7 @@ export class Vehicle {
     this.thrust = approach(this.thrust || 0, this.engine && this.health > 0 ? (c.throttle > 0 ? 1 : c.brake > 0 ? 0 : this.thrust || 0) : 0, dt * 0.5);
     const top = sp.topSpeed * 0.6;
     let v = this.speedPlane || 0;
-    v += (this.thrust * 14 - 0.02 * v * v * 0.15 - (this.grounded && c.brake > 0 ? 6 : 0)) * dt;
+    v += (this.thrust * (sp.model === 'jet' ? 22 : 14) - 0.02 * v * v * 0.15 - (this.grounded && c.brake > 0 ? 6 : 0)) * dt;
     v = clamp(v, 0, top);
     const stall = 24;
     const pitchIn = (c.up - c.down);

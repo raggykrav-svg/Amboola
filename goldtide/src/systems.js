@@ -26,6 +26,7 @@ import { TouchUI } from './ui/touch.js';
 import { GameFlow } from './game/flow.js';
 import { Places } from './game/places.js';
 import { Markets } from './world/markets.js';
+import { Airport } from './world/airport.js';
 import { Discovery } from './game/discovery.js';
 import { Stats, Garage, PhotoMode } from './game/extras.js';
 import { PartnerAI } from './actors/partner.js';
@@ -103,6 +104,7 @@ export async function installSystems(game, params) {
   game.missions = new MissionService(game, ACT1);
   game.places = new Places(game);
   game.markets = new Markets(game);
+  game.airport = new Airport(game);
   game.discovery = new Discovery(game);
   game.stats = new Stats(game);
   game.garage = new Garage(game);
@@ -153,6 +155,7 @@ export async function installSystems(game, params) {
     game.peds,
     game.characters,
     game.markets,
+    game.airport,
     game.vehicles,
     game.police,
     game.combat,

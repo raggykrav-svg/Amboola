@@ -45,7 +45,7 @@ export class WantedService {
     if (!this.counted) this.counted = new WeakSet();
     if (this.counted.has(c)) return; // several witnesses, one crime
     const player = this.g.player.char;
-    const isPlayer = !c.offender || c.offender === player || c.offender?.isPlayerSide || c.type === 'car_theft' || c.type === 'carjack' || c.type === 'hit_and_run';
+    const isPlayer = !c.offender || c.offender === player || c.offender?.isPlayerSide || c.type === 'car_theft' || c.type === 'aircraft_theft' || c.type === 'carjack' || c.type === 'hit_and_run';
     if (!isPlayer) return;
     if (this.g.missions?.suppressWanted?.(c)) return;
     // seen directly by police?

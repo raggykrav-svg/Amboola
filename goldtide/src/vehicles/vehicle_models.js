@@ -309,6 +309,7 @@ function buildPlane(spec, paint) {
   const pm = paintMat(paint);
   const jet = spec.model === 'jet', bip = spec.model === 'biplane';
   const L = jet ? 14 : 8, span = jet ? 13 : 10;
+  if (jet) return buildJet(group, pm, L, span);
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(jet ? 1.0 : 0.7, L * 0.7, 6, 10).rotateX(Math.PI / 2), pm); body.position.y = 1.4; group.add(body);
   const wing = new THREE.Mesh(new THREE.BoxGeometry(span, 0.12, 1.6), pm); wing.position.set(0, bip ? 0.9 : 1.2, 0.4); group.add(wing);
   if (bip) { const w2 = wing.clone(); w2.position.y = 2.3; group.add(w2); }
@@ -319,7 +320,31 @@ function buildPlane(spec, paint) {
   const wheels = [];
   for (const [x, z] of [[-1.2, 0.8], [1.2, 0.8], [0, -L * 0.4]]) { const w = new THREE.Group(); w.position.set(x, 0.3, z); w.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.15, 10).rotateZ(Math.PI / 2), tireMat())); group.add(w); wheels.push({ mesh: w, x, z, front: false, r: 0.3 }); }
   group.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  return { group, wheels, dims: { len: L, wid: span, h: 2.6, wb: 3, wr: 0.3, seatY: 1.2, lift: 0 } };
+  return { group, wheels, dims: { len: L, wid: span, h: 2.6, wb: 3, wr: 0.3, seatY: 1.2, lift: 0, seatsShown: 0 } }; // the crew sit inside, out of sight
+}
+
+// A business jet: long fuselage with a nose cone and a cockpit window band, swept wings with winglets, a T-tail and
+// two engines on the rear fuselage. Same size and wheel layout as before, so its flight and collisions are unchanged.
+function buildJet(group, pm, L, span) {
+  const dark = darkMat(), glass = glassMat(), add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); group.add(o); return o; };
+  add(new THREE.CylinderGeometry(1.0, 1.0, L * 0.62, 14).rotateX(Math.PI / 2), pm, 0, 1.5, 0.3);
+  add(new THREE.ConeGeometry(1.0, 2.6, 14).rotateX(Math.PI / 2), pm, 0, 1.5, 0.3 + L * 0.31 + 1.3);
+  add(new THREE.ConeGeometry(1.0, 3.2, 14).rotateX(-Math.PI / 2), pm, 0, 1.6, 0.3 - L * 0.31 - 1.6).scale.set(0.8, 0.75, 1);
+  add(new THREE.SphereGeometry(0.75, 12, 8), glass, 0, 1.95, L * 0.36).scale.set(1.05, 0.5, 1.2);
+  for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.05, 0.3, 0.42), glass, sx * 0.99, 1.75, 2.6 - i * 0.9);
+  for (const sx of [-1, 1]) {
+    const w = add(new THREE.BoxGeometry(span / 2, 0.14, 2.2), pm, sx * span / 4, 1.0, -0.2, 0, sx * 0.32, sx * 0.05); w.scale.z = 1;
+    add(new THREE.BoxGeometry(0.1, 1.0, 0.9), pm, sx * span * 0.48, 1.5, -1.6, 0, 0, sx * -0.2);
+    add(new THREE.CylinderGeometry(0.45, 0.4, 2.6, 12).rotateX(Math.PI / 2), pm, sx * 1.55, 1.9, -L * 0.27);
+    add(new THREE.CylinderGeometry(0.36, 0.36, 0.1, 12).rotateX(Math.PI / 2), dark, sx * 1.55, 1.9, -L * 0.27 + 1.31);
+    add(new THREE.BoxGeometry(0.6, 0.12, 0.6), pm, sx * 1.05, 1.9, -L * 0.27);
+  }
+  add(new THREE.BoxGeometry(0.12, 2.4, 1.6), pm, 0, 2.8, -L * 0.42, -0.35);
+  add(new THREE.BoxGeometry(4.4, 0.1, 1.0), pm, 0, 3.95, -L * 0.48 - 0.35);
+  const wheels = [];
+  for (const [x, z] of [[-1.2, 0.8], [1.2, 0.8], [0, L * 0.35]]) { const w = new THREE.Group(); w.position.set(x, 0.3, z); w.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.15, 10).rotateZ(Math.PI / 2), tireMat())); add(new THREE.CylinderGeometry(0.06, 0.06, 0.8, 6), dark, x, 0.75, z); group.add(w); wheels.push({ mesh: w, x, z, front: false, r: 0.3 }); }
+  group.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return { group, wheels, dims: { len: L, wid: span, h: 2.6, wb: 3, wr: 0.3, seatY: 1.2, lift: 0, seatsShown: 0 } }; // the crew sit inside, out of sight
 }
 
 export const PAINTS = ['#c0392b', '#2c3e50', '#ecf0f1', '#1b1a17', '#7f8c8d', '#2980b9', '#16a085', '#f39c12', '#8e44ad', '#d35400', '#bdc3c7', '#27ae60', '#e8e1cf', '#5d6d7e', '#a93226', '#1f618d', '#f7dc6f', '#922b21', '#ffffff', '#34495e'];
