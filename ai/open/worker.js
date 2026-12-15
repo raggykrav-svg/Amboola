@@ -10,9 +10,17 @@
 // on the processor, so without WebGPU (or with ?cpu, after WebGPU failed) the worker
 // hands Transformers.js the processor build from vendor/onnxruntime/ instead.
 //
-// Messages in: load {model, repo}, ask {job, model, messages, maxTokens, think, sampling},
-// stop {job}, forget {model}. Messages out: device, progress, ready, thinking, text, done,
-// error, and gpu-failed {model} (the page then starts a new worker with ?cpu).
+// It reads the start of its instructions once and keeps what it read (a prefix cache), so
+// each question only needs its new words read: reading is the slow part on every device.
+// It measures how fast it reads and writes here, and on Fast and Medium (limitMs) it
+// ends its answer in time, at the end of a sentence (../timed.js).
+//
+// Messages in: load {model, repo}, warm {model, repo, prefix}, ask {job, model, messages,
+// prefix, limitMs, maxTokens, think, sampling}, stop {job}, forget {model}. Messages out:
+// device, progress, ready, speed {model, read, write}, thinking, text, done, error, and
+// gpu-failed {model} (the page then starts a new worker with ?cpu).
+
+import { onClock, endTimed, mix } from '../timed.js';
 
 const VENDOR = new URL('../vendor/', import.meta.url);
 // Transformers.js itself comes from jsDelivr, pinned to this exact version (GitHub's secret
@@ -26,6 +34,13 @@ const models = new Map(); // model id → Promise<{ tok, model, device, dtype }>
 const queue = []; // asks wait here: one answer is written at a time
 let busy = false;
 const stops = new Map(); // job → InterruptableStoppingCriteria
+// What each model read of its instructions, kept: model id → Map(text → { ids, n, cache }),
+// newest last. A few, because Coding mode and the voice assistant start differently.
+const prefixes = new Map();
+const MAX_PREFIXES = 3;
+const noPrefix = new Set(); // models where reading with a kept start failed once: not again
+// How fast each model reads and writes here: model id → { read, write } in ms a token.
+const speeds = new Map();
 
 // Which way this device runs a model: the graphics chip when it can, 16-bit numbers
 // when the chip supports them (smaller and faster), else the processor.
@@ -90,6 +105,16 @@ function load(id, repo) {
       const tok = await AutoTokenizer.from_pretrained(repo, { progress_callback });
       try {
         const model = await AutoModelForCausalLM.from_pretrained(repo, { dtype: way.dtype, device: deviceOption(way), progress_callback });
+        // When it reads more than one new token after a kept start, Transformers.js sets
+        // pixel_values to null, and a null still counts as a picture to look at: leave it out.
+        const prepare = model.prepare_inputs_for_generation?.bind(model);
+        if (prepare) {
+          model.prepare_inputs_for_generation = (...args) => {
+            const inputs = prepare(...args);
+            if (inputs && inputs.pixel_values == null) delete inputs.pixel_values;
+            return inputs;
+          };
+        }
         return { tok, model, ...way };
       } catch (e) {
         if (way.device !== 'webgpu') throw e;
@@ -107,70 +132,219 @@ function load(id, repo) {
   return models.get(id);
 }
 
-// Writes with the model: calls onText with each new piece of text. inputs are the
-// tokenizer's { input_ids, attention_mask }. Returns the new token ids and how many.
-async function write(m, inputs, maxTokens, sampling, stops, onText) {
-  const { TextStreamer } = await tools();
-  const streamer = new TextStreamer(m.tok, { skip_prompt: true, skip_special_tokens: false, callback_function: onText });
-  const out = await m.model.generate({
-    ...inputs,
-    max_new_tokens: maxTokens,
-    do_sample: sampling.temperature > 0,
-    temperature: sampling.temperature || 1,
-    top_p: sampling.top_p ?? 0.8,
-    top_k: sampling.top_k ?? 20,
-    repetition_penalty: sampling.repetition_penalty ?? 1.05,
-    streamer,
-    stopping_criteria: stops,
-  });
-  const fresh = out.slice(null, [inputs.input_ids.dims[1], null]);
-  return { fresh, count: fresh.dims[1] };
+// Writes with the model: calls onText with each new piece of text, and onToken after
+// each new token. inputs are the tokenizer's { input_ids, attention_mask }; past, when
+// given, is what the model already read of their start (a prefix cache's tensors).
+// Returns the new token ids and how many.
+async function write(m, inputs, maxTokens, sampling, stops, onText, { past = null, onToken = null } = {}) {
+  const { TextStreamer, DynamicCache } = await tools();
+  const streamer = new TextStreamer(m.tok, { skip_prompt: true, skip_special_tokens: false, callback_function: onText, token_callback_function: onToken });
+  // A new cache object each time: generate() changes the one it gets, and kept tensors
+  // must stay as they are for the next question.
+  const cache = past ? new DynamicCache({ ...past }) : null;
+  try {
+    const out = await m.model.generate({
+      ...inputs,
+      ...(cache ? { past_key_values: cache } : {}),
+      max_new_tokens: maxTokens,
+      do_sample: sampling.temperature > 0,
+      temperature: sampling.temperature || 1,
+      top_p: sampling.top_p ?? 0.8,
+      top_k: sampling.top_k ?? 20,
+      repetition_penalty: sampling.repetition_penalty ?? 1.05,
+      streamer,
+      stopping_criteria: stops,
+    });
+    const fresh = out.slice(null, [inputs.input_ids.dims[1], null]);
+    return { fresh, count: fresh.dims[1] };
+  } finally {
+    await cache?.dispose(); // the graphics chip's copy of what it read this time
+  }
+}
+
+// Reads `text` (the start of the instructions) once and keeps what the model made of it.
+// On the graphics chip the kept tensors are copied to memory, because generate() frees
+// the chip's tensors it gets; they go back to the chip with each question.
+async function readPrefix(m, id, text) {
+  if (!prefixes.has(id)) prefixes.set(id, new Map());
+  const kept = prefixes.get(id);
+  if (kept.has(text)) {
+    const hit = kept.get(text);
+    kept.delete(text);
+    kept.set(text, hit); // newest last
+    return hit;
+  }
+  const inputs = m.tok(text, { add_special_tokens: false });
+  const n = inputs.input_ids.dims[1];
+  const started = performance.now();
+  const out = await m.model.generate({ ...inputs, max_new_tokens: 1, do_sample: false, return_dict_in_generate: true });
+  const ms = performance.now() - started;
+  const cache = {};
+  for (const [name, t] of Object.entries(out.past_key_values)) {
+    if (t.location === 'gpu-buffer') await t.ort_tensor.getData(true); // now in memory
+    cache[name] = t;
+  }
+  const hit = { ids: Array.from(inputs.input_ids.data), n, cache };
+  kept.set(text, hit);
+  while (kept.size > MAX_PREFIXES) kept.delete(kept.keys().next().value);
+  if (n >= 24) remember(id, { read: ms / n });
+  return hit;
+}
+
+// A new measure of the speed: the newest counts for half. Tells the page.
+function remember(id, r) {
+  const was = speeds.get(id) || {};
+  const now = { read: mix(was.read, r.read), write: mix(was.write, r.write) };
+  speeds.set(id, now);
+  postMessage({ type: 'speed', model: id, ...now });
+}
+
+// The question's tokens: the kept start (prefix) of the instructions, when the prompt
+// begins with it, and the rest read now. Returns { inputs, past, cached }.
+async function inputsFor(m, id, text, prefix) {
+  const { Tensor, ones } = await tools();
+  const start = prefix ? `<|im_start|>system\n${prefix}` : '';
+  if (start && text.startsWith(start) && text.length > start.length && !noPrefix.has(id)) {
+    const kept = await readPrefix(m, id, start);
+    const rest = m.tok(text.slice(start.length), { add_special_tokens: false });
+    const ids = [...kept.ids, ...Array.from(rest.input_ids.data)];
+    const input_ids = new Tensor('int64', BigInt64Array.from(ids, BigInt), [1, ids.length]);
+    return { inputs: { input_ids, attention_mask: ones([1, ids.length]) }, past: kept.cache, cached: kept.n };
+  }
+  return { inputs: m.tok(text, { add_special_tokens: false }), past: null, cached: 0 };
+}
+
+// Gets a model ready for the first question before it comes: reads the start of its
+// instructions, and measures how fast it reads and writes on this device.
+async function warm({ model: id, repo, prefix }) {
+  const m = await load(id, repo);
+  if (!prefix || noPrefix.has(id)) return;
+  const start = `<|im_start|>system\n${prefix}`;
+  if (prefixes.get(id)?.has(start) && speeds.get(id)?.write) return;
+  try {
+    const kept = await readPrefix(m, id, start);
+    if (speeds.get(id)?.write) return;
+    // A short greeting, to measure writing.
+    const { DynamicCache } = await tools();
+    const input = await inputsFor(m, id, `${start}<|im_end|>\n<|im_start|>user\nHi!<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n`, prefix);
+    const times = []; // the first put() is the question, then one for each new token
+    const cache = new DynamicCache({ ...kept.cache });
+    try {
+      await m.model.generate({
+        ...input.inputs, past_key_values: cache, max_new_tokens: 10, do_sample: false,
+        streamer: { put: () => times.push(performance.now()), end: () => {} },
+      });
+    } finally {
+      await cache.dispose();
+    }
+    if (times.length >= 5) remember(id, { write: (times.at(-1) - times[1]) / (times.length - 2) });
+  } catch (e) {
+    console.warn(`Amboola ${id}: couldn't keep the start of its instructions here.`, e);
+    noPrefix.add(id);
+    prefixes.delete(id);
+  }
 }
 
 const END = /<\|im_end\|>|<\|endoftext\|>/g;
 
 // One answer. With think > 0 the model first thinks (Qwen3.5's thinking mode) for at
-// most that many tokens, which the person doesn't see, then answers.
-async function answer({ job, model: id, repo, messages, maxTokens = 1024, think = 0, sampling = {}, thinkSampling = sampling }) {
+// most that many tokens, which the person doesn't see, then answers. prefix: the start of
+// the instructions, the same from question to question, so it's read once and kept.
+// limitMs: the answer ends within this many ms of the start, at the end of a sentence
+// (Fast and Medium on 4.4); 0 for no limit.
+async function answer({ job, model: id, repo, messages, prefix = '', limitMs = 0, maxTokens = 1024, think = 0, sampling = {}, thinkSampling = sampling }) {
   const m = await load(id, repo);
-  if (m.device !== 'webgpu') think = 0; // on the processor, thinking would take minutes
+  if (m.device !== 'webgpu' || limitMs) think = 0; // on the processor, thinking would take minutes
   const { InterruptableStoppingCriteria } = await tools();
   const stop = new InterruptableStoppingCriteria(); // the Stop button
   stops.set(job, stop);
   const started = performance.now();
+  const end = limitMs ? started + limitMs : Infinity;
   let tokens = 0;
-  const done = (extra) => postMessage({ type: 'done', job, tokens, ms: performance.now() - started, device: m.device, ...extra });
+  const done = (extra) => postMessage({ type: 'done', job, tokens, ms: performance.now() - started, device: m.device, speed: speeds.get(id), ...extra });
+  const { tok } = m;
+  // Reads without the kept start from now on (it failed on this device).
+  const plain = (text, e) => {
+    console.warn(`Amboola ${id}: reading with the kept start of its instructions failed here, so it reads them in full.`, e);
+    noPrefix.add(id);
+    prefixes.delete(id);
+    return { inputs: tok(text, { add_special_tokens: false }), past: null, cached: 0 };
+  };
   try {
-    const { tok } = m;
-    let inputs = tok.apply_chat_template(messages, { add_generation_prompt: true, return_dict: true, enable_thinking: think > 0 });
+    let prompt = tok.apply_chat_template(messages, { tokenize: false, add_generation_prompt: true, enable_thinking: think > 0 });
+    let input;
+    try { input = await inputsFor(m, id, prompt, prefix); } catch (e) { input = plain(prompt, e); }
     if (think > 0) {
       // Thinking ends at </think>, or when its room runs out.
       const thought = new InterruptableStoppingCriteria();
       let text = '';
-      const t = await write(m, inputs, think, sampling.think || thinkSampling, [stop, thought], (piece) => {
+      const t = await write(m, input.inputs, think, sampling.think || thinkSampling, [stop, thought], (piece) => {
         text += piece;
         if (text.includes('</think>')) thought.interrupt();
         postMessage({ type: 'thinking', job, chars: text.length });
-      });
+      }, { past: input.past });
       tokens += t.count;
       if (stop.interrupted) { done({ text: '', stopped: true }); return; }
-      const end = text.indexOf('</think>');
-      const kept = (end >= 0 ? text.slice(0, end) : text).replace(END, '').trimEnd();
-      const prompt = tok.decode(inputs.input_ids[0], { skip_special_tokens: false });
-      inputs = tok(`${prompt}${kept}\n</think>\n\n`, { add_special_tokens: false });
+      const close = text.indexOf('</think>');
+      const kept = (close >= 0 ? text.slice(0, close) : text).replace(END, '').trimEnd();
+      prompt = `${prompt}${kept}\n</think>\n\n`;
+      try { input = await inputsFor(m, id, prompt, prefix); } catch (e) { input = plain(prompt, e); }
     }
+    // The answer, on the clock when it has one (../timed.js).
     let text = '';
-    const a = await write(m, inputs, maxTokens, sampling, [stop], (piece) => {
+    const said = []; // its token ids, for the clock
+    let readFrom = performance.now();
+    let firstAt = 0;
+    let lastAt = 0;
+    let steps = 0;
+    let over = 0;
+    let timed = false;
+    const clock = new InterruptableStoppingCriteria();
+    const writeWas = speeds.get(id)?.write || 0;
+    const onToken = (t) => {
+      const now = performance.now();
+      steps += 1;
+      if (steps === 1) firstAt = now;
+      lastAt = now;
+      if (!limitMs) return;
+      said.push(...t);
+      if (now > end) over += 1;
+      const words = tok.decode(said, { skip_special_tokens: true });
+      if (onClock({ now, end, firstAt, steps, write: writeWas, text: words, over }) === 'stop') {
+        timed = true;
+        clock.interrupt();
+      }
+    };
+    const onText = (piece) => {
       const clean = piece.replace(END, '');
       if (!clean) return;
       text += clean;
       postMessage({ type: 'text', job, text: clean });
-    });
+    };
+    let a;
+    try {
+      a = await write(m, input.inputs, maxTokens, sampling, [stop, clock], onText, { past: input.past, onToken });
+    } catch (e) {
+      if (!input.past || steps) throw e;
+      input = plain(prompt, e);
+      readFrom = performance.now();
+      a = await write(m, input.inputs, maxTokens, sampling, [stop, clock], onText, { onToken });
+    }
     tokens += a.count;
     const n = a.fresh.dims[1];
-    const last = n ? Number(a.fresh[0].data[n - 1]) : -1;
-    const ended = [].concat(m.model.generation_config?.eos_token_id ?? tok.eos_token_id).map(Number).includes(last);
-    done({ text, cut: n >= maxTokens && !ended, stopped: stop.interrupted });
+    const lastId = n ? Number(a.fresh[0].data[n - 1]) : -1;
+    const ended = [].concat(m.model.generation_config?.eos_token_id ?? tok.eos_token_id).map(Number).includes(lastId);
+    const readTokens = input.inputs.input_ids.dims[1] - input.cached;
+    // How fast it read and wrote this time (only from enough tokens to tell).
+    if (!stop.interrupted && steps) {
+      remember(id, {
+        read: readTokens >= 16 ? (firstAt - readFrom) / readTokens : undefined,
+        write: steps >= 6 ? (lastAt - firstAt) / (steps - 1) : undefined,
+      });
+    }
+    let cut = n >= maxTokens && !ended;
+    if (timed) ({ text, cut } = endTimed(text));
+    done({ text, cut, late: timed && over > 0, stopped: stop.interrupted, readTokens, cachedTokens: input.cached });
   } finally {
     stops.delete(job);
   }
@@ -182,9 +356,10 @@ async function next() {
   if (!msg) return;
   busy = true;
   try {
-    await answer(msg);
+    if (msg.type === 'warm') await warm(msg);
+    else await answer(msg);
   } catch (e) {
-    postMessage({ type: 'error', job: msg.job, message: String(e?.message || e) });
+    if (msg.type === 'ask') postMessage({ type: 'error', job: msg.job, message: String(e?.message || e) });
   } finally {
     busy = false;
     next();
@@ -195,8 +370,15 @@ self.onmessage = async (e) => {
   const msg = e.data || {};
   if (msg.type === 'load') {
     load(msg.model, msg.repo).catch(() => {});
+  } else if (msg.type === 'warm') {
+    // Once is enough, and only while nothing else is waiting.
+    if (!queue.some((q) => q.type === 'warm' && q.model === msg.model && q.prefix === msg.prefix)) queue.push(msg);
+    next();
   } else if (msg.type === 'ask') {
-    queue.push(msg);
+    // Questions go before getting ready for later ones.
+    const at = queue.findIndex((q) => q.type === 'warm');
+    if (at >= 0) queue.splice(at, 0, msg);
+    else queue.push(msg);
     next();
   } else if (msg.type === 'stop') {
     const waiting = queue.findIndex((q) => q.job === msg.job);
@@ -207,6 +389,8 @@ self.onmessage = async (e) => {
   } else if (msg.type === 'forget') {
     const m = models.get(msg.model);
     models.delete(msg.model);
+    prefixes.delete(msg.model);
+    speeds.delete(msg.model);
     try { (await m)?.model?.dispose?.(); } catch { /* already gone */ }
   }
 };

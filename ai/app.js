@@ -17,8 +17,8 @@ import { providerReady, preloadProviders, signInWith, PROVIDER_NAMES } from './a
 import { isOwn, askOwn, loadOwn, ownState, onOwnChange, isDownloaded, removeOwn } from './own/own.js';
 import { readPlan, planFor, planBlock, describePlan, changeSentence, gameFromWords, buildGame, howToPlay } from './own/kit.js';
 import { fixSelf } from './own/prompt.js';
-import { isOpen, askOpen, loadOpen, openState, onOpenChange, openDownloaded, removeOpen } from './open/open.js';
-import { openAsk, openSettings as openAskSettings, fixOpenSelf } from './open/prompt.js';
+import { isOpen, askOpen, loadOpen, openState, onOpenChange, openDownloaded, removeOpen, warmOpen, OPEN_IDS } from './open/open.js';
+import { openAsk, openPrefix, openSettings as openAskSettings, openLimit, openReading, openShare, openPro, PLAN_ASK, WRITE_ASK, REVIEW_ASK, CHARS_PER_TOKEN, fixOpenSelf } from './open/prompt.js';
 import { loadBook, findFacts, kindOf } from './facts/facts.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -532,6 +532,13 @@ function aiInner(chat, m, i) {
   const mega = m.level === 'megacode';
   const own = onDevice(m.model); // a model on this device: no 10-minute MEGAcode builds there
   const since = Number(m.startedAt) || Date.now();
+  // A pro build's plan (4.4): open while it's written, then folded away above the program.
+  const plan = m.pro?.plan ? `<details class="plan"${live && !m.text ? ' open' : ''}><summary>${icon('i-think')}<span>The plan</span></summary>` +
+    `<div class="md">${renderMarkdown(m.pro.plan, MD)}</div></details>` : '';
+  if (live && !m.text && m.pro) {
+    return `${plan}<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'Planning the build')} · ${elapsedHtml(since)}</span></div>` +
+      `<p class="note">A pro build plans the program, writes it, then tests, fixes and reviews it. It can take about 10 minutes. Keep this tab open; you can use other chats meanwhile.</p>`;
+  }
   if (live && !m.text) {
     if (!mega || own) return `<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'Thinking')}</span></div>${autoNote(m)}`;
     return `<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'MEGAcode is planning your build')} · ${elapsedHtml(since)}</span></div>` +
@@ -539,13 +546,15 @@ function aiInner(chat, m, i) {
   }
   // Edit blocks show as cards that say what changed in the program (program.js).
   const edits = /```|~~~/.test(m.text || '') ? programsOf(chat).steps.get(i)?.edits || [] : [];
-  let html = m.text ? `<div class="md">${renderMarkdown(m.text, { ...MD, edits })}</div>` : '';
+  let html = plan + (m.text ? `<div class="md">${renderMarkdown(m.text, { ...MD, edits })}</div>` : '');
+  if (live && m.pro && !mega) html += `<div class="thinking building">${DOTS}<span>Building · ${elapsedHtml(since)}</span></div>`;
   if (live && mega) {
     html += isOwn(m.model) ? `<div class="thinking building">${DOTS}<span>Planning your game</span></div>`
       : own ? `<div class="thinking building">${DOTS}<span>Building · ${elapsedHtml(since)}</span></div>`
       : `<div class="thinking building">${DOTS}<span>MEGAcode is building · ${elapsedHtml(since)}</span></div>`;
   }
   if (m.test && !live) html += testHtml(chat, m, i);
+  if (m.buildNote && !live) html += `<p class="checked">${icon('i-check')}<span>${escapeHtml(m.buildNote)}</span></p>`;
   if (m.refused) html += '<p class="note">Amboola can\'t help with that one. Try asking another way.</p>';
   if (m.cut) html += '<p class="note">This reply was cut off. Ask Amboola to keep going.</p>';
   if (m.status === 'stopped') html += '<p class="note">Stopped.</p>';
@@ -833,6 +842,7 @@ async function ask(chat, { kind = 'chat', choice: c = choice(), voice = false, o
       chat.updatedAt = Date.now();
       // A program Amboola wrote or changed in Coding mode gets tested before the reply counts as finished.
       const testing = reply.status === 'done' && isCoding(reply) && chats.includes(chat) && testReply(chat, reply);
+      if (!testing && chats.includes(chat)) endBuild(chat, reply);
       saveChats();
       renderChatList();
       paintLast(chat);
@@ -1273,9 +1283,18 @@ function autoPick(chat, c) {
 // The chat as Amboola 2.1 and 4.4 read it. A game from the game kit is read as the
 // few words above it (its code is long and the kit wrote it, not the model).
 function openMessages(chat) {
-  return chat.messages.slice(0, -1)
+  const msgs = chat.messages.slice(0, -1);
+  const list = msgs
     .filter((m) => m.role === 'user' || (m.text && m.status !== 'notice' && m.status !== 'error'))
-    .map((m) => ({ role: m.role, content: m.role !== 'user' && m.kit ? m.kit.intro : contentOf(m) }));
+    .map((m) => ({ role: m.role, content: m.role !== 'user' && m.kit ? m.kit.intro : m.pro?.plan ? `${m.pro.plan}\n\n${contentOf(m)}` : contentOf(m) }));
+  // 2.1 and 4.4 read only the newest program in the chat in full (openHistory), so when it
+  // was changed with edits since, the newest message gets a copy of it as it is now.
+  const { current, base, steps } = programsOf(chat);
+  const last = list.at(-1);
+  if (current && last?.role === 'user' && !msgs.at(-1)?.program && [...steps.keys()].some((i) => i > base && i < msgs.length)) {
+    last.content = `${last.content}\n\n(The app attached the newest version of the program, as it is now, so you can change it exactly.)\n\n\`\`\`html\n${current}\n\`\`\``;
+  }
+  return list;
 }
 
 function openActivity(id, s = openState(id)) {
@@ -1297,6 +1316,8 @@ const getFactBook = () => (factBook ||= loadBook().catch((e) => { factBook = nul
 // has nothing good and Settings allow it, the start of a Wikipedia article. Only the
 // question (and, for a follow-up like "and its population?", the one before) goes to
 // Wikipedia. Never for coding. If anything fails, the model just answers without facts.
+// On the clock (4.4 on Fast and Medium), Wikipedia gets this long to answer, in ms.
+const WIKI_MS = { fast: 600, medium: 1000 };
 async function factsFor(chat, c, signal) {
   if (c.mode === 'coding' || c.level === 'megacode') return null;
   const asks = chat.messages.filter((m) => m.role === 'user');
@@ -1307,6 +1328,7 @@ async function factsFor(chat, c, signal) {
       book: kindOf(message) === 'fact' ? await getFactBook() : null,
       previous: String(asks.at(-2)?.text || ''),
       online: prefs.factsOnline && navigator.onLine !== false,
+      timeoutMs: openLimit(c) ? WIKI_MS[c.level] : undefined,
       signal,
     });
   } catch {
@@ -1323,10 +1345,20 @@ function noteFacts(reply, found) {
   else if (facts.some((f) => f.source === 'book')) reply.checked = 'book';
 }
 
+// A pro build's plan as it's kept: the plan alone, without code or a closing chat line.
+const tidyPlan = (text) => String(text || '').replace(/```[\s\S]*?(```|$)/g, '').replace(/<\|im_end\|>/g, '').trim().split('\n').slice(0, 24).join('\n');
+
 async function askOpenReply(chat, reply, signal, c) {
   const name = modelOf(c.model).name;
-  if (c.level === 'megacode' && finishGame(chat, reply, '')) return;
-  const working = c.level === 'megacode' ? `${name} is building` : 'Thinking';
+  // A game Amboola's game kit knows is built by the kit, in seconds: with MEGAcode, and
+  // on 4.4 in Coding mode at every level.
+  if ((c.level === 'megacode' || (c.model === '4.4' && c.mode === 'coding')) && !reply.fix && finishGame(chat, reply, '')) return;
+  // A pro build (4.4 at High in Coding mode, or MEGAcode): a new program is planned first,
+  // then written from the plan, then tested, fixed and reviewed (see Tests).
+  const pro = openPro(c) && !reply.fix;
+  const planFirst = pro && !programsOf(chat).current;
+  if (pro) reply.pro = { started: reply.startedAt, plan: '', reviews: 0, fixes: 0, tests: 0 };
+  const working = planFirst ? 'Planning the build' : pro ? `${name} is building` : c.level === 'megacode' ? `${name} is building` : 'Thinking';
   // Questions of fact and sums are looked up while the model gets ready.
   let checking = true;
   const factsWork = factsFor(chat, c, signal).finally(() => { checking = false; });
@@ -1351,14 +1383,46 @@ async function askOpenReply(chat, reply, signal, c) {
       reply.activity = working;
       paintSoon(chat);
     }
-    // On the processor (no graphics chip the browser can use) it reads less of a long
-    // chat, so it answers sooner.
-    const budget = openState(c.model).device === 'webgpu' ? 12000 : 6000;
-    const messages = openAsk({ name: profile.name }, openMessages(chat), { ...c, timeZone: TIME_ZONE, budget, facts });
+    // On the clock (4.4 on Fast and Medium) the answer ends within 1 or 2 seconds, so it
+    // reads what fits in that time at this device's speed: the newest message and its best
+    // fact always, then more facts and older messages. Otherwise, on the processor (no
+    // graphics chip the browser can use) it reads less of a long chat, so it answers sooner.
+    const settings = openAskSettings({ ...c, device: openState(c.model).device, facts });
+    const question = String(chat.messages.filter((m) => m.role === 'user').at(-1)?.text || '');
+    const share = settings.limitMs ? openShare(openReading(openState(c.model).speed, c.level), { facts, question }) : {};
+    // In Coding mode the newest program always fits, with room for the chat around it.
+    const program = c.mode === 'coding' || c.level === 'megacode' ? (programsOf(chat).current || '').length : 0;
+    const budget = share.budget ?? Math.min(Math.max(openState(c.model).device === 'webgpu' ? 12000 : 6000, program + 6000), 60000);
+    const asking = { ...c, timeZone: TIME_ZONE, budget, facts, timed: settings.limitMs > 0, factsMost: share.factsMost };
+    let messages = openAsk({ name: profile.name }, openMessages(chat), asking);
+    const prefix = openPrefix({ name: profile.name }, asking);
+    if (planFirst) {
+      // The plan: shown above the reply while it's written, and kept with it.
+      const asked = messages.at(-1);
+      const plan = await askOpen({
+        model: c.model,
+        messages: [...messages.slice(0, -1), { role: 'user', content: `${asked.content}\n\n${PLAN_ASK}` }],
+        prefix,
+        ...settings,
+        maxTokens: 500,
+        think: 0,
+        signal,
+        onText: (piece) => {
+          reply.pro.plan += piece;
+          paintSoon(chat);
+        },
+      });
+      if (plan.stopped || signal.aborted) { reply.status = 'stopped'; return; }
+      reply.pro.plan = tidyPlan(plan.text || reply.pro.plan);
+      reply.activity = `${name} is writing the program`;
+      paintSoon(chat);
+      messages = [...messages, { role: 'assistant', content: reply.pro.plan }, { role: 'user', content: WRITE_ASK }];
+    }
     result = await askOpen({
       model: c.model,
       messages,
-      ...openAskSettings({ ...c, device: openState(c.model).device, facts }),
+      prefix,
+      ...settings,
       signal,
       onThinking: () => {
         if (reply.text || reply.activity === `${name} is thinking`) return;
@@ -1390,6 +1454,10 @@ async function askOpenReply(chat, reply, signal, c) {
   raw = result.text || raw;
   reply.text = fixOpenSelf(raw.trim(), c.model);
   if (result.stopped || signal.aborted) { reply.status = 'stopped'; return; }
+  const asked = chat.messages[chat.messages.indexOf(reply) - 1];
+  if (asked?.source === 'review' && !/```/.test(reply.text) && /^\W*all done\b/i.test(reply.text)) {
+    reply.text = 'I checked the program against the plan: everything in it is there and works.';
+  }
   if (!reply.text) reply.text = "Sorry, I couldn't think of an answer to that. Try asking another way.";
   if (result.cut) reply.cut = true;
 }
@@ -1401,6 +1469,18 @@ const deviceHas = (id) => ownOnDevice.has(id) || deviceState(id)?.status === 're
 // Gets a model ready as soon as it's picked, so the first answer is quicker. The open models
 // are big downloads, so they only start with the first message, unless they're already here.
 const preload = (id) => { if (isOwn(id) || deviceHas(id)) loadDevice(id).catch(() => {}); };
+// Amboola 2.1 and 4.4, once ready, read the first part of their instructions ahead (the
+// worker keeps it), so the first answer is as quick as the next ones. For the model that's
+// picked, in the mode that's on (with Auto: both, if they're on the device).
+function warmPicked() {
+  if (!profile) return;
+  const auto = prefs.model === AUTO;
+  for (const id of auto ? OPEN_IDS : isOpen(prefs.model) ? [prefs.model] : []) {
+    const c = { model: id, level: auto ? 'medium' : levelFor(id), mode: prefs.mode };
+    warmOpen(id, openPrefix({ name: profile.name }, { ...c, timeZone: TIME_ZONE }));
+  }
+}
+onOpenChange((id, s) => { if (s.status === 'ready') setTimeout(warmPicked, 0); });
 const sizeText = (megabytes) => (megabytes >= 1000 ? `${(megabytes / 1000).toFixed(1)} GB` : `${megabytes} MB`);
 
 // ---------- Composer ----------
@@ -1767,6 +1847,7 @@ function setModel(id) {
       : `${m.name} is on. It downloads once (about ${sizeText(m.size)})${isOpen(id) ? ' with your first message' : ''}, then runs on this device: free, no limits, and it works offline.`);
     preload(id);
   }
+  warmPicked();
   if (isClaude(id) && id !== was) brain.then((b) => { if (b.kind === 'none') toast('Claude needs a Claude API key. Add one in Settings, under Claude.'); });
 }
 function pickModel(id) {
@@ -1800,7 +1881,11 @@ function pickLevel(modelId, levelId) {
   closeMenu(true);
   if (onDevice(modelId)) {
     if (was !== modelId) preload(modelId);
-    if (l.id === 'megacode') {
+    warmPicked();
+    if (openPro({ model: modelId, level: l.id, mode: 'coding' })) {
+      toast(l.id === 'megacode' ? `MEGAcode is on. ${modelOf(modelId).name} makes games Amboola's game kit knows in seconds, and builds other apps and games as a pro build: planned, written, tested, fixed and reviewed, in about 10 minutes.`
+        : `High is on. In Coding mode ${modelOf(modelId).name} makes pro builds: planned, written, tested, fixed and reviewed, in about 10 minutes.`);
+    } else if (l.id === 'megacode') {
       toast(isOwn(modelId) ? `MEGAcode is on. ${modelOf(modelId).name} makes games with Amboola's game kit: racing, platformers, space shooters, snake and more.`
         : `MEGAcode is on. ${modelOf(modelId).name} makes games with Amboola's game kit in seconds, and builds other apps itself.`);
     }
@@ -1814,6 +1899,7 @@ function setMode(mode) {
   prefs.mode = mode;
   savePrefs();
   renderMode();
+  warmPicked();
   if (!currentChat()) renderChips();
   toast(mode === 'coding' ? 'Coding mode is on' : 'Chat mode is on');
 }
@@ -2155,12 +2241,99 @@ function fixChoice(reply) {
   return { model, level, mode: 'coding' };
 }
 
+// Pro builds (Amboola 4.4 at High in Coding mode, or MEGAcode). The reply that started
+// one keeps its record in reply.pro: { started, plan, reviews, fixes, tests, bestAt, done }.
+// After its tests it gets up to PRO_FIXES fixes on its own, and once the program passes,
+// up to PRO_REVIEWS reviews against the plan (each tested again). New steps start only in
+// the first PRO_STEPS_MS, so a build takes about 10 minutes at most. If later changes
+// break a program that passed, the build ends with the last version that passed.
+const PRO_FIXES = 6;
+const PRO_REVIEWS = 1;
+const PRO_MS = 10 * 60 * 1000;
+// The pro build a reply belongs to: the reply itself, or the one before its run of fixes
+// and reviews (and a kept copy of the last version that passed).
+function proOf(chat, reply) {
+  let i = chat.messages.indexOf(reply);
+  while (i >= 0) {
+    const m = chat.messages[i];
+    if (m?.role !== 'assistant') return null;
+    if (m.pro) return m.pro;
+    if (m.keptBest) { i -= 1; continue; }
+    if (!isReport(chat.messages[i - 1])) return null;
+    i -= 2;
+  }
+  return null;
+}
+// Is there time for another step? It reads the program and writes its changes; at the speed
+// measured on this device, it must end within PRO_MS of the start (a minute a step, before
+// the speed is known).
+function proTime(chat, reply, build) {
+  const speed = openState(reply.model)?.speed;
+  const tokens = (programsOf(chat).current || '').length / CHARS_PER_TOKEN + 600;
+  const step = speed?.read > 0 ? tokens * speed.read + 800 * (speed.write > 0 ? speed.write : speed.read * 4) : 60 * 1000;
+  return Date.now() - build.started + step < PRO_MS;
+}
+// How a finished pro build went, under its last reply.
+function proNote(build) {
+  const parts = [build.plan ? 'planned' : '', 'written', `tested ${plural(build.tests, 'time')}`];
+  if (build.fixes) parts.push(`fixed ${plural(build.fixes, 'time')}`);
+  if (build.reviews) parts.push('reviewed against its plan');
+  if (build.kept) parts.push('kept the last version that passed');
+  return `Pro build: ${parts.filter(Boolean).join(', ')} · ${clock(Date.now() - build.started)} in all`;
+}
+// A reply in a pro build that has no program to test (a review that found nothing to
+// change, or a stop): the build ends there.
+function endBuild(chat, reply) {
+  const build = proOf(chat, reply);
+  if (!build || build.done) return;
+  build.done = Date.now();
+  if (build.tests) reply.buildNote = proNote(build);
+}
+// The newest changes broke a program that passed: the build ends with that version.
+function keepBest(chat, reply, build) {
+  const code = programsOf(chat).steps.get(build.bestAt)?.code;
+  if (!code) return false;
+  build.kept = true;
+  const kept = {
+    role: 'assistant', model: reply.model, level: reply.level, mode: 'coding', status: 'done', startedAt: Date.now(), tookMs: 0, keptBest: true,
+    text: `The newest changes broke the program, so here is the last version that passed its test.\n\n\`\`\`html\n${code}\n\`\`\``,
+  };
+  chat.messages.push(kept);
+  programCache.delete(chat);
+  saveChats();
+  paintLast(chat);
+  if (!testReply(chat, kept)) afterTest(chat, kept);
+  return true;
+}
+
 // After a test: send Amboola the problems to fix, or say the reply is ready.
 function afterTest(chat, reply) {
   const t = reply.test;
   if (!t || !profile || !chats.includes(chat)) return;
   const problems = (t.state === 'failed' ? t.errors.length : 0) + t.failed.length;
   const last = chat.messages[chat.messages.length - 1] === reply && !ui.running.has(chat.id);
+  const build = last && !reply.kit ? proOf(chat, reply) : null;
+  if (build && !build.done) {
+    const at = chat.messages.indexOf(reply);
+    build.tests += 1;
+    if (!problems && t.state !== 'skipped') build.bestAt = at;
+    const c = fixChoice(reply);
+    const free = !build.kept && canStart(c, true) && canAfford(costOf(c, 'fix'), true) && proTime(chat, reply, build);
+    if (problems && build.fixes < PRO_FIXES && free) {
+      build.fixes += 1;
+      sendFix(chat, reply, { auto: true, round: build.fixes, of: PRO_FIXES });
+      return;
+    }
+    if (!problems && t.state !== 'skipped' && build.plan && build.reviews < PRO_REVIEWS && free) {
+      build.reviews += 1;
+      sendFix(chat, reply, { auto: true, round: build.reviews, source: 'review', errors: [], failed: [] });
+      return;
+    }
+    if (problems && !build.kept && build.bestAt != null && build.bestAt !== at && keepBest(chat, reply, build)) return;
+    build.done = Date.now();
+    reply.buildNote = proNote(build);
+    if (problems) t.next = 'gave-up';
+  }
   // A game from Amboola's game kit that had problems: the kit builds it again its
   // careful way (no sound, fewer effects), and that gets tested too.
   if (problems && last && reply.kit?.intro && !reply.kit.safe) {
@@ -2172,7 +2345,7 @@ function afterTest(chat, reply) {
   // Amboola 1.3 and 1.5 don't fix code on their own, and a kit game that still has
   // problems isn't sent anywhere on its own: the Fix button asks Claude.
   if (problems && last && kitFix(reply)) t.next = 'own';
-  else if (problems && last) {
+  else if (problems && last && !build) {
     const round = roundOf(chat, reply) + 1;
     const c = fixChoice(reply);
     if (round > CONFIG.coding.autoFixRounds) t.next = 'gave-up';
@@ -2190,6 +2363,7 @@ function afterTest(chat, reply) {
 
 // The test report, as Amboola reads it.
 function reportText(r) {
+  if (r.source === 'review') return `${REVIEW_ASK}${r.program ? '\n\nThe program as it is now is below.' : ''}`;
   const name = r.title ? `“${r.title}”` : 'your program';
   const out = [r.source === 'run'
     ? `[Automatic message from the Amboola app, not typed by the person] The person ran ${name} with the Run button, and these problems happened while they used it:`
@@ -2205,10 +2379,10 @@ function reportText(r) {
 }
 
 // Sends Amboola a test report and asks it to fix the program (counts as 1 message).
-function sendFix(chat, reply, { auto, round, source = 'test', errors = reply.test?.errors || [], failed = reply.test?.failed || [] }) {
-  const report = { role: 'user', kind: 'test', auto, round, source, title: programTitle(programsOf(chat).current), errors, failed, text: '' };
+function sendFix(chat, reply, { auto, round, of, source = 'test', errors = reply.test?.errors || [], failed = reply.test?.failed || [] }) {
+  const report = { role: 'user', kind: 'test', auto, round, of, source, title: programTitle(programsOf(chat).current), errors, failed, text: '' };
   chat.messages.push(report);
-  if (needsProgramCopy(chat)) report.program = programsOf(chat).current;
+  if (source === 'review' || needsProgramCopy(chat)) report.program = programsOf(chat).current;
   report.text = reportText(report);
   ask(chat, { kind: 'fix', choice: fixChoice(reply) });
 }
@@ -2263,12 +2437,18 @@ function testHtml(chat, m, i) {
 
 // A test report in the chat: a small card instead of a message bubble.
 function reportHtml(chat, m) {
+  const fixer = chat.messages[chat.messages.indexOf(m) + 1];
+  const free = Boolean(fixer && isModel(fixer.model) && onDevice(fixer.model));
   const parts = [];
   if (m.errors?.length) parts.push(`${plural(m.errors.length, 'problem')} ${m.source === 'run' ? 'from your Run' : 'the test found'}`);
   if (m.failed?.length) parts.push(`${plural(m.failed.length, 'change')} that didn't fit`);
-  const head = m.auto ? `Auto-fix ${m.round} of ${CONFIG.coding.autoFixRounds}` : 'Fix';
+  if (m.source === 'review') {
+    return `<div class="report-card">${icon('i-check')}<div class="report-text"><strong>Review</strong>` +
+      `<span>The program passed its test, so Amboola checks it against its plan and adds anything missing.</span></div></div>`;
+  }
+  const head = m.auto ? `Auto-fix ${m.round} of ${m.of || CONFIG.coding.autoFixRounds}` : 'Fix';
   return `<div class="report-card">${icon('i-wrench')}<div class="report-text"><strong>${head}</strong>` +
-    `<span>Sent Amboola ${escapeHtml(parts.join(' and ') || 'a test report')}${m.program ? ', with the program as it is now' : ''}. Counts as 1 message.</span></div></div>`;
+    `<span>Sent Amboola ${escapeHtml(parts.join(' and ') || 'a test report')}${m.program ? ', with the program as it is now' : ''}. ${free ? 'Free, on this device.' : 'Counts as 1 message.'}</span></div></div>`;
 }
 
 // Problems while the person plays in the Run preview show in a bar with a Fix button.

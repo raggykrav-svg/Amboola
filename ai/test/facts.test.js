@@ -118,6 +118,10 @@ test('the words sent to Wikipedia: the question without its question words', () 
   assert.equal(wikiSubject('who invented the bicycle'), 'bicycle');
   assert.equal(wikiSubject('what does nasa stand for'), 'nasa');
   assert.equal(wikiSubject('what is the fastest snake'), 'snake');
+  // Wikipedia's search takes "uk" for the start of "Ukraine", so the names go in full.
+  assert.equal(wikiSearchWords('what is the longest river in the uk'), 'longest river United Kingdom');
+  assert.equal(wikiSearchWords('who was the first president of the U.S.?'), 'first president United States');
+  assert.equal(wikiSearchWords('tell me about ukraine'), 'ukraine');
 });
 
 test('Wikipedia: the article that covers the question, its first sentence and the ones that fit', async () => {

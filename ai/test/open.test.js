@@ -4,7 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { openSystem, openSettings, openHistory, openAsk, fixOpenSelf } from '../open/prompt.js';
+import { openSystem, openSettings, openHistory, openAsk, fixOpenSelf, openFixed, openPrefix, openLimit, openReading, openShare, TIMED_MS, CHARS_PER_TOKEN } from '../open/prompt.js';
+import { sentenceEnds, endTimed, onClock, EXTRA } from '../timed.js';
 import CONFIG from '../config.js';
 
 const now = new Date('2026-12-13T18:42:00Z');
@@ -25,7 +26,9 @@ test('the teaching says who it is honestly: Amboola, built on Qwen3.5 by Alibaba
   assert.match(s21, /^You are Amboola 2\.1, the AI assistant in the Amboola AI app\. You are talking with Alex\./);
   assert.match(s21, /built on Qwen3\.5 0\.8B, a free open model from Alibaba's Qwen team/);
   assert.match(s21, /You are not ChatGPT, Claude or a person/);
-  assert.match(s21, /Today is Sunday, December 13, 2026\. The time is 6:42 PM \(UTC\)\./);
+  assert.match(s21, /Today is Sunday, December 13, 2026\./);
+  assert.doesNotMatch(s21, /The time is/, 'the time only when they ask about it');
+  assert.match(openSystem({}, { now, timeZone: 'UTC', ask: 'what time is it?' }), /The time is 6:42 PM \(UTC\)\.\n\nLength:/);
   assert.match(openSystem({ name: 'Alex' }, { model: '4.4', now }), /Amboola 4\.4, made by the Amboola team and built on Qwen3\.5 2B/);
   assert.doesNotMatch(s21, /trained from zero/, '2.1 is not trained from zero');
 });
@@ -52,6 +55,92 @@ test('the app section only comes when the message is about the app; coding and v
   assert.ok(plain.length < 2600, `the teaching stays short for a small model (${plain.length})`);
 });
 
+test('the first part of the teaching stays the same from question to question, so the worker reads it once', () => {
+  const p = { name: 'Alex Kim' };
+  const base = { model: '4.4', now, timeZone: 'UTC' };
+  const kept = openPrefix(p, { ...base, level: 'medium' });
+  assert.equal(kept, `${openFixed(p, base)}\n\n`);
+  assert.match(kept, /^You are Amboola 4\.4[\s\S]*Today is Sunday, December 13, 2026\.[\s\S]*How to answer:[\s\S]*\n\n$/);
+  const found = { kind: 'fact', facts: [{ source: 'book', text: 'Australia: capital Canberra.' }] };
+  // Every level, a question about the time or the app, facts, a sum: all start with it.
+  for (const o of [
+    { level: 'fast' }, { level: 'medium' }, { level: 'high' }, { level: 'fast', timed: true },
+    { ask: 'what time is it?' }, { ask: 'how do I change the voice in settings?' },
+    { facts: found }, { facts: { kind: 'math', facts: [{ source: 'calculator', text: 'Calculator: 7 × 8 = 56' }] } },
+  ]) {
+    const s = openSystem(p, { ...base, ...o });
+    assert.ok(s.startsWith(kept), `starts with the kept part: ${JSON.stringify(o)}`);
+    assert.equal(openPrefix(p, { ...base, ...o }), kept, `the same kept part: ${JSON.stringify(o)}`);
+  }
+  // Coding mode and the voice assistant start differently; so does the next day.
+  assert.notEqual(openPrefix(p, { ...base, mode: 'coding' }), kept);
+  assert.notEqual(openPrefix(p, { ...base, level: 'megacode' }), kept);
+  assert.notEqual(openPrefix(p, { ...base, voice: true }), kept);
+  assert.notEqual(openPrefix(p, { ...base, now: new Date('2026-12-14T09:00:00Z') }), kept);
+  assert.ok(openSystem(p, { ...base, mode: 'coding' }).startsWith(openPrefix(p, { ...base, mode: 'coding' })));
+});
+
+test('4.4 answers on a clock on Fast and Medium (not 2.1, not High, not Coding mode), and reads what fits in it', () => {
+  assert.equal(openLimit({ model: '4.4', level: 'fast', mode: 'chat' }), TIMED_MS.fast);
+  assert.equal(openLimit({ model: '4.4', level: 'medium', mode: 'chat' }), TIMED_MS.medium);
+  assert.ok(TIMED_MS.fast < 1000 && TIMED_MS.medium < 2000, 'its own time, within 1 and 2 seconds');
+  for (const c of [{ model: '4.4', level: 'high' }, { model: '4.4', level: 'megacode' }, { model: '4.4', level: 'fast', mode: 'coding' }, { model: '2.1', level: 'fast' }]) {
+    assert.equal(openLimit(c), 0, JSON.stringify(c));
+  }
+  assert.equal(openSettings({ model: '4.4', level: 'fast' }).limitMs, TIMED_MS.fast);
+  assert.equal(openSettings({ model: '2.1', level: 'fast' }).limitMs, 0);
+  // Its length on the clock: an answer that fits.
+  assert.match(openSystem({}, { model: '4.4', level: 'fast', timed: true, now }), /Length: one or two short sentences\.$/);
+  assert.match(openSystem({}, { model: '4.4', level: 'medium', timed: true, now }), /Length: a short paragraph of at most four sentences, or a short list\.$/);
+  // Reading: none known yet means no limit; a fast device reads more than a slow one; a
+  // slow device still reads the question and its best fact.
+  assert.equal(openReading(null, 'fast'), Infinity);
+  assert.equal(openReading({ read: 5, write: 20 }, 'high'), Infinity);
+  const quick = openReading({ read: 2, write: 15 }, 'medium');
+  const slow = openReading({ read: 20, write: 80 }, 'medium');
+  assert.ok(quick > slow && slow >= 0, `${quick} > ${slow}`);
+  assert.ok(openReading({ read: 2, write: 15 }, 'fast') < quick, 'Fast reads less than Medium');
+  assert.equal(quick % CHARS_PER_TOKEN, 0);
+  const facts = { kind: 'fact', facts: [{ source: 'book', text: 'A'.repeat(300) }, { source: 'wikipedia', text: 'B'.repeat(600) }] };
+  const tight = openShare(0, { facts, question: 'what is the tallest mountain in the world?' });
+  assert.equal(tight.factsMost, 200, 'the best fact, cut short');
+  assert.ok(tight.budget >= 'what is the tallest mountain in the world?'.length, 'and the whole question');
+  assert.deepEqual(openShare(Infinity, { facts }), { budget: undefined, factsMost: Infinity });
+  const roomy = openShare(4000, { facts, question: 'hi' });
+  assert.equal(roomy.factsMost, 900);
+  assert.equal(roomy.budget, 3100);
+  // The facts part keeps the first fact, cut to its first sentences, when room is short.
+  const long = { kind: 'fact', facts: [{ source: 'wikipedia', text: 'Wikipedia, "Mount Everest": Mount Everest is Earth\'s highest mountain above sea level. It is in the Himalayas. It is 8,849 metres tall and was first climbed in 1953 by Edmund Hillary and Tenzing Norgay.' }, { source: 'book', text: 'More.' }] };
+  const fitted = openSystem({}, { now, facts: long, factsMost: 120 });
+  assert.match(fitted, /- Wikipedia, "Mount Everest": Mount Everest is Earth's highest mountain above sea level\. It is in the Himalayas\.\n/);
+  assert.doesNotMatch(fitted, /8,849|More\./);
+});
+
+test('the clock: where an answer may end, and when it stops', () => {
+  assert.deepEqual(sentenceEnds('Hi Alex! How are you? Good'), [8, 21]);
+  assert.deepEqual(sentenceEnds('It is about 5.'), [], 'a number may go on (5.5)');
+  assert.deepEqual(sentenceEnds('Tips:\n\n1.'), [], "a list's number");
+  assert.deepEqual(sentenceEnds('Tips:\n- Keep a regular bedtime\n- Avoid'), [30], 'a list item with a few words');
+  assert.deepEqual(sentenceEnds('Look:\n```js\nlet a = 1. ;\n```'), [], 'not inside code');
+  assert.deepEqual(endTimed('Sure! Here it is: one. Two'), { text: 'Sure! Here it is: one.', cut: false });
+  assert.deepEqual(endTimed('Tips:\n- Keep a regular bedtime\n- Avoid'), { text: 'Tips:\n- Keep a regular bedtime', cut: false });
+  assert.deepEqual(endTimed('Here:\n```svg\n<svg/>\n```\n\nIt shows'), { text: 'Here:\n```svg\n<svg/>\n```', cut: false });
+  assert.deepEqual(endTimed('Here:\n```js\nlet a'), { text: 'Here:\n```js\nlet a\n```', cut: true });
+  assert.deepEqual(endTimed('The tallest animal is'), { text: 'The tallest animal is', cut: true });
+  // Time left: a finished sentence stops only when a new one wouldn't fit.
+  assert.equal(onClock({ now: 100, end: 900, firstAt: 0, steps: 11, text: 'Paris is the capital of France.' }), 'go');
+  assert.equal(onClock({ now: 800, end: 900, firstAt: 0, steps: 81, text: 'Paris is the capital of France.' }), 'stop');
+  assert.equal(onClock({ now: 800, end: 900, firstAt: 0, steps: 81, text: 'Paris is the capital' }), 'go');
+  // Time up: stop where a sentence ended; with none yet, finish the first one, at most EXTRA more.
+  assert.equal(onClock({ now: 950, end: 900, firstAt: 0, steps: 20, text: 'Paris is the capital of France. It is' }), 'stop');
+  assert.equal(onClock({ now: 950, end: 900, firstAt: 0, steps: 20, text: 'Paris is the', over: 3 }), 'go');
+  assert.equal(onClock({ now: 950, end: 900, firstAt: 0, steps: 20, text: 'Paris is the', over: EXTRA }), 'stop');
+  assert.equal(onClock({ now: 950, end: 900, firstAt: 0, steps: 20, text: 'It is about 5.', over: 1 }), 'go', 'not on half a number');
+  // Code and pictures are written in full.
+  assert.equal(onClock({ now: 5000, end: 900, firstAt: 0, steps: 200, text: 'Here:\n```svg\n<svg>', over: 100 }), 'go');
+  assert.equal(onClock({ now: 5000, end: 900, firstAt: 0, steps: 200, text: 'Here:\n```svg\n<svg/>\n```' }), 'stop');
+});
+
 test('how long each model may write, thinking only at High, cooler sampling for code', () => {
   assert.deepEqual([openSettings({ model: '2.1', level: 'fast' }).maxTokens, openSettings({ model: '4.4', level: 'fast' }).maxTokens], [220, 300]);
   assert.equal(openSettings({ model: '2.1', level: 'megacode' }).maxTokens, 6000);
@@ -63,7 +152,9 @@ test('how long each model may write, thinking only at High, cooler sampling for 
   assert.equal(openSettings({ model: '2.1', level: 'medium', device: 'wasm' }).maxTokens, 350);
   assert.equal(openSettings({ model: '4.4', level: 'high', device: 'wasm' }).maxTokens, 900);
   assert.equal(openSettings({ model: '2.1', level: 'medium', device: 'webgpu' }).maxTokens, 700);
-  assert.equal(openSettings({ model: '2.1', level: 'medium', mode: 'coding', device: 'wasm' }).maxTokens, 700);
+  // Coding mode has room for a whole program at every level, on any device.
+  assert.equal(openSettings({ model: '2.1', level: 'medium', mode: 'coding', device: 'wasm' }).maxTokens, 3000);
+  assert.ok(openSettings({ model: '4.4', level: 'fast', mode: 'coding' }).maxTokens >= 2500);
   assert.equal(openSettings({ model: '2.1', level: 'megacode', device: 'wasm' }).maxTokens, 6000);
 });
 

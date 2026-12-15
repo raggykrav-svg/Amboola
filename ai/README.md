@@ -87,12 +87,22 @@ Double-click a model to pick its level. The level decides how much it thinks bef
 
 | Level | What it's for | Amboola 2.1 and 4.4 | Claude |
 | --- | --- | --- | --- |
-| **Fast** | Easy things. Answers right away. | A few sentences | Thinks a little; up to 16,000 tokens |
-| **Medium** (the default) | The normal one. Good for most things. | A few paragraphs | Thinks more; up to 32,000 tokens |
-| **High** | Long texts and deeper thinking. | Thinks first (on a graphics chip), then a long answer | Thinks hard; up to 64,000 tokens |
-| **MEGAcode** | Coding: whole apps and games, then tests and fixes them. Needs GitHub connected. | A game Amboola's game kit knows is built in seconds; other apps they write themselves | Anthropic's most capable model; up to 128,000 tokens; can take about 10 minutes and counts as 5 messages |
+| **Fast** | Easy things. Answers right away. | A few sentences. 4.4 in a chat: one or two, within about 1 second | Thinks a little; up to 16,000 tokens |
+| **Medium** (the default) | The normal one. Good for most things. | A few paragraphs. 4.4 in a chat: a short paragraph, within about 2 seconds | Thinks more; up to 32,000 tokens |
+| **High** | Long texts and deeper thinking. | Thinks first (on a graphics chip), then a long answer. 4.4 in Coding mode: a pro build, up to about 10 minutes | Thinks hard; up to 64,000 tokens |
+| **MEGAcode** | Coding: whole apps and games, then tests and fixes them. Needs GitHub connected. | A game Amboola's game kit knows is built in seconds. Other apps 2.1 writes itself, and 4.4 makes a pro build (up to about 10 minutes) | Anthropic's most capable model; up to 128,000 tokens; can take about 10 minutes and counts as 5 messages |
 
 Every program any model writes is tested by the app, and problems go back to the model to fix.
+
+### Amboola 4.4: answers in a second or two, and pro builds
+
+Amboola 4.4 is the smartest model on your device, and its best coder.
+
+- **Fast and Medium answer on a clock.** In a chat, 4.4 answers within about **1 second** on Fast and **2 seconds** on Medium, counted from when you send the message, once 4.4 is ready on your device (the first download and start take longer) and isn't busy answering in another chat. When the time is up it ends at the end of a sentence: one or two sentences on Fast, a short paragraph on Medium. Code and pictures in an answer are always written in full, and Coding mode isn't on the clock (a program can't be written in 2 seconds).
+- **How it fits in the time.** Reading is the slow part for a model on a device, so as soon as 4.4 is ready it reads the first part of its instructions (who it is and how to answer, which stay the same from question to question) and keeps what it read. Each question then reads only what's new: the question, the facts found for it and the length to answer. The app measures how fast 4.4 reads and writes on your device, and on the clock it gives 4.4 only as much of a long chat and of the facts as fits in the time (the question and its best fact always). Wikipedia gets a second at most.
+- **On a slow device.** With a graphics chip (WebGPU) that's enough. Without one (most phones, and browsers that can't use the graphics chip), 4.4 runs on the processor and writes only a few words a second, so even one sentence can take longer than a second. There it answers as briefly as it can (one full sentence) and as soon as it can, but not always within the time. For quick answers on a phone, pick Amboola 2.1, or 1.3 and 1.5 (within 2 seconds on Fast).
+- **High in Coding mode, and MEGAcode, make pro builds.** For a new app or game, 4.4 first writes a short plan (its features, controls, look and parts; you see it above the program), then the whole program, following the plan. The app tests it, and 4.4 fixes what the test found, up to 6 times. Once the program passes, 4.4 checks it against its plan, feature by feature, adds anything missing, and that's tested too. If a later change breaks a program that had passed, the build ends with the last version that passed. A note under the program says how it went (*Pro build: planned, written, tested 3 times, fixed 1 time, reviewed against its plan · 6:40 in all*). A new step starts only if it can finish within about 10 minutes of your message at the speed measured on your device, so a build takes up to about 10 minutes (a little more on a slow device, where even the first program takes long to write). In a pro build 4.4 changes a program with small edits instead of writing it all again, and the app always gives it the program exactly as it is now. Games Amboola's game kit knows (racing, platformers, space shooters, snake and more) are built by the kit in seconds instead, with MEGAcode and in Coding mode at every level.
+- **To be honest about it:** 4.4 is built on a 2-billion-parameter model. Pro builds make it a careful coder of one-page apps and games, and they catch and fix many of its mistakes, but it still makes more mistakes than a big online AI, and for big or hard projects Claude (the extra choice) is far stronger.
 
 ### Amboola's own models: Amboola 1.3 and 1.5
 
@@ -283,7 +293,8 @@ Nobody can promise an app goes viral, but these steps give it the best chance:
 | `.env.example` | Private server settings (copy to `.env`) |
 | `icons/`, `og-image.png`, `manifest.webmanifest` | App icons, the link preview picture and the home-screen app settings |
 | `keybrain.js` | The Claude choice from a Claude API key saved on the device, for pages with no server |
-| `open/` | Amboola 2.1 and 4.4: the worker that runs Qwen3.5 on the device (`worker.js`), downloading and removing it (`open.js`), and their teaching (`prompt.js`) |
+| `open/` | Amboola 2.1 and 4.4: the worker that runs Qwen3.5 on the device (`worker.js`, which keeps what it read of the instructions, measures its speed and answers on a clock), downloading and removing it (`open.js`), and their teaching (`prompt.js`, with the pro build's plan and review) |
+| `timed.js` | The clock: where an answer may end in time (at the end of a sentence, never inside code), for Amboola 4.4 on Fast and Medium and 1.3 and 1.5 on Fast |
 | `facts/` | What 2.1 and 4.4 check facts in: Amboola's fact book (`general.txt`, `world.txt` and the script that makes `world.txt`), and `facts.js`, which looks a question up in it, works out sums and reads Wikipedia. See [Getting facts right](#getting-facts-right) |
 | `vendor/transformers/` | ONNX Runtime Web, the engine that runs Amboola 2.1 and 4.4 in the browser on a graphics chip (WebGPU), and the licenses. Transformers.js itself comes from jsDelivr at a pinned version (see its README) |
 | `vendor/onnxruntime/` | ONNX Runtime Web's processor build, for devices without WebGPU (downloaded only there), with its license |

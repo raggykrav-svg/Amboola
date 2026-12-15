@@ -299,6 +299,9 @@ export function kindOf(message) {
 export function wikiSearchWords(question) {
   return unaccent(String(question || ''))
     .replace(/\bstands? for\b/gi, ' ')
+    // Wikipedia's search takes "uk" for the start of "Ukraine": the names in full.
+    .replace(/\b(the )?(uk|u\.k\.)(?=[\s?!.,]|$)/gi, ' United Kingdom ')
+    .replace(/\b(the )?(usa|u\.s\.a?\.?)(?=[\s?!.,]|$)/gi, ' United States ')
     .replace(/[?!.,;:"“”()]/g, ' ')
     .split(/\s+/)
     .filter((w) => w && !STOP.has(w.toLowerCase().replace(/[’']s$/, '').replace(/[’']/g, '')))

@@ -32,12 +32,12 @@ export default {
       name: 'Amboola 4.4',
       open: { repo: 'onnx-community/Qwen3.5-2B-ONNX', base: 'Qwen3.5 2B' },
       size: 1400,
-      blurb: 'Smartest on your device. For hard questions and big projects. Best on a computer.',
+      blurb: 'Smartest on your device, and its best coder. For hard questions and big projects. Best on a computer.',
       levelBlurbs: {
-        fast: 'Short answers, right away.',
-        medium: 'The normal one. Good for most things.',
-        high: 'For long texts and hard questions. With a graphics chip it thinks first, so it takes longer.',
-        megacode: "Makes games with Amboola's game kit in seconds, and builds other apps itself, then tests them.",
+        fast: 'Chat answers in about 1 second once it\'s ready: a sentence or two. Slow devices take a little longer.',
+        medium: 'Chat answers in about 2 seconds once it\'s ready: a short paragraph. Slow devices take a little longer.',
+        high: 'Coding mode: pro builds that plan, write, test, fix and review a program, in about 10 minutes. Chats: long texts and hard questions.',
+        megacode: "Pro builds of whole apps and games: planned, written, tested, fixed and reviewed, in about 10 minutes. Games Amboola's game kit knows take seconds.",
       },
     },
     {

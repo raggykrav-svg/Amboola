@@ -13,6 +13,7 @@
 import { ID } from './tokenizer.js';
 import { pick } from './engine.js';
 import { buildPrompt, samplingFor, BANNED } from './prompt.js';
+import { endsSentence, endInTime, mix } from '../timed.js';
 
 // Fast's time for one answer, in ms. The page takes a few ms more to send the question
 // and show the answer, which keeps it within 2 seconds.
@@ -55,31 +56,14 @@ export function warmUp(model) {
 
 // The speed after an answer (r, from writeAnswer): the newest measure counts for half.
 export function newSpeed(was, r) {
-  const mix = (a, b) => (a > 0 ? (b > 0 ? (a + b) / 2 : a) : b);
   return {
     read: r.promptTokens >= 24 ? mix(was?.read, r.readMs) : was?.read,
     write: r.tokens >= 4 ? mix(was?.write, r.writeMs) : was?.write,
   };
 }
 
-// Does the text end a sentence ("…done." "Really?!" "(see below.)")?
-const SENTENCE_END = /[.!?…]["'”’)\]*_]*\s*$/;
-export const endsSentence = (text) => SENTENCE_END.test(text);
-
-// An answer that ran out of time: it ends at its last full sentence, unless that's only
-// a word or two ("Sure!") from a longer answer. Then it keeps what it has, and `cut` says
-// it stops mid-way. Code keeps everything, with its code block closed.
-export function endInTime(text) {
-  const fences = (text.match(/```/g) || []).length;
-  if (fences) return { text: fences % 2 ? `${text.trimEnd()}\n\`\`\`` : text, cut: true };
-  const trimmed = text.trimEnd();
-  if (endsSentence(trimmed)) return { text: trimmed, cut: false };
-  let end = -1;
-  for (const m of trimmed.matchAll(/[.!?…]["'”’)\]*_]*(?=\s)/g)) end = m.index + m[0].length;
-  const kept = trimmed.slice(0, end);
-  if (end > 0 && (end >= trimmed.length / 2 || kept.split(/\s+/).length >= 6)) return { text: kept, cut: false };
-  return { text: trimmed, cut: true };
-}
+// Sentences and answers that ran out of time: shared with Amboola 4.4 (../timed.js).
+export { endsSentence, endInTime };
 
 // o: { model (engine Model), tok, memory, level, mode, name ('Amboola 1.3'), person, now (Date),
 //      messages, speed ({ read, write } ms a token on this device, when known),

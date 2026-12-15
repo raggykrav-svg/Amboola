@@ -8,13 +8,13 @@
 // vendor/onnxruntime/ without, about 14 MB) is saved the first time it's used, so only
 // people who use them download it, and so is Transformers.js, which comes from jsDelivr
 // at a pinned version (TRANSFORMERS_URL, the same as in open/worker.js).
-const CACHE = 'amboola-v6';
+const CACHE = 'amboola-v7';
 const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
 const SHELL = [
   './', 'index.html', 'app.css', 'app.js', 'apps.js', 'auth.js', 'auto.js', 'brain.js', 'config.js',
   'loopguard.js', 'markdown.js', 'program.js', 'usage.js', 'voice.js', 'keybrain.js', 'manifest.webmanifest',
   'own/own.js', 'own/files.js', 'own/worker.js', 'own/engine.js', 'own/kernel.js', 'own/answer.js', 'own/tokenizer.js', 'own/memory.js', 'own/prompt.js',
-  'open/open.js', 'open/worker.js', 'open/prompt.js', 'facts/facts.js', 'facts/general.txt', 'facts/world.txt',
+  'timed.js', 'open/open.js', 'open/worker.js', 'open/prompt.js', 'facts/facts.js', 'facts/general.txt', 'facts/world.txt',
   'own/kit.js', 'own/kit/runtime.js', 'own/kit/draw.js', 'own/kit/racing.js', 'own/kit/side.js', 'own/kit/sky.js', 'own/kit/board.js',
   'icons/icon-64.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];

@@ -12,9 +12,12 @@ const repoOf = (id) => OPEN_MODELS.find((m) => m.id === id)?.open.repo;
 // Transformers.js keeps the downloaded files in this cache.
 export const CACHE = 'transformers-cache';
 
-const state = new Map(OPEN_IDS.map((id) => [id, { status: 'idle', loaded: 0, total: 0, info: null, device: '', error: '' }]));
+// speed: how fast the model reads and writes on this device ({ read, write } in ms a
+// token), as the worker measured it; the app fits answers on the clock to it.
+const state = new Map(OPEN_IDS.map((id) => [id, { status: 'idle', loaded: 0, total: 0, info: null, device: '', error: '', speed: null }]));
 const listeners = new Set();
-const jobs = new Map(); // job → { onText, onThinking, resolve, reject }
+const jobs = new Map(); // job → { model, onText, onThinking, resolve, reject }
+const warmed = new Set(); // "model\nprefix" the worker was asked to read ahead
 const loading = new Map(); // id → Promise
 let worker = null;
 let cpuOnly = false; // WebGPU failed here once: the processor from then on
@@ -41,6 +44,8 @@ function getWorker() {
     } else if (msg.type === 'ready' && s) {
       Object.assign(s, { status: 'ready', info: msg.info, device: msg.info?.device || s.device, error: '' });
       changed(msg.model);
+    } else if (msg.type === 'speed' && s) {
+      s.speed = { read: msg.read, write: msg.write };
     } else if (msg.type === 'gpu-failed') {
       gpuFailed();
     } else if (msg.type === 'text') {
@@ -50,6 +55,7 @@ function getWorker() {
     } else if (msg.type === 'done') {
       const j = jobs.get(msg.job);
       jobs.delete(msg.job);
+      if (j && msg.speed && state.has(j.model)) state.get(j.model).speed = msg.speed;
       j?.resolve(msg);
     } else if (msg.type === 'error') {
       if (msg.job) {
@@ -68,6 +74,7 @@ function getWorker() {
     jobs.clear();
     for (const [id, s] of state) if (s.status === 'loading') { Object.assign(s, { status: 'error', error: err.message }); changed(id); }
     loading.clear();
+    warmed.clear();
     worker = null;
   };
   return worker;
@@ -80,6 +87,7 @@ function gpuFailed() {
   cpuOnly = true;
   worker?.terminate();
   worker = null;
+  warmed.clear();
   const err = new Error('Amboola moved to the processor on this device. Please try again.');
   for (const [, j] of jobs) j.reject(err);
   jobs.clear();
@@ -133,22 +141,37 @@ export async function removeOpen(id) {
     await Promise.all((await cachedUrls(id)).map((u) => cache.delete(u)));
   } catch { /* nothing kept */ }
   worker?.postMessage({ type: 'forget', model: id });
-  Object.assign(state.get(id), { status: 'idle', loaded: 0, total: 0, info: null, error: '' });
+  for (const k of warmed) if (k.startsWith(`${id}\n`)) warmed.delete(k);
+  Object.assign(state.get(id), { status: 'idle', loaded: 0, total: 0, info: null, error: '', speed: null });
   changed(id);
 }
 
+// Gets a model that is ready ahead for the next question: it reads the first part of
+// its instructions (prefix, the same from question to question) and keeps what it read,
+// and it measures how fast it is on this device. Only once for each prefix.
+export function warmOpen(id, prefix) {
+  if (!isOpen(id) || !prefix || state.get(id).status !== 'ready') return;
+  const key = `${id}\n${prefix}`;
+  if (warmed.has(key)) return;
+  warmed.add(key);
+  getWorker().postMessage({ type: 'warm', model: id, repo: repoOf(id), prefix });
+}
+
 // Asks Amboola 2.1 or 4.4. messages: [{ role: 'system'|'user'|'assistant', content }],
-// the person's newest last. onText(piece) hears the answer as it's written, and
-// onThinking(chars) how far its thinking got (High). Resolves with
-// { text, tokens, ms, cut, stopped, device }.
-export async function askOpen({ model, messages, maxTokens, think = 0, sampling, thinkSampling, onText = () => {}, onThinking = () => {}, signal }) {
+// the person's newest last. prefix: the start of the system message that stays the same
+// from question to question (the worker keeps what it read of it). limitMs: the answer
+// ends within this many ms, at the end of a sentence (0: no clock). onText(piece) hears
+// the answer as it's written, and onThinking(chars) how far its thinking got (High).
+// Resolves with { text, tokens, ms, cut, late, stopped, device, readTokens, cachedTokens }.
+export async function askOpen({ model, messages, prefix = '', limitMs = 0, maxTokens, think = 0, sampling, thinkSampling, onText = () => {}, onThinking = () => {}, signal }) {
   await loadOpen(model);
   if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
   const job = nextJob++;
   const w = getWorker();
+  if (prefix) warmed.add(`${model}\n${prefix}`); // read with this question, then kept
   return new Promise((resolve, reject) => {
-    jobs.set(job, { onText, onThinking, resolve, reject });
+    jobs.set(job, { model, onText, onThinking, resolve, reject });
     signal?.addEventListener('abort', () => w.postMessage({ type: 'stop', job }), { once: true });
-    w.postMessage({ type: 'ask', job, model, repo: repoOf(model), messages, maxTokens, think, sampling, thinkSampling });
+    w.postMessage({ type: 'ask', job, model, repo: repoOf(model), messages, prefix, limitMs, maxTokens, think, sampling, thinkSampling });
   });
 }
