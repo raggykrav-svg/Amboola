@@ -36,6 +36,11 @@ const TIMED_LENGTH = {
   fast: 'Length: one or two short sentences.',
   medium: 'Length: a short paragraph of at most four sentences, or a short list.',
 };
+// On a slow device (the processor) fewer words fit in the time: there it's asked for one
+// short sentence, so it doesn't start a list it can't finish ("Here are three tips…").
+const TIMED_SHORT = 'Length: one short sentence, with no heading and no list, even when they ask for several things: put the most useful point in it.';
+const SHORT_FITS = 24; // tokens of answer that fit in the time: under this, one short sentence
+const FEW_FITS = 48; // under this, one or two (Fast's length) at Medium too
 // For a question of fact or a sum, short is right: a small model that keeps going
 // starts making things up.
 const FACT_LENGTH = 'Length: answer in one to three sentences, unless they ask for more.';
@@ -184,8 +189,9 @@ export const openPrefix = (profile = {}, opts = {}) => `${openFixed(profile, opt
 
 // The instructions. profile: { name }. opts: { model: '2.1'|'4.4', level, mode:
 // 'chat'|'coding', voice, now: Date, timeZone, ask: the person's newest message, facts,
-// factsIn, timed: true when it answers on a clock (4.4 on Fast and Medium), factsMost:
-// at most this many characters of facts }.
+// factsIn, timed: true when it answers on a clock (4.4 on Fast and Medium), fits: how many
+// tokens of answer fit in that time on this device (openWriting), factsMost: at most this
+// many characters of facts }.
 export function openSystem(profile = {}, opts = {}) {
   const level = Object.hasOwn(LENGTH, opts.level ?? '') ? opts.level : 'medium';
   const coding = isCodingAsk(opts);
@@ -199,8 +205,9 @@ export function openSystem(profile = {}, opts = {}) {
   const brief = !coding && (level === 'fast' || level === 'medium');
   const math = brief && opts.facts?.kind === 'math' && opts.facts.facts?.length;
   const timed = brief && opts.timed && Object.hasOwn(TIMED_LENGTH, level);
+  const fits = opts.fits > 0 ? opts.fits : Infinity;
   parts.push(coding ? CODE_LENGTH[level] : math ? MATH_LENGTH
-    : timed ? (isFactual(opts.facts) ? TIMED_LENGTH.fast : TIMED_LENGTH[level])
+    : timed ? (fits < SHORT_FITS ? TIMED_SHORT : isFactual(opts.facts) || fits < FEW_FITS ? TIMED_LENGTH.fast : TIMED_LENGTH[level])
       : brief && isFactual(opts.facts) ? FACT_LENGTH : LENGTH[level]);
   return `${openFixed(profile, opts)}\n\n${parts.join('\n\n')}`;
 }
@@ -278,6 +285,12 @@ export function openReading(speed, level) {
   if (!limit || !(speed?.read > 0)) return Infinity;
   const time = Math.min(limit * READ_SHARE, limit - TIMED_ANSWER[level] * (speed.write > 0 ? speed.write : speed.read * 4));
   return Math.max(0, Math.floor(time / speed.read) - READ_OVERHEAD) * CHARS_PER_TOKEN;
+}
+// How many tokens of answer Amboola 4.4 can write on the clock at the speed measured on this
+// device (Infinity before it's known, or with no clock).
+export function openWriting(speed, level) {
+  const limit = TIMED_MS[level];
+  return limit && speed?.write > 0 ? Math.floor(limit / speed.write) : Infinity;
 }
 // What the reading on the clock is shared out as: { budget, factsMost }. Facts first (up
 // to half, and the best one always), then the chat (the newest message always).

@@ -57,10 +57,11 @@ const endedHere = (text) => sentenceEnds(text).includes(text.trimEnd().length);
 export function endTimed(text) {
   if (inCode(text)) return { text: `${text.trimEnd()}\n\`\`\``, cut: true };
   const trimmed = text.trimEnd();
-  if (endedHere(trimmed) || /```$/.test(trimmed)) return { text: trimmed, cut: false };
+  if (/```$/.test(trimmed)) return { text: trimmed, cut: false };
   const closed = trimmed.lastIndexOf('```') + 3;
-  const ends = sentenceEnds(trimmed).filter((i) => i >= closed);
-  if (ends.length) return { text: trimmed.slice(0, ends.at(-1)).trimEnd(), cut: false };
+  // Found in the text as written, where a list item ends at its line break.
+  const ends = sentenceEnds(text).filter((i) => i >= closed);
+  if (ends.length) return { text: text.slice(0, ends.at(-1)).trimEnd(), cut: false };
   if (closed > 2) return { text: trimmed.slice(0, closed), cut: false };
   return { text: trimmed, cut: true };
 }

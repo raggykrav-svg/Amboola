@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { openSystem, openSettings, openHistory, openAsk, fixOpenSelf, openFixed, openPrefix, openLimit, openReading, openShare, TIMED_MS, CHARS_PER_TOKEN } from '../open/prompt.js';
+import { openSystem, openSettings, openHistory, openAsk, fixOpenSelf, openFixed, openPrefix, openLimit, openReading, openWriting, openShare, TIMED_MS, CHARS_PER_TOKEN } from '../open/prompt.js';
 import { sentenceEnds, endTimed, onClock, EXTRA } from '../timed.js';
 import CONFIG from '../config.js';
 
@@ -92,6 +92,14 @@ test('4.4 answers on a clock on Fast and Medium (not 2.1, not High, not Coding m
   // Its length on the clock: an answer that fits.
   assert.match(openSystem({}, { model: '4.4', level: 'fast', timed: true, now }), /Length: one or two short sentences\.$/);
   assert.match(openSystem({}, { model: '4.4', level: 'medium', timed: true, now }), /Length: a short paragraph of at most four sentences, or a short list\.$/);
+  // On a slow device fewer words fit: one short sentence (no list it can't finish), and at
+  // Medium, Fast's length when only a little more fits.
+  assert.equal(openWriting({ read: 12, write: 130 }, 'medium'), 14);
+  assert.equal(openWriting(null, 'fast'), Infinity);
+  assert.equal(openWriting({ read: 5, write: 20 }, 'high'), Infinity);
+  assert.match(openSystem({}, { model: '4.4', level: 'medium', timed: true, fits: 14, now }), /Length: one short sentence, with no heading and no list/);
+  assert.match(openSystem({}, { model: '4.4', level: 'medium', timed: true, fits: 40, now }), /Length: one or two short sentences\.$/);
+  assert.match(openSystem({}, { model: '4.4', level: 'medium', timed: true, fits: 90, now }), /a short paragraph/);
   // Reading: none known yet means no limit; a fast device reads more than a slow one; a
   // slow device still reads the question and its best fact.
   assert.equal(openReading(null, 'fast'), Infinity);
@@ -124,6 +132,7 @@ test('the clock: where an answer may end, and when it stops', () => {
   assert.deepEqual(sentenceEnds('Look:\n```js\nlet a = 1. ;\n```'), [], 'not inside code');
   assert.deepEqual(endTimed('Sure! Here it is: one. Two'), { text: 'Sure! Here it is: one.', cut: false });
   assert.deepEqual(endTimed('Tips:\n- Keep a regular bedtime\n- Avoid'), { text: 'Tips:\n- Keep a regular bedtime', cut: false });
+  assert.deepEqual(endTimed('Here are three tips:\n\n*   **Keep your bedroom cool**\n'), { text: 'Here are three tips:\n\n*   **Keep your bedroom cool**', cut: false }, 'a list item that ended at its line break');
   assert.deepEqual(endTimed('Here:\n```svg\n<svg/>\n```\n\nIt shows'), { text: 'Here:\n```svg\n<svg/>\n```', cut: false });
   assert.deepEqual(endTimed('Here:\n```js\nlet a'), { text: 'Here:\n```js\nlet a\n```', cut: true });
   assert.deepEqual(endTimed('The tallest animal is'), { text: 'The tallest animal is', cut: true });

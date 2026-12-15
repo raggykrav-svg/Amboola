@@ -18,7 +18,7 @@ import { isOwn, askOwn, loadOwn, ownState, onOwnChange, isDownloaded, removeOwn 
 import { readPlan, planFor, planBlock, describePlan, changeSentence, gameFromWords, buildGame, howToPlay } from './own/kit.js';
 import { fixSelf } from './own/prompt.js';
 import { isOpen, askOpen, loadOpen, openState, onOpenChange, openDownloaded, removeOpen, warmOpen, OPEN_IDS } from './open/open.js';
-import { openAsk, openPrefix, openSettings as openAskSettings, openLimit, openReading, openShare, openPro, PLAN_ASK, WRITE_ASK, REVIEW_ASK, CHARS_PER_TOKEN, fixOpenSelf } from './open/prompt.js';
+import { openAsk, openPrefix, openSettings as openAskSettings, openLimit, openReading, openWriting, openShare, openPro, PLAN_ASK, WRITE_ASK, REVIEW_ASK, CHARS_PER_TOKEN, fixOpenSelf } from './open/prompt.js';
 import { loadBook, findFacts, kindOf } from './facts/facts.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -1393,7 +1393,8 @@ async function askOpenReply(chat, reply, signal, c) {
     // In Coding mode the newest program always fits, with room for the chat around it.
     const program = c.mode === 'coding' || c.level === 'megacode' ? (programsOf(chat).current || '').length : 0;
     const budget = share.budget ?? Math.min(Math.max(openState(c.model).device === 'webgpu' ? 12000 : 6000, program + 6000), 60000);
-    const asking = { ...c, timeZone: TIME_ZONE, budget, facts, timed: settings.limitMs > 0, factsMost: share.factsMost };
+    const fits = settings.limitMs ? openWriting(openState(c.model).speed, c.level) : undefined;
+    const asking = { ...c, timeZone: TIME_ZONE, budget, facts, timed: settings.limitMs > 0, fits, factsMost: share.factsMost };
     let messages = openAsk({ name: profile.name }, openMessages(chat), asking);
     const prefix = openPrefix({ name: profile.name }, asking);
     if (planFirst) {
