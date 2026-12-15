@@ -34,8 +34,8 @@ export default {
       size: 1400,
       blurb: 'Smartest on your device, and its best coder. For hard questions and big projects. Best on a computer.',
       levelBlurbs: {
-        fast: 'Chat answers in about 1 second once it\'s ready: a sentence or two. Slow devices take a little longer.',
-        medium: 'Chat answers in about 2 seconds once it\'s ready: a short paragraph. Slow devices take a little longer.',
+        fast: 'Chat answers in about 1 second with a graphics chip: a sentence or two. Without one, a short sentence in a few seconds.',
+        medium: 'Chat answers in about 2 seconds with a graphics chip: a short paragraph. Without one, a short sentence in a few seconds.',
         high: 'Coding mode: pro builds that plan, write, test, fix and review a program, in about 10 minutes. Chats: long texts and hard questions.',
         megacode: "Pro builds of whole apps and games: planned, written, tested, fixed and reviewed, in about 10 minutes. Games Amboola's game kit knows take seconds.",
       },
