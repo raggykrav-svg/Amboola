@@ -43,6 +43,14 @@ const watch = (page, tag) => {
   page.on('pageerror', (e) => errors.push(`${tag} pageerror: ${e.message}`));
 };
 const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+// A time zone where it's 8 AM-ish now, so asking the time checks AM, which Amboola 1.3
+// and 1.5 used to get wrong ("It's 6:20 PM." at 6:20 AM, out of habit).
+function morningZone(date = new Date()) {
+  let ahead = (8 - date.getUTCHours() + 24) % 24; // hours ahead of UTC
+  if (ahead > 14) ahead -= 24;
+  // Etc/GMT zones count the other way: Etc/GMT-8 is 8 hours ahead of UTC.
+  return ahead === 0 ? 'Etc/UTC' : `Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`;
+}
 // The newest reply, once it's finished (and its test, when it has one).
 async function lastReply(page, timeout = 120000) {
   await page.waitForSelector('.msg.ai:last-child .actions', { timeout });
@@ -71,6 +79,19 @@ async function timedAnswer(page, question) {
   const ms = await page.evaluate(() => window.answerTime);
   return { ms, reply: await lastReply(page, 20000) };
 }
+// Small talk comes from memory with the real time filled in: the model must say it as it
+// is, AM or PM included (it's morning here, see morningZone).
+async function tellsTime(page, who) {
+  await page.fill('#input', 'What time is it?');
+  await page.click('#send');
+  const reply = await lastReply(page);
+  const clock = await page.evaluate(() => [0, -60000].map((ms) => {
+    const d = new Date(Date.now() + ms);
+    return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'AM' : 'PM'}`;
+  }));
+  console.log(`${who}: what time is it? -> ${reply} (now ${clock[0]})`);
+  check(clock.some((c) => reply.includes(c)), `${who} tells the right time, AM or PM included`);
+}
 // On Fast, an answer is finished within 2 seconds of pressing Send.
 async function fastAnswers(page, id) {
   await page.click('#new-chat');
@@ -95,7 +116,7 @@ async function fastAnswers(page, id) {
   const { child, url } = await startServer();
   const browser = await chromium.launch();
   try {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, timezoneId: morningZone() });
     const page = await ctx.newPage();
     watch(page, 'desktop');
     const asked = [];
@@ -169,13 +190,7 @@ async function fastAnswers(page, id) {
     reply = await lastReply(page);
     console.log(`volcano -> ${reply.slice(0, 160)}… (${Date.now() - t0} ms)`);
     check(/volcano/i.test(reply), 'it knows about volcanoes (its memory)');
-    // Small talk comes from memory with the real time filled in.
-    await page.fill('#input', 'What time is it?');
-    await page.click('#send');
-    reply = await lastReply(page);
-    const clock = await page.evaluate(() => [0, -60000].map((ms) => { const d = new Date(Date.now() + ms); return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; }));
-    console.log(`time -> ${reply} (now ${clock[0]})`);
-    check(clock.some((c) => reply.includes(c)), 'it tells the right time');
+    await tellsTime(page, 'Amboola 1.3 on Medium');
     await shot(page, 'own-04-chat');
     check(asked.length === 0, `no message went to the server (${asked.length})`);
 
@@ -268,6 +283,7 @@ async function fastAnswers(page, id) {
       const einstein = await lastReply(page);
       console.log(`1.5: who was albert einstein -> ${einstein.slice(0, 160)}…`);
       check(/physic|relativity|scientist/i.test(einstein), 'Amboola 1.5 knows about Albert Einstein (its memory)');
+      await tellsTime(page, 'Amboola 1.5 on Fast');
       check(asked.length === 0, `Amboola 1.5 sent nothing to the server (${asked.length})`);
       await shot(page, 'own-08b-amboola-1.5');
       await fastAnswers(page, '1.5');
