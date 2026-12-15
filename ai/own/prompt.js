@@ -30,6 +30,15 @@ export function samplingFor(p, level) {
   const base = SAMPLING[RESERVE[level] ? level : 'medium'];
   return p.doc?.k === 't' ? { ...base, temperature: 0, penalty: 1 } : base;
 }
+// Small talk's ready answer: the Say: line of the memory buildPrompt made (p), as the
+// model read it, so shortened when it had to be to fit. '' when the prompt isn't small
+// talk, or its answer didn't fit at all. (The Me, Person and Now lines above it are one
+// line each: the app's names have no line breaks.)
+export function readyAnswer(p) {
+  if (p?.doc?.k !== 't') return '';
+  const at = p.memory.indexOf('\nSay: ');
+  return at < 0 ? '' : p.memory.slice(at + '\nSay: '.length);
+}
 // Special tokens the model must never write (it ends with <|end|>).
 export const BANNED = [ID.pad, ID.bos, ID.user, ID.bot, ID.mem, ID.fast, ID.medium, ID.high, ID.mega, ID.chat, ID.code];
 
