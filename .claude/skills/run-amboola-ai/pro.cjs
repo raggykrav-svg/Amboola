@@ -12,7 +12,9 @@
 //   plan, and the note at the end; the model sees the plan and the program as it is now at
 //   every step;
 // - when a review breaks the program and the fixes don't mend it, the build ends with the
-//   last version that passed.
+//   last version that passed;
+// - a game Amboola's game kit knows is built by the kit (in a new chat), but a game word in a
+//   chat with the model's own program goes to the model.
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -219,6 +221,20 @@ self.onmessage = async (e) => {
     check(await page.$('.msg.ai details.plan') !== null, 'the plan is kept above the program');
     await page.click('.msg.ai details.plan summary');
     await shot('pro-03-done');
+
+    // A game word in a chat with the model's own program doesn't hand it to the game kit.
+    const before3 = asks().length;
+    await page.fill('#input', 'add a racing game mode to it');
+    await page.click('#send');
+    await lastReply();
+    check(asks().length === before3 + 1, `a change to the model's own program goes to the model, not the game kit (${asks().length - before3} asked)`);
+    // A new game the kit knows, in a new chat, is built by the kit in seconds.
+    await page.click('#new-chat');
+    const before4 = asks().length;
+    await page.fill('#input', 'make a racing game');
+    await page.click('#send');
+    await page.waitForSelector('.msg.ai:last-child .test-strip.ok, .msg.ai:last-child .test-strip.bad', { timeout: 60000 });
+    check(asks().length === before4 && Boolean(await page.$('.msg.ai:last-child .test-strip.ok')), `a racing game is built by the game kit, with no model step, and passes its test (${asks().length - before4} asked)`);
 
     // ---- A review that breaks the program: the last version that passed is kept ----
     await page.click('#new-chat');

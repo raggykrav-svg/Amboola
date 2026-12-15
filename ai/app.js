@@ -537,7 +537,7 @@ function aiInner(chat, m, i) {
     `<div class="md">${renderMarkdown(m.pro.plan, MD)}</div></details>` : '';
   if (live && !m.text && m.pro) {
     return `${plan}<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'Planning the build')} · ${elapsedHtml(since)}</span></div>` +
-      `<p class="note">A pro build plans the program, writes it, then tests, fixes and reviews it. It can take about 10 minutes. Keep this tab open; you can use other chats meanwhile.</p>`;
+      `<p class="note">A pro build plans the program, writes it, then tests, fixes and reviews it. It can take about 10 minutes${openState(m.model)?.device === 'wasm' ? ", and longer here: this browser can't use a graphics chip, so Amboola writes more slowly" : ''}. Keep this tab open; you can use other chats meanwhile.</p>`;
   }
   if (live && !m.text) {
     if (!mega || own) return `<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'Thinking')}</span></div>${autoNote(m)}`;
@@ -1351,12 +1351,14 @@ const tidyPlan = (text) => String(text || '').replace(/```[\s\S]*?(```|$)/g, '')
 async function askOpenReply(chat, reply, signal, c) {
   const name = modelOf(c.model).name;
   // A game Amboola's game kit knows is built by the kit, in seconds: with MEGAcode, and
-  // on 4.4 in Coding mode at every level.
-  if ((c.level === 'megacode' || (c.model === '4.4' && c.mode === 'coding')) && !reply.fix && finishGame(chat, reply, '')) return;
+  // on 4.4 in Coding mode at every level. Not over a program the model wrote itself.
+  const { current, base } = programsOf(chat);
+  const kitFits = !current || Boolean(chat.messages[base]?.kit);
+  if ((c.level === 'megacode' || (c.model === '4.4' && c.mode === 'coding')) && !reply.fix && kitFits && finishGame(chat, reply, '')) return;
   // A pro build (4.4 at High in Coding mode, or MEGAcode): a new program is planned first,
   // then written from the plan, then tested, fixed and reviewed (see Tests).
   const pro = openPro(c) && !reply.fix;
-  const planFirst = pro && !programsOf(chat).current;
+  const planFirst = pro && !current;
   if (pro) reply.pro = { started: reply.startedAt, plan: '', reviews: 0, fixes: 0, tests: 0 };
   const working = planFirst ? 'Planning the build' : pro ? `${name} is building` : c.level === 'megacode' ? `${name} is building` : 'Thinking';
   // Questions of fact and sums are looked up while the model gets ready.
