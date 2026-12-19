@@ -38,7 +38,7 @@ export const LINES = 6;
 export const SAME_LINES = 4000;
 export const NO_REPEAT = 24;
 export const MOST_REWINDS = 2;
-export const MOST_TEST_LINES = 8;
+export const MOST_TEST_LINES = 12; // as many steps as the app plays (MOST_STEPS)
 
 // The language of the code block the text ends inside ('' for a block with no language),
 // or null when it isn't inside one.

@@ -96,7 +96,7 @@ test('after going back it writes on with more chance, and it can\'t copy what it
 test('a test block that runs on is closed after its first lines, so the answer goes on to the program', () => {
   const start = 'A cookie clicker.\n\n```test\nclick "Start"\nclick "Cookie"\n';
   const prices = Array.from({ length: 40 }, (_, i) => `click "Buy"\nsee "Cookie price: $${(i * 37) % 500}"\n`).join('');
-  assert.equal(MOST_TEST_LINES, 8);
+  assert.equal(MOST_TEST_LINES, 12);
   assert.equal(testRunsOn(start), -1, 'a short test is fine');
   const long = start + prices;
   const at = testRunsOn(long);
@@ -106,7 +106,7 @@ test('a test block that runs on is closed after its first lines, so the answer g
   assert.equal(openFence(`${kept}\`\`\`\n`), null, 'closed there');
   assert.equal(testRunsOn(`${kept}\`\`\`\n`), -1);
   // Its newest line counts once it's finished, blank lines don't count, and other blocks never.
-  const eight = `${start}${'see "1"\n\n'.repeat(6)}`;
+  const eight = `${start}${'see "1"\n\n'.repeat(MOST_TEST_LINES - 2)}`;
   assert.equal(testRunsOn(eight), -1);
   assert.equal(testRunsOn(`${eight}see "2`), -1);
   assert.equal(testRunsOn(`${eight}see "2"\n`), eight.length);
@@ -155,7 +155,7 @@ test('the guard over a whole answer: test steps that run on, test steps with no 
 
   // Copying in its test steps: the block ends there, with no going back used up.
   guard = answerGuard(usual);
-  guard.closed = true; // (so it isn't the 8 lines that end it)
+  guard.closed = true; // (so it isn't the number of lines that ends it)
   const looping = `A to-do list.\n\n\`\`\`test\n${Array.from({ length: 60 }, (_, k) => `type "Task ${k}" in "New task" and click the "Add" button\n`).join('')}`;
   const at = feed(guard, looping);
   assert.ok(at, 'it notices the copying');

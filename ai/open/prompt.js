@@ -127,7 +127,7 @@ see "…"
 the whole program: HTML, CSS and JavaScript in one file, with no outside files or libraries
 \`\`\`
 Then 2 or 3 short points on how to use it.
-- The test is 3 to 6 steps that check its main feature works: the app plays them on a fresh copy of the page and tells you which one failed. ${STEP_KINDS} For a page that says hello:
+- The test is 3 to 6 steps that check its main feature works, and its last step says what the page shows then (see "…"): the app plays them on a fresh copy of the page and tells you which one failed. ${STEP_KINDS} For a page that says hello:
 \`\`\`test
 type "Sam" in "Your name"
 click "Say hi"

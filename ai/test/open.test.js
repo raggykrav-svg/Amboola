@@ -61,7 +61,7 @@ test('in Coding mode 4.4 learns what the app checks and writes its program\'s ow
   const s44 = openSystem({}, { model: '4.4', level: 'medium', mode: 'coding', now });
   // The whole shape of an answer, test first, so a small model sees where the test steps go.
   assert.match(s44, /answer in this shape: first the test, then the program\.\nOne sentence that says what it is\.\n```test\nclick "…"\nsee "…"\n```\n```html\n[^`]+\n```\nThen 2 or 3 short points/);
-  assert.match(s44, /The test is 3 to 6 steps that check its main feature works: the app plays them/);
+  assert.match(s44, /The test is 3 to 6 steps that check its main feature works, and its last step says what the page shows then \(see "…"\): the app plays them/);
   assert.match(s44, /The program passes its test: every button the steps click is there/);
   assert.match(s44, /never with alert\(\), confirm\(\) or prompt\(\)/);
   assert.match(s44, /one <script> at the end of the body/);
