@@ -14,9 +14,12 @@
 // copying started.
 //
 // Numbers and spaces don't count when it compares (a list that goes "9.  Click Add again",
-// "10. Click Add again"… is copying too: 4.4 wrote 90 of those after a to-do app). Copying after a
-// finished program, in the words around it, just ends the answer there: the program is
-// what counts.
+// "10. Click Add again"… is copying too: 4.4 wrote 90 of those after a to-do app). So a
+// line that never ends, the same few letters over and over (4.4 once wrote a typing test's
+// time as 0.000… with over 3,000 zeros, for 13 minutes), is looked for as it was written:
+// past RUN letters and RUN_TIMES times, it goes back to the end of the line before.
+// Copying after a finished program, in the words around it, just ends the answer there:
+// the program is what counts.
 //
 // Some repeats are right: a few lines that two parts of a program share (4.4's tic-tac-toe
 // had the same 244 letters, 5 deeply indented lines, after a win and after a draw), so SPAN
@@ -24,18 +27,21 @@
 // board or the cards of a memory game, so there a short stretch over and over only counts
 // once it's longer than SAME_LINES. In words, it counts at SPAN.
 //
-// A program's ```test block can run on without copying itself exactly: 4.4 once wrote a
-// hundred lines of click "Buy" and see "Cookie price: $5" in a cookie clicker's test, each
-// price a little different, and never got to the program. So past MOST_TEST_LINES lines (the
-// lesson asks for 3 to 6 steps) the worker closes the block after that many, and the model
-// goes on from there to the program (testRunsOn). And when an answer ends right after its
-// test steps, with no program (4.4 sometimes took the test for the whole answer), the worker
-// opens the program's ```html block for it, once, and it writes on. answerGuard does all of
-// this, the same way in the worker and in the eval.
+// A program's ```test block (the app plays one when it's there, program.js: parseTest; no
+// lesson asks for one now, as 4.4 wrote fewer working programs when it was asked to) can run
+// on without copying itself exactly: 4.4 once wrote a hundred lines of click "Buy" and see
+// "Cookie price: $5" in a cookie clicker's test, each price a little different, and never got
+// to the program. So past MOST_TEST_LINES lines the worker closes the block after that many,
+// and the model goes on from there to the program (testRunsOn). And when an answer ends right
+// after its test steps, with no program (4.4 sometimes took the test for the whole answer),
+// the worker opens the program's ```html block for it, once, and it writes on. answerGuard
+// does all of this, the same way in the worker and in the eval.
 
 export const SPAN = 600;
 export const LINES = 6;
 export const SAME_LINES = 4000;
+export const RUN = 400;
+export const RUN_TIMES = 40;
 export const NO_REPEAT = 24;
 export const MOST_REWINDS = 2;
 export const MOST_TEST_LINES = 12; // as many steps as the app plays (MOST_STEPS)
@@ -99,9 +105,28 @@ function flatten(text) {
   return { flat, from };
 }
 
-// Where to go back to when the end of `text` is a copy of something earlier in it: the
-// length to keep, at the end of a line. -1 when it isn't copying.
+// When the text ends in a line that is a few letters over and over, at least `run` letters
+// and RUN_TIMES times (a board's 9 squares can be on one line), the end of the line before it
+// started (0 when there's none). No program has a line like that; -1 when the text doesn't
+// end in one.
+function runAt(text, run = RUN) {
+  if (text.length < run) return -1;
+  const tail = text.slice(-run);
+  if (tail.includes('\n')) return -1;
+  const p = periodOf(tail);
+  if (p > run / 4) return -1;
+  let start = text.length - run;
+  while (start > 0 && text[start - 1] === text[start - 1 + p]) start -= 1;
+  if (text.length - start < p * RUN_TIMES) return -1;
+  const line = text.lastIndexOf('\n', start - 1);
+  return line < 0 ? 0 : text.slice(0, line).trimEnd().length;
+}
+
+// Where to go back to when the end of `text` is a copy of something earlier in it, or a line
+// that never ends (runAt): the length to keep, at the end of a line. -1 when it isn't copying.
 export function repeatAt(text, span = SPAN) {
+  const run = runAt(String(text));
+  if (run >= 0) return run;
   const { flat, from } = flatten(String(text));
   if (flat.length < span * 2) return -1;
   const tail = flat.slice(-span);

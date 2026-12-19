@@ -15,9 +15,9 @@
 // It measures how fast it reads and writes here, and on Fast and Medium (limitMs) it
 // ends its answer in time, at the end of a sentence (../timed.js).
 //
-// When an answer starts writing what it already wrote, over and over, it goes back to where
-// the copying started and writes on from there differently, or ends there when that's in
-// the words after a finished program. A program's test block that runs on is closed after
+// When an answer starts writing what it already wrote, over and over (or one line that never
+// ends), it goes back to where that started and writes on from there differently, or ends
+// there when that's in the words after a finished program. A program's test block that runs on is closed after
 // its first lines, and an answer that ends after its test steps gets its program's block
 // opened, so it goes on to the program (answerGuard in ./repeats.js).
 //

@@ -158,7 +158,7 @@ export function parseTest(text) {
     if (!line || /^(#|\/\/)/.test(line)) continue;
     const before = steps.length;
     const quoted = [...line.matchAll(QUOTED)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4]);
-    // The lesson's own placeholder (click "…"), copied as it is, isn't a step.
+    // A placeholder (click "…"), copied as it is, isn't a step.
     if (quoted.some((q) => /^\s*(?:…|\.{3})\s*$/.test(q))) continue;
     let m;
     if ((m = line.match(/^(?:wait|pause|sleep)\s+(?:for\s+)?(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|secs?|seconds?)?\b/i))) {

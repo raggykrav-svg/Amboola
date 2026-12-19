@@ -15,11 +15,12 @@
 //   last version that passed;
 // - a game Amboola's game kit knows is built by the kit (in a new chat), but a game word in a
 //   chat with the model's own program goes to the model;
-// - 4.4 at Medium in Coding mode: its lesson shows the whole shape of an answer, test steps
-//   first, and a reminder follows the person's message; a calculator that shows 78 for 7 + 8 passes the usual test, but its own ```test
-//   block catches it (the strip and the report say which step failed and what the page
-//   showed), the auto-fix mends it and its steps then pass; and when the worker goes back
-//   (it was copying itself, open/repeats.js), the reply drops what it threw away at once.
+// - 4.4 at Medium in Coding mode has the short lesson, with nothing added to the message
+//   (no test steps are asked for); a program that comes with its own ```test block anyway
+//   gets it played: a calculator that shows 78 for 7 + 8 passes the usual test, but its steps
+//   catch it (the strip and the report say which step failed and what the page showed), the
+//   auto-fix mends it and its steps then pass; and when the worker goes back (it was copying
+//   itself, open/repeats.js), the reply drops what it threw away at once.
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -305,8 +306,8 @@ self.onmessage = async (e) => {
     await page.waitForSelector('.msg.ai:last-child .test-strip.ok', { timeout: 90000 });
     const calc = asks().slice(before5);
     const lesson = String(calc[0]?.messages[0].content || '');
-    check(/answer in this shape: first the test, then the program\.\nOne sentence that says what it is\.\n```test\n[\s\S]*```html\n/.test(lesson) && /Length: its ```test block, then a complete program/.test(lesson), "4.4's lesson at Medium shows the shape of an answer, test steps first");
-    check(/^make a calculator\n\n\(If you write or change a program: first its ```test block/.test(String(calc[0]?.messages.at(-1).content)) && !/If you write or change a program/.test(String(calc[1]?.messages.at(-1).content)), 'after the message it reads a reminder of the shape, but not after the test report');
+    check(/Coding mode:\n- For a web page, app or game, write the whole program in one ```html code block/.test(lesson) && !/```test/.test(lesson), "4.4's lesson at Medium is the short one, with no test steps asked for");
+    check(String(calc[0]?.messages.at(-1).content) === 'make a calculator', 'nothing is added after the message');
     check(calc.length === 2 && calc.every((x) => x.limitMs === 0), `the program, then one auto-fix (${calc.length} asked)`);
     const report = String(calc[1]?.messages.at(-1).content || '');
     console.log('report:', clean(report).slice(0, 420));

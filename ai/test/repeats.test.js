@@ -2,7 +2,7 @@
 // (open/repeats.js), and not when a program rightly repeats a few lines.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { repeatAt, repeatWatch, noRepeats, rewindSampling, periodOf, openFence, pastProgram, testRunsOn, answerGuard, SPAN, SAME_LINES, MOST_REWINDS, MOST_TEST_LINES } from '../open/repeats.js';
+import { repeatAt, repeatWatch, noRepeats, rewindSampling, periodOf, openFence, pastProgram, testRunsOn, answerGuard, SPAN, SAME_LINES, RUN, RUN_TIMES, MOST_REWINDS, MOST_TEST_LINES } from '../open/repeats.js';
 
 const fn = (name, lines) => `        function ${name}() {\n${lines.map((l) => `            ${l};`).join('\n')}\n        }\n\n`;
 const CLICK = fn('handleCellClick', ['const cell = event.target', 'const index = Number(cell.dataset.index)', 'if (board[index] || !playing) return', 'board[index] = player', 'cell.textContent = player', 'checkWinner()', "player = player === 'X' ? 'O' : 'X'", 'status.textContent = `Player ${player}`']);
@@ -64,10 +64,32 @@ test('lines over and over are fine for a board, and too many of them is copying'
 
 test('short text, few lines or no words never count', () => {
   assert.equal(repeatAt('x\n'.repeat(400)), -1, 'no words');
-  assert.equal(repeatAt('a'.repeat(5000)), -1, 'no lines');
+  assert.equal(repeatAt('a'.repeat(RUN - 1)), -1, 'a short line');
   assert.equal(repeatAt('short\ntext\n'), -1);
   const watch = repeatWatch(48);
   assert.equal(watch('a'), -1);
+});
+
+test('a line that never ends, the same few letters over and over, goes back to the line before', () => {
+  // 4.4 wrote a typing test's time as 0.000… for 3,000 zeros (a number counts as one letter
+  // when it compares lines, so only this finds it), and its indents once grew for ever.
+  const stats = `${START}        <div class="stats">\n`;
+  const zeros = `${stats}            <span id="time">0.${'0'.repeat(3000)}`;
+  const found = firstBack(zeros);
+  assert.ok(found && found.at <= stats.length + 30 + RUN + 48, `it notices soon (${found?.at - stats.length} letters in)`);
+  assert.equal(zeros.slice(0, found.back), stats.trimEnd(), 'back to the end of the line before');
+  const spaces = `${START}        function tick() {\n${' '.repeat(3000)}`;
+  assert.equal(spaces.slice(0, repeatAt(spaces)), `${START}        function tick() {`);
+  assert.equal(repeatAt(`${START}        const cells = [${'0, '.repeat(400)}`), START.trimEnd().length, 'a few letters, not only one');
+  assert.equal(repeatAt('a'.repeat(5000)), 0, 'on the first line: back to the start');
+  // Lines that are fine: a long rule in a comment, a board's row, a board's squares on one
+  // line (fewer than RUN_TIMES), and a long line that changes.
+  assert.equal(repeatAt(`${START}        // ${'='.repeat(120)}\n        let score = 0;\n`), -1);
+  assert.equal(repeatAt(`${START}        const row = [${'0, '.repeat(60)}0];\n`), -1);
+  const square = '<div class="cell" style="width:60px;height:60px;border:1px solid #000"></div>';
+  assert.equal(repeatAt(`${START}<div class="board">${square.repeat(24)}`), -1, '24 squares on one line');
+  assert.ok(repeatAt(`${START}<div class="board">${square.repeat(RUN_TIMES)}`) >= 0, `${RUN_TIMES} of them is a line that never ends`);
+  assert.equal(repeatAt(`${START}        const path = '${Array.from({ length: 200 }, (_, k) => `L${k} ${k % 7}`).join(' ')}`), -1);
 });
 
 test('after going back it writes on with more chance, and it can\'t copy what it wrote in this answer', () => {
