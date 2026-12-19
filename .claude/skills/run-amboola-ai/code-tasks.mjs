@@ -147,10 +147,10 @@ export function helpers() {
   const words = (s) => new Set(String(s).split(/\s+/).filter(Boolean));
   const yes = (why = '') => ({ ok: true, why });
   const no = (why) => ({ ok: false, why });
-  window.__H = { sleep, shown, label, ptr, tap, drag, clickables, leaves, find, exact, click, fields, type, key, page, all, canvas, shot, look, start, begin, plays, tiles, numbers, words, yes, no };
+  // The button that adds or saves something (the checks run in the page, so it's here).
+  const ADD = /^\s*(\+|add\b|add (a |an )?(task|item|todo|to-do|note)|save|create|submit|ok\b|new note|post)/i;
+  window.__H = { sleep, shown, label, ptr, tap, drag, clickables, leaves, find, exact, click, fields, type, key, page, all, canvas, shot, look, start, begin, plays, tiles, numbers, words, yes, no, ADD };
 }
-
-const ADD = /^\s*(\+|add\b|add (a |an )?(task|item|todo|to-do|note)|save|create|submit|ok\b|new note|post)/i;
 
 export const TASKS = [
   // ---------- tune ----------
@@ -330,7 +330,7 @@ export const TASKS = [
       if (!box) return H.no('no box to write a note in');
       for (const f of H.fields()) if (f !== box && f.type !== 'search') await H.type(f, 'Grandma');
       await H.type(box, 'Call grandma');
-      if (!(await H.click(ADD)) && box.tagName !== 'TEXTAREA') await H.key('Enter', 60, box);
+      if (!(await H.click(H.ADD)) && box.tagName !== 'TEXTAREA') await H.key('Enter', 60, box);
       await H.sleep(200);
       return /call grandma/i.test(H.page()) ? H.yes() : H.no('writing a note and saving it didn\'t show it');
     },
@@ -496,7 +496,7 @@ export const TASKS = [
       const add = async (item, cost) => {
         await H.type(name, item);
         await H.type(price, cost);
-        if (!(await H.click(ADD))) await H.key('Enter', 60, price);
+        if (!(await H.click(H.ADD))) await H.key('Enter', 60, price);
         await H.sleep(200);
       };
       await add('Apples', '2.5');
