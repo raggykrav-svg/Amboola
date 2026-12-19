@@ -242,6 +242,24 @@ button.reply-tag:hover { color: var(--ink); background: var(--panel-2); }
 .source { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; font-size: 13px; font-weight: 600; color: #d9d0d1; text-decoration: none; background: var(--panel); border: 1px solid var(--line); border-radius: 99px; padding: 5px 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .source:hover { border-color: var(--red-line); }
 
+/* Pictures from the web (pictures.js): above the reply, with who made each one */
+.web-pics { margin: 0 0 12px; }
+.web-pics.looking { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+.web-grid { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 640px; }
+.web-pics.n1 .web-grid { grid-template-columns: minmax(0, 1fr); max-width: 520px; }
+.web-pics.n3 .web-pic:first-child { grid-column: span 2; }
+.web-pic { margin: 0; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.web-pic a { display: block; }
+.web-pic img { display: block; width: 100%; height: auto; max-height: 420px; object-fit: cover; background: var(--line); }
+.web-pics:not(.n1) .web-pic img { aspect-ratio: 4 / 3; }
+.web-pics.n3 .web-pic:first-child img { aspect-ratio: 16 / 9; }
+.web-pic figcaption { padding: 6px 10px 7px; font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.web-pic.broken { display: none; }
+.web-from { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; font-size: 13px; color: var(--faint); }
+.web-from svg { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--red-hi); }
+.web-from a { color: #d9d0d1; font-weight: 600; }
+.web-note .link-btn { font-size: inherit; }
+
 /* Markdown in replies */
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }

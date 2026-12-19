@@ -20,6 +20,7 @@ import { fixSelf } from './own/prompt.js';
 import { isOpen, askOpen, loadOpen, openState, onOpenChange, openDownloaded, removeOpen, warmOpen, OPEN_IDS } from './open/open.js';
 import { openAsk, openPrefix, openSettings as openAskSettings, openLimit, openReading, openWriting, openShare, openPro, PLAN_ASK, WRITE_ASK, REVIEW_ASK, CHARS_PER_TOKEN, fixOpenSelf } from './open/prompt.js';
 import { loadBook, findFacts, kindOf } from './facts/facts.js';
+import { pictureAsk, findPictures, pictureNote, wikimediaUrl } from './pictures.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -157,6 +158,9 @@ function loadPrefs() {
     // Whether 2.1 and 4.4 may look a question up on Wikipedia when Amboola's fact book
     // doesn't have the answer (Settings, Models on this device).
     factsOnline: saved.factsOnline !== false,
+    // Whether Amboola may look for real pictures on Wikipedia when someone asks to see
+    // something ("show me a picture of a tiger"): Settings, Models on this device.
+    webPictures: saved.webPictures !== false,
     // The voice assistant (Settings, Voice): the voice that reads ('' picks the best one),
     // its speed, the language you speak ('' automatic), whether it keeps listening after
     // Amboola talks, and whether every reply is read aloud.
@@ -540,13 +544,13 @@ function aiInner(chat, m, i) {
       `<p class="note">A pro build plans the program, writes it, then tests, fixes and reviews it. It can take about 10 minutes${openState(m.model)?.device === 'wasm' ? ", and longer here: this browser can't use a graphics chip, so Amboola writes more slowly" : ''}. Keep this tab open; you can use other chats meanwhile.</p>`;
   }
   if (live && !m.text) {
-    if (!mega || own) return `<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'Thinking')}</span></div>${autoNote(m)}`;
+    if (!mega || own) return `${picturesHtml(m)}<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'Thinking')}</span></div>${autoNote(m)}`;
     return `<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'MEGAcode is planning your build')} · ${elapsedHtml(since)}</span></div>` +
       '<p class="note">MEGAcode can take about 10 minutes. Keep this tab open while it builds; you can use other chats meanwhile.</p>';
   }
   // Edit blocks show as cards that say what changed in the program (program.js).
   const edits = /```|~~~/.test(m.text || '') ? programsOf(chat).steps.get(i)?.edits || [] : [];
-  let html = plan + (m.text ? `<div class="md">${renderMarkdown(m.text, { ...MD, edits })}</div>` : '');
+  let html = plan + picturesHtml(m) + (m.text ? `<div class="md">${renderMarkdown(m.text, { ...MD, edits })}</div>` : '');
   if (live && m.pro && !mega) html += `<div class="thinking building">${DOTS}<span>Building · ${elapsedHtml(since)}</span></div>`;
   if (live && mega) {
     html += isOwn(m.model) ? `<div class="thinking building">${DOTS}<span>Planning your game</span></div>`
@@ -614,7 +618,7 @@ const scrollToBottom = () => { const s = scroller(); s.scrollTop = s.scrollHeigh
 // Replaces el's HTML, but keeps the pictures that didn't change, so they don't
 // flicker while the rest of a reply streams in.
 function swapHtml(el, html) {
-  const old = new Map($$('.pic img', el).map((img) => [img.getAttribute('src'), img]));
+  const old = new Map($$('.pic img, .web-pic img', el).map((img) => [img.getAttribute('src'), img]));
   // Panels the person opened (a picture's code, an edit's changes) stay open.
   const opened = (root) => $$('.pic-code, .edit-toggle', root).map((b) => b.getAttribute('aria-expanded') === 'true');
   const wasOpen = opened(el);
@@ -625,11 +629,11 @@ function swapHtml(el, html) {
     panel.hidden = false;
     b.setAttribute('aria-expanded', 'true');
   });
-  for (const img of $$('.pic img', el)) {
+  for (const img of $$('.pic img, .web-pic img', el)) {
     const keep = old.get(img.getAttribute('src'));
     if (!keep) continue;
     img.replaceWith(keep);
-    if (keep.dataset.broken) keep.closest('.pic').classList.add('broken');
+    if (keep.dataset.broken) keep.closest('.pic, .web-pic')?.classList.add('broken');
   }
 }
 
@@ -803,6 +807,8 @@ async function ask(chat, { kind = 'chat', choice: c = choice(), voice = false, o
   onReply?.(chat, reply);
   // "Read every reply aloud" (Settings, Voice) reads it as it arrives.
   if (!voice && kind === 'chat' && prefs.voice.readAll && canSpeak() && chat.id === ui.currentId) readReply(chat, reply, { live: true });
+  // "Show me a picture of a tiger": real pictures from the web, found while the model answers.
+  if (kind === 'chat') lookForPictures(chat, reply, c);
   try {
     if (c.auto) {
       c = { ...c, ...autoPick(chat, c) };
@@ -814,6 +820,8 @@ async function ask(chat, { kind = 'chat', choice: c = choice(), voice = false, o
     else if (isOpen(c.model)) await askOpenReply(chat, reply, controller.signal, c);
     else {
       const history = historyFor(chat);
+      const note = pictureNote(await picturesIn(reply, 4000));
+      if (note && history.at(-1)?.role === 'user') history.at(-1).content += `\n\n[A note from the Amboola app: ${note}]`;
       // A server on a free plan sleeps when nobody uses it: say so while it wakes.
       let b = await Promise.race([brain, delay(2500).then(() => null)]);
       if (!b) {
@@ -1168,10 +1176,14 @@ const introOf = (raw) => tidyOwn(String(raw || '').split('```')[0].replace(/`+$/
 // and long code from other models is left out.
 function ownMessages(chat) {
   const out = [];
-  for (const m of chat.messages.slice(0, -1)) {
+  const asks = chat.messages.slice(0, -1);
+  for (const [k, m] of asks.entries()) {
     if (isReport(m) || (m.role !== 'user' && (m.status === 'notice' || m.status === 'error'))) continue;
     const role = m.role === 'user' ? 'user' : 'bot';
     let text = role === 'user' ? m.text : m.planText || m.text || '';
+    // A picture from the web is the app's to find: the model says what the thing is, from
+    // its memory ("what does a narwhal look like?" would find a song called "Look at Me").
+    if (role === 'user' && k === asks.length - 1 && chat.messages.at(-1)?.web) text = whatIs(chat.messages.at(-1).web.subject);
     if (role === 'bot') text = text.replace(/```(\w*)[^\n]*\n[\s\S]*?(?:```|$)/g, (all, lang) => (lang === 'plan' ? all : '(code)'));
     text = text.trim();
     if (!text) continue;
@@ -1318,10 +1330,12 @@ const getFactBook = () => (factBook ||= loadBook().catch((e) => { factBook = nul
 // Wikipedia. Never for coding. If anything fails, the model just answers without facts.
 // On the clock (4.4 on Fast and Medium), Wikipedia gets this long to answer, in ms.
 const WIKI_MS = { fast: 600, medium: 1000 };
-async function factsFor(chat, c, signal) {
+async function factsFor(chat, c, signal, about = '') {
   if (c.mode === 'coding' || c.level === 'megacode') return null;
   const asks = chat.messages.filter((m) => m.role === 'user');
-  const message = String(asks.at(-1)?.text || '');
+  // Asking to see something ("show me a picture of a tiger") is checked as "What is a
+  // tiger?", so what the reply says about it comes from the facts too.
+  const message = about || String(asks.at(-1)?.text || '');
   if (!message.trim()) return null;
   try {
     return await findFacts(message, {
@@ -1334,6 +1348,68 @@ async function factsFor(chat, c, signal) {
   } catch {
     return null;
   }
+}
+
+// ---------- Pictures from the web ----------
+// When the newest message asks to see something real ("show me a picture of a tiger",
+// "what does a narwhal look like?"), the app looks for free pictures of it on Wikipedia
+// while the model answers, and the reply shows them with who made them (pictures.js).
+// Only the words for what they want to see go to Wikipedia. Never in Coding mode, and
+// asking to draw one still draws. reply.web: { subject, search, many, status:
+// 'looking'|'found'|'none'|'off'|'offline', pictures }. While a search runs, it's here:
+const picturesWork = new WeakMap(); // reply → its search
+function lookForPictures(chat, reply, c) {
+  if (isCoding(c)) return;
+  const wanted = pictureAsk(chat.messages.filter((m) => m.role === 'user').at(-1)?.text);
+  if (!wanted) return;
+  reply.web = { subject: wanted.asked, search: wanted.subject, many: wanted.many };
+  searchPictures(chat, reply);
+}
+function searchPictures(chat, reply) {
+  const web = reply.web;
+  if (!prefs.webPictures) { web.status = 'off'; return; }
+  if (navigator.onLine === false) { web.status = 'offline'; return; }
+  web.status = 'looking';
+  delete web.pictures;
+  const work = findPictures(web.search, { many: web.many })
+    .then((pictures) => { web.pictures = pictures; web.status = pictures.length ? 'found' : 'none'; })
+    .catch(() => { web.status = 'none'; })
+    .finally(() => {
+      picturesWork.delete(reply);
+      if (!chats.includes(chat)) return;
+      saveChats();
+      paintMessage(chat, reply);
+    });
+  picturesWork.set(reply, work);
+}
+// The reply's pictures once they're found, waiting at most ms (the search goes on after
+// that, and they show when they come): reply.web, or null while still looking.
+async function picturesIn(reply, ms) {
+  const work = picturesWork.get(reply);
+  if (work) await Promise.race([work, delay(ms)]);
+  return reply.web && reply.web.status !== 'looking' ? reply.web : null;
+}
+// What 1.3 and 1.5 are asked instead of "show me a picture of a tiger".
+const whatIs = (subject) => `What ${/[^s]s$/i.test(subject) && !/^(?:a|an|the)\s/i.test(subject) ? 'are' : 'is'} ${subject}?`;
+
+// The pictures a reply shows: the article's name once, and under each picture who made
+// it and its license. Tapping a picture opens it full size on Wikimedia Commons.
+function picturesHtml(m) {
+  const web = m.web;
+  if (!web) return '';
+  const subject = escapeHtml(web.subject);
+  if (web.status === 'looking') return picturesWork.has(m) ? `<div class="web-pics looking">${DOTS}<span>Finding pictures of ${subject} on the web</span></div>` : '';
+  if (web.status === 'off') return `<p class="note web-note">Pictures from the web are off, so Amboola didn't look for one. <button type="button" class="link-btn" data-web-on>Turn them on</button></p>`;
+  if (web.status === 'offline') return '<p class="note web-note">You\'re offline, so Amboola couldn\'t look for pictures on the web.</p>';
+  const pictures = (web.pictures || []).filter((p) => wikimediaUrl(p.thumb) && /^https:\/\/commons\.wikimedia\.org\//.test(p.filePage) && /^https:\/\/en\.wikipedia\.org\//.test(p.page));
+  if (!pictures.length) return `<p class="note web-note">Amboola found no free picture of ${subject} on the web.</p>`;
+  const first = pictures[0];
+  return `<div class="web-pics n${pictures.length}"><div class="web-grid">${pictures.map((p) =>
+    `<figure class="web-pic"><a href="${escapeHtml(p.filePage)}" target="_blank" rel="noopener noreferrer" title="See it full size on Wikimedia Commons">` +
+    `<img src="${escapeHtml(p.thumb)}" alt="${escapeHtml(p.file || p.title)}" loading="lazy" referrerpolicy="no-referrer"` +
+    `${p.width > 0 && p.height > 0 ? ` width="${Math.round(p.width)}" height="${Math.round(p.height)}"` : ''}></a>` +
+    `<figcaption>${escapeHtml(p.artist)} · ${escapeHtml(p.license)}</figcaption></figure>`).join('')}</div>` +
+    `<p class="web-from">${icon('i-ext')}<span>${pictures.length === 1 ? 'A picture' : 'Pictures'} from <a href="${escapeHtml(first.page)}" target="_blank" rel="noopener noreferrer">Wikipedia: ${escapeHtml(first.title)}</a>, via Wikimedia Commons. Tap ${pictures.length === 1 ? 'it' : 'one'} to see it full size.</span></p></div>`;
 }
 
 // What the reply shows about its facts: a note, and a link for each Wikipedia article.
@@ -1363,7 +1439,7 @@ async function askOpenReply(chat, reply, signal, c) {
   const working = planFirst ? 'Planning the build' : pro ? `${name} is building` : c.level === 'megacode' ? `${name} is building` : 'Thinking';
   // Questions of fact and sums are looked up while the model gets ready.
   let checking = true;
-  const factsWork = factsFor(chat, c, signal).finally(() => { checking = false; });
+  const factsWork = factsFor(chat, c, signal, reply.web ? whatIs(reply.web.subject) : '').finally(() => { checking = false; });
   const off = onOpenChange((id, s) => {
     if (id !== c.model || reply.text) return;
     reply.activity = s.status === 'loading' ? openActivity(id, s) : working;
@@ -1381,6 +1457,8 @@ async function askOpenReply(chat, reply, signal, c) {
     }
     const facts = await factsWork;
     noteFacts(reply, facts);
+    // The pictures it shows from the web, when they're found in time to say so.
+    const pictures = pictureNote(await picturesIn(reply, openLimit(c) ? WIKI_MS[c.level] : 4000));
     if (reply.activity === 'Checking the facts') {
       reply.activity = working;
       paintSoon(chat);
@@ -1396,7 +1474,7 @@ async function askOpenReply(chat, reply, signal, c) {
     const program = c.mode === 'coding' || c.level === 'megacode' ? (programsOf(chat).current || '').length : 0;
     const budget = share.budget ?? Math.min(Math.max(openState(c.model).device === 'webgpu' ? 12000 : 6000, program + 6000), 60000);
     const fits = settings.limitMs ? openWriting(openState(c.model).speed, c.level) : undefined;
-    const asking = { ...c, timeZone: TIME_ZONE, budget, facts, timed: settings.limitMs > 0, fits, factsMost: share.factsMost };
+    const asking = { ...c, timeZone: TIME_ZONE, budget, facts, timed: settings.limitMs > 0, fits, factsMost: share.factsMost, pictures };
     let messages = openAsk({ name: profile.name }, openMessages(chat), asking);
     const prefix = openPrefix({ name: profile.name }, asking);
     if (planFirst) {
@@ -1581,6 +1659,7 @@ function openSettings({ brain: toBrain = false } = {}) {
   renderBrainSettings(toBrain);
   renderVoiceSettings();
   $('#facts-online').checked = prefs.factsOnline;
+  $('#web-pictures').checked = prefs.webPictures;
   brain.then((b) => { $('#limits-claude').hidden = b.kind !== 'artifact'; });
   $('#account').innerHTML = `<div class="account">${avatarHtml()}<div><strong>${escapeHtml(profile.name)}</strong>` +
     `<small>Signed in with ${PROVIDER_NAMES[profile.provider] || 'demo'}${profile.demo ? ' (demo)' : ''}${profile.email ? ` · ${escapeHtml(profile.email)}` : ''}</small></div></div>` +
@@ -3231,6 +3310,10 @@ function bindFactSettings() {
     prefs.factsOnline = e.target.checked;
     if (profile) savePrefs();
   });
+  $('#web-pictures').addEventListener('change', (e) => {
+    prefs.webPictures = e.target.checked;
+    if (profile) savePrefs();
+  });
 }
 
 // ---------- Download the app ----------
@@ -3407,9 +3490,9 @@ function bindApp() {
   // A picture with a mistake in its drawing can't be shown: say so instead.
   $('#thread').addEventListener('error', (e) => {
     const img = e.target;
-    if (!(img instanceof HTMLImageElement) || !img.closest('.pic')) return;
+    if (!(img instanceof HTMLImageElement) || !img.closest('.pic, .web-pic')) return;
     img.dataset.broken = '1';
-    img.closest('.pic').classList.add('broken');
+    img.closest('.pic, .web-pic').classList.add('broken');
   }, true);
   // Put the keyboard in the game once it has loaded, so arrow keys work right away.
   $('#run-frame').addEventListener('load', () => {
@@ -3481,6 +3564,17 @@ function bindApp() {
     const listen = e.target.closest('[data-listen]');
     if (listen) { listenTo(Number(listen.dataset.listen)); return; }
     if (e.target.closest('[data-brain-setup]')) { openSettings({ brain: true }); return; }
+    const webOn = e.target.closest('[data-web-on]');
+    if (webOn) {
+      const chat = currentChat();
+      const m = chat?.messages[Number(webOn.closest('.msg.ai')?.dataset.i)];
+      prefs.webPictures = true;
+      savePrefs();
+      toast('Pictures from the web are on.');
+      if (m?.web) searchPictures(chat, m);
+      if (m) paintMessage(chat, m);
+      return;
+    }
     if (e.target.closest('[data-retry]')) retry();
   });
   $('#nav-open').addEventListener('click', openNav);

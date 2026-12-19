@@ -191,7 +191,8 @@ export const openPrefix = (profile = {}, opts = {}) => `${openFixed(profile, opt
 // 'chat'|'coding', voice, now: Date, timeZone, ask: the person's newest message, facts,
 // factsIn, timed: true when it answers on a clock (4.4 on Fast and Medium), fits: how many
 // tokens of answer fit in that time on this device (openWriting), factsMost: at most this
-// many characters of facts }.
+// many characters of facts, pictures: what the app says about the pictures from the web
+// it shows with the answer (pictureNote in ../pictures.js) }.
 export function openSystem(profile = {}, opts = {}) {
   const level = Object.hasOwn(LENGTH, opts.level ?? '') ? opts.level : 'medium';
   const coding = isCodingAsk(opts);
@@ -202,6 +203,7 @@ export function openSystem(profile = {}, opts = {}) {
   if (ABOUT_APP.test(ask)) parts.push(APP);
   const facts = coding || opts.factsIn === 'user' ? '' : factsPart(opts.facts, opts.factsMost);
   if (facts) parts.push(facts);
+  if (opts.pictures && !coding) parts.push(opts.pictures);
   const brief = !coding && (level === 'fast' || level === 'medium');
   const math = brief && opts.facts?.kind === 'math' && opts.facts.facts?.length;
   const timed = brief && opts.timed && Object.hasOwn(TIMED_LENGTH, level);

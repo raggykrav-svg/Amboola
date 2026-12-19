@@ -17,6 +17,7 @@ A chat app with a red and black look. You sign in, pick what you're interested i
 - **Edits:** to change a program, Amboola sends only the lines that change, and the app puts them into the newest version. Press **Changes** to see exactly what changed, or **Run** to play the new version.
 - **No freezing:** a loop in a program that never ends would freeze the whole app, so the app stops any loop that runs for over 3 seconds without a break, and reports its line so Amboola can fix it.
 - **Pictures:** ask Amboola to draw something, such as a poster, a logo, a birthday card or a wallpaper, and the picture appears right in the chat. There's no code to copy or paste: tap the picture to see it big, **Save** it as a PNG, **Share** it from a phone, or press **Code** to see how it was drawn. Amboola draws with code (SVG), so its pictures are illustrations, not photos.
+- **Pictures from the web:** ask to see something real, like *show me a picture of a tiger*, *send me photos of the Eiffel Tower* or *what does a narwhal look like?*, and Amboola shows real, free pictures of it from Wikipedia above its answer, with who made each one and its license. It works with every model. See [Pictures from the web](#pictures-from-the-web).
 - **Download the app:** the download button in the bottom-left corner (or Settings, *Download the app*). It installs Amboola on a phone, tablet or computer with its own icon and window, and it opens even without internet. See [Download the app](#download-the-app).
 - **Voice assistant:** the sound-wave button next to Send. Talk, and Amboola answers out loud. The big red circle shows when it's listening, thinking and talking. Stop talking and it sends what you said; tap the circle to send sooner or to interrupt Amboola, and after it answers it listens again by itself. The whole conversation stays in the chat, where spoken messages have a small microphone. Every finished reply also has a **Listen** button. See [The voice assistant](#the-voice-assistant).
 - **10 chats at once:** start a new chat while others are still answering. Up to 10 chats can answer at the same time, and 5 of them can be coding (Coding mode or MEGAcode). A red dot in the chat list shows which ones are working, and a message pops up when an answer is ready in a chat you're not looking at.
@@ -116,7 +117,7 @@ They are tiny (6 and 16 million parameters, against 800 million for Amboola 2.1 
 
 **Auto** sits with Amboola 2.1 and 4.4. Pick it, and for each message Amboola chooses the model and the level (Fast, Medium or High) for you, right on your device:
 
-- It reads the words of your message and the end of the chat, so a "yes, do it" is judged by what it says yes to. A hello or a quick fact gets Fast, a change to your game Medium, and a hard math problem or a whole new game High.
+- It reads the words of your message and the end of the chat, so a "yes, do it" is judged by what it says yes to. A hello, a quick fact or asking to see a real picture gets Fast, a change to your game Medium, and a hard math problem or a whole new game High.
 - Harder messages go to Amboola 4.4 once 4.4 is on your device, and to 2.1 until then, so Auto never starts the bigger download by itself.
 - While Amboola thinks you see what Auto picked and why ("Auto picked Amboola 4.4 · High: a whole new game"), and the reply's tag shows it afterwards. Tap the tag to see why again.
 - Auto never picks MEGAcode or Claude, so it's always free and never counts. Pick those yourself for big builds.
@@ -127,6 +128,15 @@ They are tiny (6 and 16 million parameters, against 800 million for Amboola 2.1 
 - **The most capable model.** With Claude, MEGAcode runs on Anthropic's most capable model open to everyone, which costs about twice as much per word as Claude's own model. It needs an API account that keeps data for the standard 30 days (accounts with zero data retention can't use it). If it isn't available, MEGAcode uses Claude's own model on its own. Set `AMBOOLA_MODEL_MEGACODE` in `.env` to pick another model, or to `off` to always use Claude's own model.
 - **Cost.** A MEGAcode answer from Claude can be up to 128,000 tokens long, which costs about $5 with the most capable model at today's prices (about $2–3 with Claude's own model). That's why it counts as 5 messages. Fixes after a test count as 1 message and run at the High level. To spend less, set `AMBOOLA_MAX_TOKENS` in `.env` (for example `32000`): it caps the length of every answer.
 - **Long requests.** Claude's MEGAcode can take about 10 minutes, and the answer streams the whole time. The server sends a small ping every 15 seconds so the connection stays open, but some hosts end every request after a fixed time (for example 5 minutes). If MEGAcode answers stop early online, check your host's request time limit, or lower `AMBOOLA_MAX_TOKENS`.
+
+## Pictures from the web
+
+When you ask to see something real, the app (not the model) looks for pictures of it on Wikipedia while the model answers:
+
+- **What counts:** *show me a picture of …*, *send me photos of …*, *can I see a pic of …*, *picture of …*, *show me the Eiffel Tower* and *what does … look like?*. Asking Amboola to **draw**, make or design a picture still draws one, and Coding mode never looks.
+- **Which pictures:** the main picture of the Wikipedia article that best matches what you asked for (Wikipedia's editors chose it). For *pictures* or *photos* (more than one) you get up to 4, the others from the same article in the order it shows them, without maps, flags, logos, charts or long strips. Only pictures from **Wikimedia Commons** are used, where every picture is free to share, and each shows who made it and its license. Tap one to see it full size on Commons; the article is linked under them.
+- **The models:** 2.1, 4.4 and Claude are told what the reply shows, so they say what the thing is or looks like instead of saying they can't show pictures. 2.1 and 4.4 check what they say about it as if you'd asked *What is a tiger?* (in the fact book, then on Wikipedia), and Auto gives it to 2.1 on Fast right away. 1.3 and 1.5 answer *What is a tiger?* from their memory, and the picture goes above it.
+- **Privacy:** only the words for what you want to see go to Wikipedia (*tiger*, never your chats or who you are), and the pictures load from Wikimedia without telling it which page asked. Turn it off in Settings (*Pictures from the web*); a reply then says so, with a button to turn it back on.
 
 ## The voice assistant
 
@@ -281,7 +291,7 @@ Nobody can promise an app goes viral, but these steps give it the best chance:
 | File | What it does |
 | --- | --- |
 | `brain.js` | Claude's teaching, as Amboola: personality, skills, safety, the greetings, drawing pictures, short spoken answers for the voice assistant, and the coding playbook for Coding mode and MEGAcode |
-| `index.html`, `app.css`, `app.js` | The app: sign-in, interests, chats (10 at once), pictures, models and levels, Coding mode, Run, the tests and fixes, the voice assistant, connect apps and settings |
+| `index.html`, `app.css`, `app.js` | The app: sign-in, interests, chats (10 at once), pictures (drawn, and from the web), models and levels, Coding mode, Run, the tests and fixes, the voice assistant, connect apps and settings |
 | `voice.js` | The voice assistant's ears and mouth (the browser's speech, or Claude's inside Claude), and the reader that turns a reply into plain sentences to say while it arrives |
 | `program.js` | Reads Amboola's edits and puts them into the newest version of a program |
 | `loopguard.js` | Stops a loop that never ends in a program being run or tested, so it can't freeze the app |
@@ -297,6 +307,7 @@ Nobody can promise an app goes viral, but these steps give it the best chance:
 | `keybrain.js` | The Claude choice from a Claude API key saved on the device, for pages with no server |
 | `open/` | Amboola 2.1 and 4.4: the worker that runs Qwen3.5 on the device (`worker.js`, which keeps what it read of the instructions, measures its speed and answers on a clock), downloading and removing it (`open.js`), and their teaching (`prompt.js`, with the pro build's plan and review) |
 | `timed.js` | The clock: where an answer may end in time (at the end of a sentence, never inside code), for Amboola 4.4 on Fast and Medium and 1.3 and 1.5 on Fast |
+| `pictures.js` | Pictures from the web: what counts as asking to see something, and finding free pictures of it on Wikipedia with who made them. See [Pictures from the web](#pictures-from-the-web) |
 | `facts/` | What 2.1 and 4.4 check facts in: Amboola's fact book (`general.txt`, `world.txt` and the script that makes `world.txt`), and `facts.js`, which looks a question up in it, works out sums and reads Wikipedia. See [Getting facts right](#getting-facts-right) |
 | `vendor/transformers/` | ONNX Runtime Web, the engine that runs Amboola 2.1 and 4.4 in the browser on a graphics chip (WebGPU), and the licenses. Transformers.js itself comes from jsDelivr at a pinned version (see its README) |
 | `vendor/onnxruntime/` | ONNX Runtime Web's processor build, for devices without WebGPU (downloaded only there), with its license |

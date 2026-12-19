@@ -585,8 +585,21 @@ ${game}
 }
 
 async function fakeReply(messages, user, out, send, signal, choice) {
-  const asked = messages[messages.length - 1].content.replace(/\s+/g, ' ').slice(0, 120);
+  const last = String(messages[messages.length - 1].content);
+  const asked = last.replace(/\[A note from the Amboola app:[\s\S]*\]\s*$/, '').replace(/\s+/g, ' ').trim().slice(0, 120);
   const coding = choice.mode === 'coding' || choice.level === 'megacode';
+  // The app found real pictures on the web for this message and shows them (pictures.js).
+  const webPictures = !coding && /\[A note from the Amboola app: [^\]]*found (?:a real picture|\d+ real pictures)/.test(last);
+  if (webPictures) {
+    await sleep(500, signal);
+    const reply = `${DEMO_NOTE}\n\nThe app found real pictures on the web for "${asked}" and shows them above this reply. A real reply says what it is and what it looks like.`;
+    for (const chunk of reply.match(/[\s\S]{1,40}/g)) {
+      if (signal.aborted) throw new Error('aborted');
+      out(chunk);
+      await sleep(8, signal);
+    }
+    return { stopReason: 'end_turn' };
+  }
   const picture = !coding && /\b(draw|drawing|picture|image|logo|poster|wallpaper|sticker|illustrat\w*|paint|sketch)\b/i.test(asked);
   if (picture) {
     await sleep(700, signal);

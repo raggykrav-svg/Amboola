@@ -13,6 +13,15 @@ test('a hello, a thank-you or a goodbye is picked at once: Amboola 2.1 Fast', ()
   }
 });
 
+test('asking to see a real picture is picked at once: 2.1 Fast, while the app finds the pictures', () => {
+  for (const t of ['show me a picture of a tiger', 'Can I see photos of the Eiffel Tower?', 'what does a narwhal look like?']) {
+    assert.deepEqual(quickPick(one(t)), { model: '2.1', level: 'fast', why: 'a picture from the web' }, t);
+  }
+  assert.equal(quickPick(one('show me a picture of a tiger', 'coding')), null);
+  assert.equal(quickPick(one('draw me a picture of a cat')), null);
+  assert.deepEqual(guessPick(one('draw me a picture of a cat')), { model: '4.4', level: 'medium', why: 'a picture' });
+});
+
 test('the picker reads the newest message, the one before and the end of the last reply, without code', () => {
   const input = pickInput([
     { role: 'user', content: 'build a game' },

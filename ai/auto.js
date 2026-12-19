@@ -1,15 +1,18 @@
 // Amboola AI: Auto, the third choice on the model button. For each message it
 // picks the model (Amboola 2.1 or 4.4) and how hard it thinks (Fast, Medium or High).
 //
-// A hello or a thank-you is picked here at once (quickPick). For everything else a
-// quick AI reads the message and picks (pickPrompt, then readPick on its answer):
-// the server asks Amboola 2.1's model, and inside Claude the app asks Claude's quick
-// model. When that can't answer, guessPick picks from the words of the message.
+// A hello, a thank-you or asking to see a real picture is picked here at once
+// (quickPick). For everything else a quick AI reads the message and picks (pickPrompt,
+// then readPick on its answer): the server asks Amboola 2.1's model, and inside Claude
+// the app asks Claude's quick model. When that can't answer, guessPick picks from the
+// words of the message.
 //
 // Auto never picks MEGAcode: it counts as 5 messages and can take about 10 minutes,
 // so people pick it themselves. A message spoken with the voice assistant leans toward
 // Fast, because a quick answer matters more in a conversation. The app and the server
 // both use this file.
+
+import { pictureAsk } from './pictures.js';
 
 export const AUTO = 'auto';
 export const AUTO_MODELS = ['2.1', '4.4'];
@@ -92,8 +95,11 @@ const QUICK = [
 ];
 
 // A hello, a thank-you, a goodbye or a laugh: Amboola 2.1 answers it right away.
+// So does asking to see something real ("show me a picture of a tiger"): the app finds
+// the pictures on the web (pictures.js), and the answer is a sentence or two about it.
 // Anything else returns null (the quick AI picks).
 export function quickPick(input) {
+  if (input?.mode !== 'coding' && pictureAsk(input?.text)) return pick('2.1', 'fast', 'a picture from the web');
   const words = plain(input?.text);
   if (!words || words.split(' ').length > 8) return null;
   for (const [re, why] of QUICK) if (re.test(words)) return pick('2.1', 'fast', why);
