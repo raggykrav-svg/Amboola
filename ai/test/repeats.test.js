@@ -2,7 +2,7 @@
 // (open/repeats.js), and not when a program rightly repeats a few lines.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { repeatAt, repeatWatch, noRepeats, rewindSampling, periodOf, openFence, pastProgram, SPAN, SAME_LINES, MOST_REWINDS } from '../open/repeats.js';
+import { repeatAt, repeatWatch, noRepeats, rewindSampling, periodOf, openFence, pastProgram, testRunsOn, answerGuard, SPAN, SAME_LINES, MOST_REWINDS, MOST_TEST_LINES } from '../open/repeats.js';
 
 const fn = (name, lines) => `        function ${name}() {\n${lines.map((l) => `            ${l};`).join('\n')}\n        }\n\n`;
 const CLICK = fn('handleCellClick', ['const cell = event.target', 'const index = Number(cell.dataset.index)', 'if (board[index] || !playing) return', 'board[index] = player', 'cell.textContent = player', 'checkWinner()', "player = player === 'X' ? 'O' : 'X'", 'status.textContent = `Player ${player}`']);
@@ -91,4 +91,108 @@ test('after going back it writes on with more chance, and it can\'t copy what it
   const answer = [20, 21, 22, 23, 20, 21];
   const seen = answer.map((_, i) => banned([...question, ...answer.slice(0, i + 1)], rule));
   assert.deepEqual(seen, [[], [], [], [], [], [22]]);
+});
+
+test('a test block that runs on is closed after its first lines, so the answer goes on to the program', () => {
+  const start = 'A cookie clicker.\n\n```test\nclick "Start"\nclick "Cookie"\n';
+  const prices = Array.from({ length: 40 }, (_, i) => `click "Buy"\nsee "Cookie price: $${(i * 37) % 500}"\n`).join('');
+  assert.equal(MOST_TEST_LINES, 8);
+  assert.equal(testRunsOn(start), -1, 'a short test is fine');
+  const long = start + prices;
+  const at = testRunsOn(long);
+  assert.ok(at > start.length);
+  const kept = long.slice(0, at);
+  assert.equal(kept.split('\n').filter((l) => l && !l.startsWith('```') && l !== 'A cookie clicker.').length, MOST_TEST_LINES);
+  assert.equal(openFence(`${kept}\`\`\`\n`), null, 'closed there');
+  assert.equal(testRunsOn(`${kept}\`\`\`\n`), -1);
+  // Its newest line counts once it's finished, blank lines don't count, and other blocks never.
+  const eight = `${start}${'see "1"\n\n'.repeat(6)}`;
+  assert.equal(testRunsOn(eight), -1);
+  assert.equal(testRunsOn(`${eight}see "2`), -1);
+  assert.equal(testRunsOn(`${eight}see "2"\n`), eight.length);
+  assert.equal(testRunsOn(`\`\`\`html\n${'<p>hi</p>\n'.repeat(50)}`), -1);
+  assert.equal(testRunsOn(`${start}see "1"\n\`\`\`\n\`\`\`html\n${'<p>hi</p>\n'.repeat(50)}`), -1);
+});
+
+// An answer written a few letters at a time through the guard, as the worker does: where it
+// first stops (or null).
+function feed(guard, text, from = 0, step = 5) {
+  for (let n = from + step; n < text.length + step; n += step) {
+    const upto = Math.min(n, text.length);
+    if (guard.see(text.slice(0, upto), text.slice(Math.max(from, upto - step), upto))) return upto;
+  }
+  return null;
+}
+
+test('the guard over a whole answer: test steps that run on, test steps with no program, copying', () => {
+  const usual = { temperature: 0.3, top_p: 0.9 };
+  // A test block that runs on: closed after its first lines, and on as usual.
+  let guard = answerGuard(usual);
+  const steps = `A cookie clicker.\n\n\`\`\`test\nclick "Start"\nclick "Cookie"\n${Array.from({ length: 30 }, (_, i) => `click "Buy"\nsee "Cookie price: $${(i * 37) % 500}"\n`).join('')}`;
+  const stopped = feed(guard, steps);
+  assert.ok(stopped, 'it stops');
+  let go = guard.after(steps.slice(0, stopped), { ended: false, room: 3000, answerFrom: 100 });
+  assert.equal(go.why, 'test');
+  assert.equal(go.done, false);
+  assert.match(go.text, /see "Cookie price: \$\d+"\n```\n$/);
+  assert.equal(openFence(go.text), null);
+  assert.equal(guard.closed, true);
+  assert.deepEqual([guard.sampling, guard.rules], [usual, null]);
+  // Then it ends with no program: its block is opened for it, once.
+  go = guard.after(go.text, { ended: true, room: 3000 });
+  assert.equal(go.why, 'program');
+  assert.match(go.text, /```\n\n```html\n$/);
+  assert.equal(guard.opened, true);
+  assert.equal(guard.after(`${go.text}<p>hi</p>\n\`\`\`\n`, { ended: true, room: 3000 }), null, 'a program now: done');
+  // Not when it was cut short, or the room is nearly gone, or it wrote a program or other code.
+  const testOnly = 'A page.\n\n```test\nclick "Go"\nsee "Hi"\n```\n';
+  assert.equal(answerGuard(usual).after(testOnly, { ended: false, room: 3000 }), null);
+  assert.equal(answerGuard(usual).after(testOnly, { ended: true, room: 100 }), null);
+  assert.equal(answerGuard(usual).after(`${testOnly}\`\`\`html\n<p>hi</p>\n\`\`\`\n`, { ended: true, room: 3000 }), null);
+  assert.equal(answerGuard(usual).after(`${testOnly}\`\`\`python\nprint(1)\n\`\`\`\n`, { ended: true, room: 3000 }), null);
+  assert.equal(answerGuard(usual).after('What is a variable? A name for a value.', { ended: true, room: 3000 }), null);
+  assert.equal(answerGuard(usual).after(testOnly, { ended: true, room: 3000 }).why, 'program');
+
+  // Copying in its test steps: the block ends there, with no going back used up.
+  guard = answerGuard(usual);
+  guard.closed = true; // (so it isn't the 8 lines that end it)
+  const looping = `A to-do list.\n\n\`\`\`test\n${Array.from({ length: 60 }, (_, k) => `type "Task ${k}" in "New task" and click the "Add" button\n`).join('')}`;
+  const at = feed(guard, looping);
+  assert.ok(at, 'it notices the copying');
+  go = guard.after(looping.slice(0, at), { ended: false, room: 3000, answerFrom: 100 });
+  assert.equal(go.why, 'test');
+  assert.match(go.text, /```test\ntype "Task 0" in "New task" and click the "Add" button\n```\n$/);
+  assert.equal(guard.rewinds, 0);
+  assert.deepEqual([guard.sampling, guard.rules], [usual, null]);
+
+  // Copying in the words before: back, with more chance and the no-copy rule, until a test block ends.
+  guard = answerGuard(usual);
+  const words = `Here is the plan.\n${'The game has a board of nine squares.\nThe two players take turns.\n'.repeat(30)}`;
+  const at2 = feed(guard, words);
+  assert.ok(at2, 'it notices the copying');
+  go = guard.after(words.slice(0, at2), { ended: false, room: 3000, answerFrom: 100 });
+  assert.equal(go.why, 'copying');
+  assert.equal(go.text, 'Here is the plan.\nThe game has a board of nine squares.\nThe two players take turns.');
+  assert.equal(guard.rewinds, 1);
+  assert.equal(guard.sampling.temperature, 0.7);
+  assert.equal(guard.rules.length, 1);
+  const closing = `${go.text}\n\n\`\`\`test\nclick square 1\nsee "X"\n\`\`\`\n`;
+  const end = closing.lastIndexOf('```') + 3;
+  assert.equal(feed(guard, closing, go.text.length, 1), end, 'the test block ends: it stops there');
+  go = guard.after(closing.slice(0, end), { ended: false, room: 2000 });
+  assert.equal(go.why, 'calm');
+  assert.deepEqual([guard.sampling, guard.rules], [usual, null], 'and writes the program as usual');
+
+  // Copying in a program: back, then stuck after MOST_REWINDS, and after a finished program it just ends.
+  guard = answerGuard(usual);
+  const program = START + CLICK + WINNER + RESTART;
+  for (let i = 0; i <= MOST_REWINDS; i += 1) {
+    const again = program + CLICK + WINNER + RESTART + CLICK;
+    assert.ok(feed(guard, again, program.length - 200), `copy ${i + 1} noticed`);
+    go = guard.after(again, { ended: false, room: 3000, answerFrom: 100 });
+    assert.equal(go.why, 'copying');
+    assert.equal(go.done, i === MOST_REWINDS);
+  }
+  assert.equal(guard.stuck, true);
+  assert.equal(guard.rewinds, MOST_REWINDS);
 });

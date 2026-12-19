@@ -23,12 +23,22 @@
 // is well over that; and, in a program, a few lines over and over, like the squares of a
 // board or the cards of a memory game, so there a short stretch over and over only counts
 // once it's longer than SAME_LINES. In words, it counts at SPAN.
+//
+// A program's ```test block can run on without copying itself exactly: 4.4 once wrote a
+// hundred lines of click "Buy" and see "Cookie price: $5" in a cookie clicker's test, each
+// price a little different, and never got to the program. So past MOST_TEST_LINES lines (the
+// lesson asks for 3 to 6 steps) the worker closes the block after that many, and the model
+// goes on from there to the program (testRunsOn). And when an answer ends right after its
+// test steps, with no program (4.4 sometimes took the test for the whole answer), the worker
+// opens the program's ```html block for it, once, and it writes on. answerGuard does all of
+// this, the same way in the worker and in the eval.
 
 export const SPAN = 600;
 export const LINES = 6;
 export const SAME_LINES = 4000;
 export const NO_REPEAT = 24;
 export const MOST_REWINDS = 2;
+export const MOST_TEST_LINES = 8;
 
 // The language of the code block the text ends inside ('' for a block with no language),
 // or null when it isn't inside one.
@@ -118,6 +128,30 @@ export function repeatWatch(every = 48) {
   };
 }
 
+// Where to close a ```test block the text ends inside when it has more than `most` lines:
+// the start of the first line past them (the worker puts the block's closing ``` there), or
+// -1 while it's shorter, or when the text isn't in a test block.
+export function testRunsOn(text, most = MOST_TEST_LINES) {
+  const s = String(text);
+  let lang = null;
+  let body = -1;
+  for (const m of s.matchAll(/^ {0,3}```[ \t]*([\w+#.-]*)[^\n`]*$/gm)) {
+    if (lang === null) { lang = m[1].toLowerCase(); body = m.index + m[0].length + 1; } else lang = null;
+  }
+  if (lang !== 'test') return -1;
+  let lines = 0;
+  for (let i = body; i < s.length;) {
+    const end = s.indexOf('\n', i);
+    if (end < 0) return -1; // its newest line isn't finished yet
+    if (s.slice(i, end).trim()) {
+      lines += 1;
+      if (lines > most) return i;
+    }
+    i = end + 1;
+  }
+  return -1;
+}
+
 // How it writes on after going back: a little more chance in its choices.
 export const rewindSampling = (s = {}) => ({
   ...s,
@@ -147,4 +181,87 @@ export function noRepeats(from, size = NO_REPEAT) {
     }
     return logits;
   };
+}
+
+// True when every code block in the answer is a closed test block, and there's one at least:
+// it wrote a program's test steps and stopped.
+function testsOnly(text) {
+  const langs = [...String(text).matchAll(/^ {0,3}```[ \t]*([\w+#.-]*)[^\n`]*$/gm)].map((m) => m[1].toLowerCase());
+  return langs.length >= 2 && langs.length % 2 === 0 && langs.every((lang, i) => i % 2 || lang === 'test') && !/<!DOCTYPE|<html/i.test(text);
+}
+
+// The whole watch over an answer, the same in the worker (worker.js) and in the eval. After
+// each new piece of text, see() says when to stop the part being written. After each part,
+// after() says how to go on: { text, why, done } (the answer to go on from, and why), or null
+// when the answer is finished. The part after that is written with guard.sampling and
+// guard.rules. It goes back when the answer copies itself (repeatAt), closes a test block
+// that runs on (testRunsOn) or copies itself and then writes on as usual, writes as usual
+// again once a test block after the place it went back to ends, and when an answer ends
+// after its test steps with no program, opens the program's block for it once (4.4
+// sometimes took the test for the whole answer).
+export function answerGuard(sampling = {}) {
+  const watch = repeatWatch();
+  let fence = null; // the code block the answer is in now
+  let back = -1; // where to go on from, once see() has stopped the part
+  let why = '';
+  const usual = () => Object.assign(guard, { sampling, rules: null });
+  const guard = {
+    sampling,
+    rules: null,
+    rewinds: 0, // times it went back for copying
+    closed: false, // its test block ran on and was closed
+    opened: false, // it ended after its test steps, so the program's block was opened for it
+    stuck: false, // it copied itself once more than it may go back
+    restarts: 0, // parts after the first
+    see(text, piece) {
+      if (back >= 0) return true;
+      const was = fence;
+      if (/[\n`]/.test(piece)) fence = openFence(text);
+      let at = watch(text);
+      // Copying in its test steps: the steps so far are enough, so the block ends there.
+      if (at >= 0) why = fence === 'test' ? 'test' : 'copying';
+      else if (!guard.closed && fence === 'test' && piece.includes('\n') && (at = testRunsOn(text)) >= 0) why = 'test';
+      else if (guard.rules && was === 'test' && fence !== 'test') { at = text.length; why = 'calm'; }
+      if (at < 0) return false;
+      back = at;
+      return true;
+    },
+    after(text, { ended = false, room = Infinity, answerFrom = 0 } = {}) {
+      if (back < 0) {
+        if (!ended || guard.opened || room < 256 || !testsOnly(text)) return null;
+        guard.opened = true;
+        guard.restarts += 1;
+        usual();
+        fence = 'html';
+        return { text: `${text.trimEnd()}\n\n\`\`\`html\n`, why: 'program', done: false };
+      }
+      const at = back;
+      const was = why;
+      back = -1;
+      why = '';
+      guard.restarts += 1;
+      if (was === 'calm') {
+        usual();
+        return { text, why: was, done: false };
+      }
+      if (was === 'test') {
+        guard.closed = true;
+        usual();
+        const kept = `${text.slice(0, at).trimEnd()}\n\`\`\`\n`;
+        fence = null;
+        return { text: kept, why: was, done: pastProgram(kept) || room < 64 };
+      }
+      const kept = text.slice(0, at);
+      fence = openFence(kept);
+      if (pastProgram(kept)) return { text: kept, why: was, done: true };
+      if (guard.rewinds >= MOST_REWINDS || room < 64) {
+        guard.stuck = true;
+        return { text: kept, why: was, done: true };
+      }
+      guard.rewinds += 1;
+      Object.assign(guard, { sampling: rewindSampling(sampling), rules: [noRepeats(answerFrom)] });
+      return { text: kept, why: was, done: false };
+    },
+  };
+  return guard;
 }

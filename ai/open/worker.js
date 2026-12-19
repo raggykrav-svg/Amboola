@@ -17,17 +17,19 @@
 //
 // When an answer starts writing what it already wrote, over and over, it goes back to where
 // the copying started and writes on from there differently, or ends there when that's in
-// the words after a finished program (./repeats.js).
+// the words after a finished program. A program's test block that runs on is closed after
+// its first lines, and an answer that ends after its test steps gets its program's block
+// opened, so it goes on to the program (answerGuard in ./repeats.js).
 //
 // Messages in: load {model, repo}, warm {model, repo, prefix}, ask {job, model, messages,
 // prefix, limitMs, maxTokens, think, sampling}, stop {job}, forget {model}. Messages out:
 // device, progress, ready, speed {model, read, write}, thinking, text, rewind {job, text}
-// (the answer so far is now just text: it went back), done, error, and gpu-failed {model}
-// (the page then starts a new worker with ?cpu).
+// (the answer so far is now just text: it went back, or the guard changed its end), done,
+// error, and gpu-failed {model} (the page then starts a new worker with ?cpu).
 
 import { onClock, endTimed, mix } from '../timed.js';
 import { threadsFor } from './threads.js';
-import { repeatWatch, rewindSampling, noRepeats, pastProgram, openFence, MOST_REWINDS } from './repeats.js';
+import { answerGuard, openFence } from './repeats.js';
 
 const VENDOR = new URL('../vendor/', import.meta.url);
 // Transformers.js itself comes from jsDelivr, pinned to this exact version (GitHub's secret
@@ -311,11 +313,11 @@ async function answer({ job, model: id, repo, messages, prefix = '', limitMs = 0
     let over = 0;
     let timed = false;
     const clock = new InterruptableStoppingCriteria();
-    // Watching for copying (./repeats.js); not on the clock, where answers are short.
-    const watch = limitMs ? null : repeatWatch();
-    let copying = null; // stops the part being written when it copies itself
-    let back = -1; // then: how much of the text to keep
-    let rewinds = 0;
+    // Watching the answer (./repeats.js): it goes back when it copies itself, closes a test
+    // block that runs on, and opens the program's block after test steps that end the
+    // answer. Not on the clock, where answers are short.
+    const guard = limitMs ? null : answerGuard(sampling);
+    let copying = null; // stops the part being written when the guard says so
     const writeWas = speeds.get(id)?.write || 0;
     const onToken = (t) => {
       const now = performance.now();
@@ -336,56 +338,55 @@ async function answer({ job, model: id, repo, messages, prefix = '', limitMs = 0
       if (!clean) return;
       text += clean;
       postMessage({ type: 'text', job, text: clean });
-      if (watch && back < 0) {
-        back = watch(text);
-        if (back >= 0) copying.interrupt();
-      }
+      if (guard?.see(text, clean)) copying.interrupt();
     };
     const answerFrom = input.inputs.input_ids.dims[1]; // where the answer starts in input_ids
     let room = maxTokens;
-    let part = { prompt, sampling, rules: null };
+    let partPrompt = prompt;
+    const eos = [].concat(m.model.generation_config?.eos_token_id ?? tok.eos_token_id).map(Number);
     let a;
-    let stuck = false; // it copied itself once more than it may go back
+    let ended = false;
     for (;;) {
       copying = new InterruptableStoppingCriteria();
       const wrote = steps;
+      const how = guard || { sampling, rules: null };
       try {
-        a = await write(m, input.inputs, room, part.sampling, [stop, clock, copying], onText, { past: input.past, onToken, rules: part.rules });
+        a = await write(m, input.inputs, room, how.sampling, [stop, clock, copying], onText, { past: input.past, onToken, rules: how.rules });
       } catch (e) {
         if (!input.past || steps > wrote) throw e;
-        input = plain(part.prompt, e);
+        input = plain(partPrompt, e);
         readFrom = performance.now();
-        a = await write(m, input.inputs, room, part.sampling, [stop, clock, copying], onText, { onToken, rules: part.rules });
+        a = await write(m, input.inputs, room, how.sampling, [stop, clock, copying], onText, { onToken, rules: how.rules });
       }
       tokens += a.count;
       room -= a.count;
-      if (back < 0 || stop.interrupted) break;
-      // It was writing what it already wrote: back to the end of the line where that started.
-      text = text.slice(0, back);
-      back = -1;
-      postMessage({ type: 'rewind', job, text });
-      if (pastProgram(text)) break; // in the words after a finished program: it ends there
-      if (rewinds >= MOST_REWINDS || room < 64) { stuck = true; break; }
-      // On from there, with more chance in its choices, and it can't copy itself again.
-      rewinds += 1;
-      part = { prompt: `${prompt}${text}`, sampling: rewindSampling(sampling), rules: [noRepeats(answerFrom)] };
-      try { input = await inputsFor(m, id, part.prompt, prefix); } catch (e) { input = plain(part.prompt, e); }
+      const n = a.fresh.dims[1];
+      ended = eos.includes(n ? Number(a.fresh[0].data[n - 1]) : -1);
+      if (!guard || stop.interrupted) break;
+      // On from where the guard says (it went back, closed the test block, or opened the
+      // program's block), or the answer is finished.
+      const go = guard.after(text, { ended, room, answerFrom });
+      if (!go) break;
+      if (go.text !== text) {
+        text = go.text;
+        postMessage({ type: 'rewind', job, text });
+      }
+      if (go.done) break;
+      partPrompt = `${prompt}${text}`;
+      try { input = await inputsFor(m, id, partPrompt, prefix); } catch (e) { input = plain(partPrompt, e); }
     }
-    const n = a.fresh.dims[1];
-    const lastId = n ? Number(a.fresh[0].data[n - 1]) : -1;
-    const ended = [].concat(m.model.generation_config?.eos_token_id ?? tok.eos_token_id).map(Number).includes(lastId);
     const readTokens = input.inputs.input_ids.dims[1] - input.cached;
     // How fast it read and wrote this time (only from enough tokens to tell, in one go).
-    if (!stop.interrupted && steps && !rewinds && !stuck) {
+    if (!stop.interrupted && steps && !guard?.restarts) {
       remember(id, {
         read: readTokens >= 16 ? (firstAt - readFrom) / readTokens : undefined,
         write: steps >= 6 ? (lastAt - firstAt) / (steps - 1) : undefined,
       });
     }
     // Cut off: out of room, or stuck copying inside a block it didn't finish.
-    let cut = stuck ? openFence(text) !== null : room <= 0 && !ended;
+    let cut = guard?.stuck ? openFence(text) !== null : room <= 0 && !ended;
     if (timed) ({ text, cut } = endTimed(text));
-    done({ text, cut, late: timed && over > 0, stopped: stop.interrupted, readTokens, cachedTokens: input.cached, rewinds });
+    done({ text, cut, late: timed && over > 0, stopped: stop.interrupted, readTokens, cachedTokens: input.cached, rewinds: guard?.rewinds || 0 });
   } finally {
     stops.delete(job);
   }

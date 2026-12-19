@@ -131,6 +131,24 @@ const unquote = (s) => {
   const m = t.match(/^(?:"([^"]*)"|“([^”]*)”|'([^']*)'|`([^`]*)`)$/);
   return m ? (m[1] ?? m[2] ?? m[3] ?? m[4]) : t;
 };
+// Steps in a sentence, as a small model often writes them ("Click "7", "+", "8" and "=",
+// then see "15"", "Start the game by clicking "Start"", "The app has a "Reset" button"):
+// each text in double quotes goes with the last verb before it.
+const IN_SENTENCE = /\b(click(?:s|ed|ing)?|tap(?:s|ped|ping)?|press(?:es|ed|ing)?|typ(?:e|es|ed|ing)|enter(?:s|ed|ing)?|see(?:s|ing)?|shows?|showing|shown|displays?|displaying|reads?|says?|ha(?:s|ve))\b|"([^"]+)"|“([^”]+)”/gi;
+function sentenceSteps(line) {
+  const steps = [];
+  let verb = '';
+  for (const m of line.matchAll(IN_SENTENCE)) {
+    if (m[1]) { verb = m[1].toLowerCase(); continue; }
+    const text = (m[2] ?? m[3]).trim();
+    if (!verb || !text || /^(?:…|\.{3})$/.test(text)) continue;
+    if (/^(?:click|tap)/.test(verb)) steps.push({ act: 'click', text, line });
+    else if (/^press/.test(verb)) steps.push({ act: 'press', text, key: keyName(text), line });
+    else if (/^(?:typ|enter)/.test(verb)) { steps.push({ act: 'type', text, into: '', line }); verb = ''; }
+    else steps.push({ act: 'see', text, line });
+  }
+  return steps;
+}
 export function parseTest(text) {
   const steps = [];
   for (const raw of String(text ?? '').replace(/\r\n?/g, '\n').split('\n')) {
@@ -138,6 +156,7 @@ export function parseTest(text) {
     // A list's numbers and dashes, and a note in brackets at the end, aren't part of a step.
     const line = raw.replace(/^\s*(?:[-*•]\s*|\d+[.):]\s*|step\s*\d+\s*[.:)-]?\s*)/i, '').replace(/\s*\([^()"“”]*\)\s*$/, '').trim();
     if (!line || /^(#|\/\/)/.test(line)) continue;
+    const before = steps.length;
     const quoted = [...line.matchAll(QUOTED)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4]);
     // The lesson's own placeholder (click "…"), copied as it is, isn't a step.
     if (quoted.some((q) => /^\s*(?:…|\.{3})\s*$/.test(q))) continue;
@@ -171,11 +190,14 @@ export function parseTest(text) {
         steps.push({ act: 'click', nth: at, text: '', line });
         continue;
       }
+      // Several buttons in one line ("click "7", "+", "8" and "=" and see "15"") are read
+      // as a sentence, below.
       const text = quoted[0] ?? unquote(m[1]).replace(/\s+(?:button|key|tile|card|cell|square|box|link)$/i, '');
-      if (text) steps.push({ act: 'click', text, line });
+      if (text && quoted.length < 2) steps.push({ act: 'click', text, line });
     }
+    if (steps.length === before) steps.push(...sentenceSteps(line));
   }
-  return steps;
+  return steps.slice(0, MOST_STEPS);
 }
 
 // A program's name, from its <title>.

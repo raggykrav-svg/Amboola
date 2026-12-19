@@ -108,7 +108,7 @@ if (!REPLAY) {
 }
 
 // One reply, as the worker writes it (open/worker.js): the chat template without thinking,
-// and, when the app has open/repeats.js, going back when it copies itself.
+// and, when the app has it, the worker's watch over the answer (answerGuard).
 const END = /<\|im_end\|>|<\|endoftext\|>/g;
 async function write(messages, settings) {
   const start = tok.apply_chat_template(messages, { tokenize: false, add_generation_prompt: true, enable_thinking: false });
@@ -119,17 +119,17 @@ async function write(messages, settings) {
   let text = '';
   let n = 0;
   let room = settings.maxTokens;
-  let part = { prompt: start, sampling: settings.sampling, rules: null };
-  let rewinds = 0;
-  let stuck = false;
   let ended = false;
+  let partPrompt = start;
+  // The app's watch over an answer (answerGuard in open/repeats.js), when this copy of the
+  // app has it, exactly as open/worker.js uses it.
+  const guard = repeats?.answerGuard ? repeats.answerGuard(settings.sampling) : null;
   for (;;) {
-    const inputs = tok(part.prompt, { add_special_tokens: false });
+    const inputs = tok(partPrompt, { add_special_tokens: false });
     if (!answerFrom) answerFrom = promptTokens = inputs.input_ids.dims[1];
-    const watch = repeats && rewinds <= repeats.MOST_REWINDS ? repeats.repeatWatch() : null;
     const copying = new globalThis.InterruptableStoppingCriteria();
-    let back = -1;
-    const s = part.sampling;
+    const how = guard || { sampling: settings.sampling, rules: null };
+    const s = how.sampling;
     const streamer = new globalThis.TextStreamer(tok, {
       skip_prompt: true,
       skip_special_tokens: false,
@@ -137,10 +137,7 @@ async function write(messages, settings) {
         const clean = piece.replace(END, '');
         if (!clean) return;
         text += clean;
-        if (watch && back < 0) {
-          back = watch(text);
-          if (back >= 0) copying.interrupt();
-        }
+        if (guard?.see(text, clean)) copying.interrupt();
       },
       token_callback_function: () => { n += 1; if (n % 500 === 0) process.stderr.write(`  …${n} tokens, ${Math.round((performance.now() - started) / 1000)} s\n`); },
     });
@@ -154,28 +151,35 @@ async function write(messages, settings) {
       repetition_penalty: s.repetition_penalty ?? 1.05,
       streamer,
       stopping_criteria: [copying],
-      ...(part.rules ? { logits_processor: part.rules } : {}),
+      ...(how.rules ? { logits_processor: how.rules } : {}),
     });
     const fresh = out.slice(null, [inputs.input_ids.dims[1], null]);
     const count = fresh.dims[1];
     room -= count;
     ended = eos.includes(count ? Number(fresh[0].data[count - 1]) : -1);
-    if (back < 0) break;
-    text = text.slice(0, back);
-    const ends = repeats.pastProgram(text);
-    process.stderr.write(`  (it was copying itself after ${back} letters: ${!ends && rewinds < repeats.MOST_REWINDS && room >= 64 ? 'back there, and on from there' : 'the answer ends there'})\n`);
-    if (ends) { ended = true; break; }
-    if (rewinds >= repeats.MOST_REWINDS || room < 64) { stuck = true; break; }
-    rewinds += 1;
-    part = { prompt: `${start}${text}`, sampling: repeats.rewindSampling(settings.sampling), rules: [repeats.noRepeats(answerFrom)] };
+    if (!guard) break;
+    const was = text.length;
+    const go = guard.after(text, { ended, room, answerFrom });
+    if (!go) break;
+    process.stderr.write(`  (${{
+      copying: `it was copying itself after ${go.text.length} letters: ${go.done ? 'the answer ends there' : 'back there, and on from there'}`,
+      test: `its test block ran on: closed after ${repeats.MOST_TEST_LINES} lines${go.done ? '' : ', and on from there'}`,
+      calm: 'the test block it went back in ended: on as usual',
+      program: 'it ended after its test steps: the program\'s block opened for it',
+    }[go.why]}${go.text.length < was ? `, ${was - go.text.length} letters thrown away` : ''})\n`);
+    text = go.text;
+    if (go.done) break;
+    partPrompt = `${start}${text}`;
   }
   return {
     reply: prompt.fixOpenSelf(text.trim(), MODEL),
     tokens: n,
-    cut: stuck ? repeats.openFence(text) !== null : room <= 0 && !ended,
+    cut: guard?.stuck ? repeats.openFence(text) !== null : room <= 0 && !ended,
     s: Math.round((performance.now() - started) / 100) / 10,
     promptTokens,
-    rewinds,
+    rewinds: guard?.rewinds || 0,
+    closedTest: Boolean(guard?.closed),
+    openedProgram: Boolean(guard?.opened),
   };
 }
 
@@ -367,7 +371,7 @@ for (const task of list) {
     const code = step?.code || '';
     const blocks = (w.reply.match(/```[\w-]*/g) || []).join(' ');
     const kind = n === 0 ? 'write' : msgs.at(-2)?.source === 'review' ? 'review' : 'fix';
-    const row = { n, kind, reply: w.reply, tokens: w.tokens, planTokens: w.planTokens, cut: w.cut, s: w.s, promptTokens: w.promptTokens, rewinds: w.rewinds || 0, blocks, whole: Boolean(step?.whole), failed, changed };
+    const row = { n, kind, reply: w.reply, tokens: w.tokens, planTokens: w.planTokens, cut: w.cut, s: w.s, promptTokens: w.promptTokens, rewinds: w.rewinds || 0, closedTest: Boolean(w.closedTest), openedProgram: Boolean(w.openedProgram), blocks, whole: Boolean(step?.whole), failed, changed };
     if (code && changed) {
       row.test = await appTest(code, program.parseTest ? program.parseTest(history.test) : []);
       row.works = await works(code, task);
@@ -377,7 +381,7 @@ for (const task of list) {
     }
     steps.push(row);
     const t = row.test;
-    console.log(`${task.id} #${n} ${kind}: ${w.tokens} tokens${w.planTokens ? ` (+${w.planTokens} planning)` : ''}${w.cut ? ' (cut off)' : ''}${w.rewinds ? ` (went back ${w.rewinds}×)` : ''}, ${w.s} s, ${code ? `program ${code.split('\n').length} lines${row.whole ? '' : ' (edited)'}` : `no program [${blocks || 'no code blocks'}]`}${failed.length ? `, ${failed.length} changes didn't fit` : ''}`
+    console.log(`${task.id} #${n} ${kind}: ${w.tokens} tokens${w.planTokens ? ` (+${w.planTokens} planning)` : ''}${w.cut ? ' (cut off)' : ''}${w.rewinds ? ` (went back ${w.rewinds}×)` : ''}${w.closedTest ? ' (test block closed)' : ''}${w.openedProgram ? ' (program block opened)' : ''}, ${w.s} s, ${code ? `program ${code.split('\n').length} lines${row.whole ? '' : ' (edited)'}` : `no program [${blocks || 'no code blocks'}]`}${failed.length ? `, ${failed.length} changes didn't fit` : ''}`
       + `${t ? ` · test ${t.state}${t.steps ? ` (${t.steps} own steps${t.stepsPassed ? ' passed' : ''})` : ''}${t.errors.length ? `: ${t.errors.map((e) => short(e.message, e.kind === 'step' ? 220 : 90)).join(' | ')}` : ''}` : ''}`
       + `${row.works ? ` · ${row.works.ok ? 'WORKS' : `doesn't work: ${row.works.why}`}` : ''}`);
     const problems = (t?.state === 'failed' ? t.errors.length : 0) + failed.length;

@@ -120,6 +120,17 @@ test('a program\'s own test steps are read from its ```test block', () => {
   assert.deepEqual(pick(parseTest('click "…"\nsee "..."\nclick "Add"')), [{ act: 'click', text: 'Add' }]);
   assert.deepEqual(pick(parseTest('click square 1 (on a board)\nclick "Start" (to begin)\nsee "Score (1)"')), [{ act: 'click', nth: 1, text: '' }, { act: 'click', text: 'Start' }, { act: 'see', text: 'Score (1)' }]);
   assert.deepEqual(parseTest('1. The calculator must display the number being typed.\n2. The calculator must handle basic arithmetic correctly.'), []);
+  // Steps in sentences, the way a small model often writes them.
+  assert.deepEqual(pick(parseTest([
+    '1. Click "7", "+", "8" and "=", then see "15"',
+    '2. Start the game by clicking "Start"',
+    '3. The app must have a "Reset" button.',
+    '4. The display shows "0"',
+  ].join('\n'))), [
+    { act: 'click', text: '7' }, { act: 'click', text: '+' }, { act: 'click', text: '8' }, { act: 'click', text: '=' }, { act: 'see', text: '15' },
+    { act: 'click', text: 'Start' }, { act: 'see', text: 'Reset' }, { act: 'see', text: '0' },
+  ]);
+  assert.equal(parseTest('click "1", "2", "3", "4", "5", "6", "7"\n'.repeat(3)).length, MOST_STEPS);
   assert.equal(keyName('the Enter key'), 'Enter');
   assert.equal(keyName('ArrowUp'), 'ArrowUp');
   assert.equal(keyName('up arrow'), 'ArrowUp');
