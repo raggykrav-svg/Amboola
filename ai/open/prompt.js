@@ -127,13 +127,7 @@ see "…"
 the whole program: HTML, CSS and JavaScript in one file, with no outside files or libraries
 \`\`\`
 Then 2 or 3 short points on how to use it.
-- The test is 3 to 6 steps that check its main feature works, and its last step says what the page shows then (see "…"): the app plays them on a fresh copy of the page and tells you which one failed. ${STEP_KINDS} For a page that says hello:
-\`\`\`test
-type "Sam" in "Your name"
-click "Say hi"
-see "Hello, Sam"
-\`\`\`
-For a game: click "Start", press ArrowRight, see change.
+- The test is 3 to 6 steps that check its main feature works, and its last step says what the page shows then (see "…"): the app plays them on a fresh copy of the page and tells you which one failed. ${STEP_KINDS} For a game: click "Start", press ArrowRight, see change.
 - The program passes its test: every button the steps click is there, with that text. <!DOCTYPE html>, <meta name="viewport" content="width=device-width, initial-scale=1">, one <style> in the head, the page's elements, then one <script> at the end of the body. It works on a phone and a computer: touch buttons as well as keys, and a page that fits the screen. A game has a Start button and a way to play again.
 ${RULES}
 - To change a program, or to fix what the app's test found, write the whole new program again in one \`\`\`html block.

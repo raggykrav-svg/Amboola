@@ -80,9 +80,10 @@ test('in Coding mode 4.4 learns what the app checks and writes its program\'s ow
   const history = [{ role: 'user', content: 'make a calculator' }];
   openAsk({}, history, c44);
   assert.equal(history[0].content, 'make a calculator', "the chat itself doesn't change");
-  // The lesson's example is steps the app can read.
-  const example = [...s44.matchAll(/```test\n([\s\S]*?)\n\s*```/g)].map((m) => m[1]).find((t) => t.includes('Sam'));
-  assert.deepEqual(parseTest(example).map((x) => x.act), ['type', 'click', 'see']);
+  // No whole example program to copy (4.4 put the old "say hello" example's name box into a
+  // notes app); the shape's placeholder steps aren't steps if they're copied as they are.
+  assert.doesNotMatch(s44, /Sam|Say hi/);
+  assert.deepEqual(parseTest(s44.match(/```test\n([\s\S]*?)\n```/)[1]), []);
   const s21 = openSystem({}, { model: '2.1', level: 'medium', mode: 'coding', now });
   assert.doesNotMatch(s21, /```test/, '2.1 is small: its lesson stays short');
   assert.match(s21, /Length: a complete program of a sensible size, or a short answer to a question\.$/);
