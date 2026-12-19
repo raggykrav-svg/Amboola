@@ -75,7 +75,8 @@ const WIKI = {
   tiger: { title: 'Tiger', description: 'Large cat species', lead: 'Walking tiger female.jpg', more: ['Bengal tiger in the grass.jpg', 'Tiger range map.png', 'Siberian tiger cub.jpg', 'Tiger swimming.jpg'] },
   'Eiffel Tower': { title: 'Eiffel Tower', description: 'Tower in Paris, France', lead: 'Tour Eiffel Wikimedia Commons.jpg', more: ['Eiffel Tower at night.jpg', 'Eiffel Tower from the Champ de Mars.jpg', 'Flag of France.svg', 'Eiffel Tower under construction 1888.jpg'] },
   narwhal: { title: 'Narwhal', description: 'Species of toothed whale', lead: 'Narwhal pod.jpg', more: [] },
-  'red panda': { title: 'Red panda', description: 'Small mammal native to the Himalayas', lead: 'Red panda in a tree.jpg', more: [] },
+  'red panda': { title: 'Red panda', description: 'Small mammal native to the Himalayas', lead: 'Red panda in a tree.jpg', more: [],
+    extract: 'The red panda (Ailurus fulgens), also known as the lesser panda, is a small mammal native to the eastern Himalayas and southwestern China. It has dense reddish-brown fur with a black belly and legs, white-lined ears, a mostly white muzzle and a ringed tail.' },
 };
 
 (async () => {
@@ -86,13 +87,19 @@ const WIKI = {
   const photo = fs.readFileSync(path.join(AI, 'og-image.png')); // stands in for every photo
   try {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
-    const searched = []; // what went to Wikipedia's search
+    const searched = []; // what went to Wikipedia's search for pictures
+    const factsSearched = []; // what 2.1 and 4.4's fact check searched for
     const wikiAsked = []; // every request to Wikipedia
     await ctx.route(/^https:\/\/en\.wikipedia\.org\/w\/api\.php/, (route) => {
       const q = Object.fromEntries(new URL(route.request().url()).searchParams);
       wikiAsked.push(q);
       let pages = [];
-      if (q.generator === 'search') {
+      if (q.generator === 'search' && /extracts/.test(q.prop || '')) {
+        // The fact check (facts/facts.js): the start of the article.
+        factsSearched.push(q.gsrsearch);
+        const w = Object.values(WIKI).find((x) => x.extract && String(q.gsrsearch).toLowerCase().includes(x.title.toLowerCase()));
+        if (w) pages = [{ index: 1, title: w.title, extract: w.extract, fullurl: `https://en.wikipedia.org/wiki/${w.title.replace(/ /g, '_')}` }];
+      } else if (q.generator === 'search') {
         searched.push(q.gsrsearch);
         const key = Object.keys(WIKI).find((k) => k.toLowerCase() === String(q.gsrsearch).toLowerCase().replace(/s$/, ''));
         const w = WIKI[key];
@@ -243,6 +250,12 @@ const WIKI = {
       console.log(`2.1: red panda -> ${pics.length} picture(s); "${reply.slice(0, 200)}"`);
       check(pics.length === 1 && pics[0].loaded, '2.1\'s reply shows a picture of a red panda');
       check(/panda/i.test(reply) && !/can'?t (show|display|send)/i.test(reply), '2.1 says what a red panda is, without saying it can\'t show pictures');
+      // What it says is checked as "What is a red panda?", and the article is under the reply.
+      console.log(`2.1's fact check searched: ${JSON.stringify(factsSearched)}`);
+      check(factsSearched.length > 0 && factsSearched.every((w) => /red panda/i.test(w) && !/picture|show/i.test(w)), '2.1 checks the facts about a red panda, not about "a picture"');
+      const cited = await page.$$eval('.msg.ai:last-child .sources a', (as) => as.map((a) => a.textContent));
+      check(cited.includes('Wikipedia: Red panda'), 'and the reply links the article it checked');
+      check(!/marsupial/i.test(reply), 'it doesn\'t call a red panda a marsupial (it did before the fact check)');
       await shot('pictures-06-21');
     }
   } finally {

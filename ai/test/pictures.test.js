@@ -20,6 +20,8 @@ test('asking to see something real is a picture from the web; asking to draw one
     'hey amboola, find me some cute photos of baby otters': ['baby otters', true],
     'Show me a picture of Al Gore': ['Al Gore', false],
     'show me a picture of a sextant': ['sextant', false],
+    'show me pictures of money': ['money', true],
+    'what does a black hole look like?': ['black hole', false],
   };
   for (const [ask, [subject, many]] of Object.entries(seen)) {
     const got = pictureAsk(ask);
@@ -32,7 +34,9 @@ test('asking to see something real is a picture from the web; asking to draw one
     'show me how to code', 'what would the world look like without bees', 'show me a cool game', 'how do I look?',
     'what does it look like', 'send me a message', 'take a picture of me', 'the big picture', 'show me a picture of my house',
     'show me your code', 'show me something cool', 'what is a tiger?', 'tell me about the moon', 'show me a naked person',
-    'add a picture of a cat to my website', '```\nshow me a picture of a cat\n```']) {
+    'add a picture of a cat to my website', '```\nshow me a picture of a cat\n```',
+    'show me some love', 'show me the money', 'what does the future look like?', 'show me a video of a cat',
+    'show me a timeline of ww2', 'show me a graph of sales', 'show me a meme', 'send me a gif of a dancing cat']) {
     assert.equal(pictureAsk(ask), null, ask);
   }
 });

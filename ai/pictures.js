@@ -41,6 +41,11 @@ const NOT_SHOWN = /\b(?:game|games|story|stories|poem|poems|joke|jokes|song|song
 const DRAW = /\b(?:draw|drew|drawn|drawing|sketch\w*|paint|painting|painted|illustrat\w*|design\w*|create|make|made|generate|render|svg|cartoon|clip\s*art|logo|icon|sticker|avatar|wallpaper|poster|comic|emoji|ascii|code|program|website|html|css|app)\b/i;
 // What they want to see, when it's about them or the chat, can't be found on Wikipedia.
 const PERSONAL = /^(?:i|me|myself|us|we|you|yourself|my|your|our|this|that|it|them|him|her|his|their|what|how|which)\b/i;
+// Not a picture: "a video of a cat", "a graph of sales", "a meme".
+const NOT_A_PICTURE = /^(?:videos?|clips?|movies?|films?|gifs?|songs?|audio|recordings?|timelines?|graphs?|charts?|tables?|lists?|memes?|data|stats|statistics|scores?)\b/i;
+// Without a picture word, an idea or a saying isn't something to look at: "show me the
+// money", "show me some love", "what does the future look like?".
+const ABSTRACT = /^(?:future|past|present|life|love|success|happiness|sadness|joy|fear|anger|freedom|peace|hope|death|time|money|truth|respect|mercy|god|heaven|hell|afterlife|perfection|beauty|nothing|everything)$/i;
 // Pictures Amboola doesn't look for.
 const UNSAFE = /\b(?:nude|nudes|naked|nsfw|porn\w*|sex(?:y|ual\w*|ting)?|erotic\w*|boobs?|breasts?|nipples?|genital\w*|penis\w*|vagina\w*|butt|ass|xxx|hentai|lingerie|(?<!\bal\s)gore|gory|corpses?|dead\s+bod(?:y|ies)|behead\w*|decapitat\w*|mutilat\w*|murder\w*|suicide|self[- ]harm|torture\w*|execution|lynch\w*)\b/i;
 
@@ -80,12 +85,15 @@ export function pictureAsk(message) {
     if (thing && !NOT_A_THING.test(thing) && !NOT_SHOWN.test(thing) && thing.split(/\s+/).length <= 5) found = { raw: m[1], at: m.index, all: m[0] };
   }
   if (!found) return null;
+  // The words before what they want to see ("show me a picture of ").
+  const before = found.all.slice(0, found.all.endsWith(found.raw) ? found.all.length - found.raw.length : found.all.indexOf(found.raw));
   // "draw me a picture of a tiger" or "make an image of a castle" is a drawing.
-  if (DRAW.test(line.slice(0, found.at + found.all.length - found.raw.length))) return null;
+  if (DRAW.test(line.slice(0, found.at + before.length))) return null;
   const asked = found.raw.replace(/[\s,]+(?:please|pls|plz|thanks|thank you)\W*$/i, '').replace(/[?!.]+$/, '').trim();
   const subject = cleanSubject(found.raw);
-  if (!subject || subject.length > 80 || subject.split(/\s+/).length > 8 || PERSONAL.test(subject) || DRAW.test(subject)) return null;
-  const many = /\b(?:pictures|photos|photographs|images|pics|pix|snapshots|some|few|couple|more|\d+|two|three|four|five)\b/i.test(found.all.slice(0, found.all.length - found.raw.length));
+  if (!subject || subject.length > 80 || subject.split(/\s+/).length > 8 || PERSONAL.test(subject) || DRAW.test(subject) || NOT_A_PICTURE.test(subject)) return null;
+  if (ABSTRACT.test(subject) && !new RegExp(String.raw`\b${PIC}\b`, 'i').test(before)) return null;
+  const many = /\b(?:pictures|photos|photographs|images|pics|pix|snapshots|some|few|couple|more|\d+|two|three|four|five)\b/i.test(before);
   return { subject, many, asked: asked || subject };
 }
 
