@@ -25,7 +25,8 @@ export const SAMPLING = {
   mega: { temperature: 0.3, topK: 20, topP: 0.9, penalty: 1 },
 };
 // Small talk's answer is in memory, ready to say (see buildPrompt), so it's copied as
-// it is: always the likeliest word, with no push away from words already used.
+// it is: always the likeliest word, with no push away from words already used (and
+// writeAnswer holds the copy to the ready answer, token by token).
 export function samplingFor(p, level) {
   const base = SAMPLING[RESERVE[level] ? level : 'medium'];
   return p.doc?.k === 't' ? { ...base, temperature: 0, penalty: 1 } : base;
@@ -63,6 +64,7 @@ const OLD_TURN = 260; // older messages keep their first 260 tokens at most
 //      random: picks small talk's answer (Math.random when left out),
 //      most: the most tokens to read (Fast on a slow device; CTX - RESERVE[level] at most) }
 // Returns { ids, room, memory: the memory text, doc: the document or small talk shown (or null),
+//           say: small talk's ready answer as the memory shows it (or null),
 //           fresh: true when the chat before was left out }.
 export function buildPrompt(tok, memory, o) {
   const level = RESERVE[o.level] ? o.level : 'medium';
@@ -142,7 +144,8 @@ export function buildPrompt(tok, memory, o) {
   while (turns.length && turns[0][0] !== ID.user) used -= turns.shift().length;
 
   const ids = [...head, ...mem.ids, ...turns.flat(), ...tail];
-  return { ids, room: Math.min(CTX - ids.length, MAX_NEW[level]), memory: mem.text, doc: talk || doc, fresh };
+  const say = talk && docPart ? docPart.slice('Say: '.length) : null;
+  return { ids, room: Math.min(CTX - ids.length, MAX_NEW[level]), memory: mem.text, doc: talk || doc, say, fresh };
 }
 
 // A small model sometimes gets its own version wrong ("I'm Amboola 1.5" from 1.3).

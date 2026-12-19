@@ -138,11 +138,13 @@ test('small talk is found by its words, and its answer comes with the name and t
   const p = buildPrompt(tok, memory, { level: 'fast', mode: 'chat', model: 'Amboola 1.3', person: 'Alex', now, messages: [
     { role: 'user', text: 'what is a volcano' }, { role: 'bot', text: 'A volcano is a mountain.' }, { role: 'user', text: 'What time is it?' }] });
   assert.match(p.memory, /\nSay: .*6:42 PM/);
+  assert.match(p.say, /^It's 6:42 PM/);
   assert.equal(p.fresh, true);
   // It's copied as it is: always the likeliest word.
   assert.equal(samplingFor(p, 'fast').temperature, 0);
   const volcano = buildPrompt(tok, memory, { level: 'medium', mode: 'chat', model: 'Amboola 1.3', person: 'Alex', now, messages: [{ role: 'user', text: 'what is a volcano' }] });
   assert.ok(samplingFor(volcano, 'medium').temperature > 0);
+  assert.equal(volcano.say, null);
 });
 
 test('the model says its own name when it says who it is', () => {
@@ -264,6 +266,19 @@ for (const id of Object.keys(FILES)) {
     }
     assert.ok(out.length > 0, 'it says something');
     assert.ok(tok.decode(out).trim().length > 0);
+  });
+
+  // The models copy small talk's ready answer, and once copied "6:20 AM" as "6:20 PM".
+  test(`Amboola ${id} says the time it was given, AM or PM`, { skip: (!fs.existsSync(modelFile(id)) && `${FILES[id]} is not trained yet`) || (!memory?.talks.size && 'no small talk in memory') }, async () => {
+    const buf = fs.readFileSync(modelFile(id));
+    const model = new Model(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+    for (const level of ['fast', 'medium']) {
+      for (const [h, m, said] of [[6, 20, '6:20 AM'], [0, 15, '12:15 AM'], [11, 59, '11:59 AM'], [18, 20, '6:20 PM']]) {
+        const r = await writeAnswer({ model, tok, memory, level, mode: 'chat', name: `Amboola ${id}`, now: new Date(2026, 11, 15, h, m),
+          messages: [{ role: 'user', text: 'What time is it?' }] });
+        assert.ok(r.text.includes(`It's ${said}`), `${level} at ${said}: ${r.text}`);
+      }
+    }
   });
 }
 

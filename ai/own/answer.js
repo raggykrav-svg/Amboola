@@ -100,6 +100,11 @@ export async function writeAnswer(o) {
   let cut = false;
   let late = false;
   const settings = samplingFor(prompt, level);
+  // Small talk's answer is ready in memory, and the model copies it. A small model can
+  // slip on a detail as it copies (at 6:20 AM it wrote "It's 6:20 PM."), so each token
+  // is the ready answer's next one. The model still reads each, so the time it takes,
+  // and the speed measured here, stay as they were.
+  const ready = prompt.say ? tok.encode(prompt.say) : null;
   const firstBan = [...BANNED, ID.end];
   const follows = new Map(); // the REPEAT - 1 tokens before → the tokens that came next
   const before = () => out.slice(1 - REPEAT).join(',');
@@ -108,7 +113,7 @@ export async function writeAnswer(o) {
     let banned = out.length ? BANNED : firstBan;
     const used = out.length >= REPEAT - 1 && follows.get(before());
     if (used) banned = [...banned, ...used];
-    const id = pick(logits, { ...settings, recent: out, banned });
+    const id = ready ? ready[out.length] ?? ID.end : pick(logits, { ...settings, recent: out, banned });
     if (id === ID.end) break;
     if (out.length >= REPEAT - 1) {
       const key = before();
