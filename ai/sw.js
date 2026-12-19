@@ -8,7 +8,21 @@
 // vendor/onnxruntime/ without, about 14 MB) is saved the first time it's used, so only
 // people who use them download it, and so is Transformers.js, which comes from jsDelivr
 // at a pinned version (TRANSFORMERS_URL, the same as in open/worker.js).
-const CACHE = 'amboola-v9';
+//
+// It also makes the app's pages cross-origin isolated, so 2.1 and 4.4 can use several of
+// the processor's cores at once (about twice as fast on four cores, measured). Browsers
+// allow that only to an isolated page, and GitHub Pages can't send the header that asks
+// for it, so this worker adds it to each page it serves: Document-Isolation-Policy (Chrome
+// and Edge; other browsers ignore it, and the models use one core there, as before).
+// Unlike the older way (COOP and COEP headers), it leaves sign-in pop-ups alone, and the
+// models' worker is isolated with its page. One pop-up reads a page of the app: Microsoft's
+// ends on redirect.html, and MSAL reads that page's address from the page that opened it,
+// which works only when both are isolated or neither is. So that page notes which, just
+// before it opens the pop-up (auth.js), in the FLAGS cache, under redirect.html's address.
+// The first visit isn't isolated (the page came before this worker); the next ones are.
+const CACHE = 'amboola-v10';
+const FLAGS = 'isolation'; // not 'amboola-…': a new version of this file keeps it
+const ISOLATION = ['Document-Isolation-Policy', 'isolate-and-credentialless'];
 const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
 const SHELL = [
   './', 'index.html', 'app.css', 'app.js', 'apps.js', 'auth.js', 'auto.js', 'brain.js', 'config.js',
@@ -29,6 +43,20 @@ self.addEventListener('activate', (e) => {
     .then(() => self.clients.claim()));
 });
 
+// A page of the app (a navigation), with the header that isolates it.
+async function isolate(req, res) {
+  if (req.mode !== 'navigate' || !res || res.type !== 'basic' || !res.ok) return res;
+  const url = new URL(req.url);
+  if (url.pathname.endsWith('/redirect.html')) {
+    const flags = await caches.open(FLAGS).catch(() => null);
+    const flag = await flags?.match(url.origin + url.pathname).then((r) => r?.text()).catch(() => '');
+    if (flag !== '1') return res; // the page that opened the pop-up isn't isolated
+  }
+  const headers = new Headers(res.headers);
+  headers.set(...ISOLATION);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -42,11 +70,11 @@ self.addEventListener('fetch', (e) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
       }
-      return res;
+      return await isolate(req, res);
     } catch (err) {
       const saved = await caches.match(req, { ignoreSearch: true })
         || (req.mode === 'navigate' ? await caches.match('index.html') : undefined);
-      if (saved) return saved;
+      if (saved) return isolate(req, saved);
       throw err;
     }
   })());

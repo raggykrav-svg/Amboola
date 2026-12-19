@@ -75,6 +75,22 @@ node .claude/skills/run-amboola-ai/pictures.cjs /tmp/amboola-picture-shots [mode
 
 It routes `https://en.wikipedia.org/w/api.php` (search, `parse` for an article's pictures in page order, `imageinfo` for who made them) and `https://(upload|thumb).wikimedia.org/` (every photo is `og-image.png`), and checks: *show me a picture of a tiger* with 1.3 shows one picture (`.web-pic img`, loaded, `referrerpolicy="no-referrer"`, no `utm_` tags) with *Jane Doe · CC BY-SA 4.0* and *Wikipedia: Tiger* (`.web-pics`), links to Commons and the article in new tabs, only "tiger" in the search; *some photos of the Eiffel Tower* shows 4 without the flag; *draw me a picture of a cat* asks Wikipedia nothing; Claude (demo server) gets *[A note from the Amboola app: …]* at the end of the message (`/api/chat` body) and shows a narwhal; Coding mode asks nothing; with `#web-pictures` off the reply says so (`.web-note`) and `[data-web-on]` finds the picture; the picture is still there after a reload; it fits a phone screen; with the model cache, 2.1 says what a red panda is under its picture, its fact check searches *What is a red panda* (a facts search is one with `prop=extracts`, answered with the article's start) and the reply links *Wikipedia: Red panda* (`.sources`). Wikipedia's real answers (checked by hand) serve thumbnails from `thumb.wikimedia.org` with `utm_` tags, and `parse` lists an article's files in page order.
 
+**Several cores (cross-origin isolation)** has its own check (about a minute, demo server): the offline worker (`ai/sw.js`) adds `Document-Isolation-Policy: isolate-and-credentialless` to the app's pages, so 2.1 and 4.4 can use several cores, and `redirect.html` gets it only when the page that opens Microsoft's pop-up noted it's isolated (`noteIsolation` in `auth.js`, the `isolation` cache):
+
+```bash
+node .claude/skills/run-amboola-ai/isolation.cjs /tmp/amboola-isolation-shots
+```
+
+A second local server on 127.0.0.1 (another site than the app on localhost) stands in for the sign-in sites and for Wikimedia. It checks that the first visit isn't isolated (the page came before the worker) and that after a reload the page and a worker it starts are (`crossOriginIsolated`, `SharedArrayBuffer`); that both kinds of sign-in pop-up work from both: one that posts its answer to `window.opener` (Google, Apple) and one that comes back to `redirect.html#code=…` whose address the app reads (Microsoft's `loginPopup`); that a picture from the other site loads; and that Coding mode's Run preview shows the demo game (`#run-frame` `#hud`). Without the note, an isolated page can't read the pop-up's address (`SecurityError`), which is why the note exists. `ai/test/sw.test.js` runs `sw.js` itself with stand-ins in Node.
+
+**How fast 2.1 and 4.4 run on the processor** (`speed.cjs`, a few minutes): it runs the app's model worker in a bare page in headless Chromium, with the model cache, and asks one question (60 tokens, temperature 0). The mode is `none` (one core), `dip` (every file isolated) or `dip-page` (only the page, as `sw.js` does it):
+
+```bash
+node .claude/skills/run-amboola-ai/speed.cjs dip-page 2.1 /path/to/model-cache
+```
+
+On the 4-core test computer, 2.1 read at 46 ms a token and wrote at 2.4 s a token with one core, and at 25 ms and 1.35 s isolated (2 cores; same answer, 92 s instead of 173); `dip-page` gives the same as `dip`, so the models' worker is isolated with its page.
+
 **How well 2.1 gets facts right** (`facts-eval.mjs`, in Node, a few minutes to an hour): it asks Amboola 2.1 (or 4.4) the questions in `facts-questions.mjs` with the app's real instructions and scores the answers with a pattern for the right answer and, for some, one for a common wrong answer. It also counts answers with numbers that neither the question nor the facts have (a sign of made-up details).
 
 ```bash

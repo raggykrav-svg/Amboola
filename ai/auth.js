@@ -66,21 +66,32 @@ async function google() {
   return { id: `google.${u.sub}`, name: u.name || u.given_name || '', email: u.email || '', picture: u.picture || '' };
 }
 
+// Microsoft's pop-up ends on redirect.html, and MSAL reads that page's address from this
+// one, which works only when both are cross-origin isolated or neither is. The service
+// worker (sw.js) isolates the app's pages, so tell it whether this one is, for that page.
+export async function noteIsolation(page, isolated = self.crossOriginIsolated === true) {
+  try {
+    await (await caches.open('isolation')).put(page, new Response(isolated ? '1' : '0'));
+  } catch { /* no Cache Storage here (and no service worker): neither page is isolated */ }
+}
+
 let msalApp;
 async function microsoft() {
   await loadScript(SCRIPTS.microsoft);
+  const redirectUri = new URL('redirect.html', location.href).href;
   if (!msalApp) {
     const { clientId, tenant = 'common' } = CONFIG.auth.microsoft;
     msalApp = new window.msal.PublicClientApplication({
       auth: {
         clientId,
         authority: `https://login.microsoftonline.com/${tenant}`,
-        redirectUri: new URL('redirect.html', location.href).href,
+        redirectUri,
       },
       cache: { cacheLocation: 'sessionStorage' },
     });
     await msalApp.initialize();
   }
+  await noteIsolation(redirectUri);
   const r = await msalApp.loginPopup({ scopes: ['User.Read'], prompt: 'select_account' });
   const acc = r.account || {};
   return { id: `microsoft.${acc.homeAccountId || acc.localAccountId}`, name: acc.name || '', email: acc.username || '', picture: '' };

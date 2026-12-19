@@ -245,9 +245,11 @@ const WIKI = {
       // Amboola 2.1, on the device: the note goes into its instructions, and it says what it is.
       await page.click('#new-chat');
       await pickModel('2.1');
+      const asked = Date.now();
       reply = await ask('show me a picture of a red panda', page, 900000);
       pics = await pictures();
-      console.log(`2.1: red panda -> ${pics.length} picture(s); "${reply.slice(0, 200)}"`);
+      const isolated = await page.evaluate(() => self.crossOriginIsolated);
+      console.log(`2.1: red panda -> ${pics.length} picture(s) in ${Math.round((Date.now() - asked) / 1000)} s (download and loading included; ${isolated ? 'isolated, several cores' : 'one core'}); "${reply.slice(0, 200)}"`);
       check(pics.length === 1 && pics[0].loaded, '2.1\'s reply shows a picture of a red panda');
       check(/panda/i.test(reply) && !/can'?t (show|display|send)/i.test(reply), '2.1 says what a red panda is, without saying it can\'t show pictures');
       // What it says is checked as "What is a red panda?", and the article is under the reply.

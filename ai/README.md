@@ -82,7 +82,7 @@ To add facts, write them in `general.txt`, one fact a line (words after `||` onl
 
 The models button sits under the message box. Its menu has three groups:
 
-- **Amboola · on your device:** **Amboola 2.1** (quick and light, built on Qwen3.5 0.8B, about 0.5 GB), **Amboola 4.4** (smarter, built on Qwen3.5 2B, about 1.4 GB, best on a computer) and **Auto**. Amboola 2.1 is the one picked at the start. A model downloads once, from Hugging Face, with its first message (or with **Download** in Settings, under *Models on this device*), and the reply shows how far the download got. Then it runs in the browser: on the graphics chip (WebGPU) when the browser has one, and otherwise on the processor, which is much slower, so there its chat answers are kept shorter. Settings shows which, and **Remove** takes a model off the device.
+- **Amboola · on your device:** **Amboola 2.1** (quick and light, built on Qwen3.5 0.8B, about 0.5 GB), **Amboola 4.4** (smarter, built on Qwen3.5 2B, about 1.4 GB, best on a computer) and **Auto**. Amboola 2.1 is the one picked at the start. A model downloads once, from Hugging Face, with its first message (or with **Download** in Settings, under *Models on this device*), and the reply shows how far the download got. Then it runs in the browser: on the graphics chip (WebGPU) when the browser has one, and otherwise on the processor, which is much slower, so there its chat answers are kept shorter. On the processor it uses several cores at once in Chrome and Edge, from your second visit on (see [Several cores](#several-cores-on-the-processor)). Settings shows which, and **Remove** takes a model off the device.
 - **Trained from zero by Amboola · on your device:** Amboola 1.3 and 1.5 (see below).
 - **Extra · needs a Claude key or server:** **Claude**. On an Amboola server it uses the model in `AMBOOLA_MODEL_CLAUDE` (see `.env.example`). Where there's no server, as on the GitHub Pages site, it needs a Claude API key: see [Switch on Claude with a key](#switch-on-claude-with-a-key). Only Claude messages count toward the usage limits.
 
@@ -96,6 +96,14 @@ Double-click a model to pick its level. The level decides how much it thinks bef
 | **MEGAcode** | Coding: whole apps and games, then tests and fixes them. Needs GitHub connected. | A game Amboola's game kit knows is built in seconds. Other apps 2.1 writes itself, and 4.4 makes a pro build (up to about 10 minutes) | Anthropic's most capable model; up to 128,000 tokens; can take about 10 minutes and counts as 5 messages |
 
 Every program any model writes is tested by the app, and problems go back to the model to fix.
+
+### Several cores on the processor
+
+Without a graphics chip, 2.1 and 4.4 run on the processor, and a browser lets them use more than one of its cores only on a page that is *cross-origin isolated*. GitHub Pages can't send the header that asks for that, so the app's offline worker (`sw.js`) adds it to the app's pages: `Document-Isolation-Policy`, which Chrome and Edge understand (other browsers ignore it, and the models use one core there, as before). The engine then uses half the cores, up to 4. The first visit isn't isolated, because the page comes before the offline worker; every visit after it is.
+
+- **How much faster:** in Chrome on the test computer (4 cores, no graphics chip, so 2 for the model), Amboola 2.1 read its instructions at 25 ms a token instead of 46, and wrote at 1.35 seconds a token instead of 2.4, so the same 60-token answer took 92 seconds instead of 173. Computers with 8 cores or more give it 4.
+- **Sign-in still works:** unlike the older way (the COOP and COEP headers), this header leaves sign-in pop-ups alone. Google's and Apple's pop-ups send their answer to the app as a message, which works either way. Microsoft's ends on `redirect.html`, and the app reads that page's address, which works only when both pages are isolated or neither is, so just before it opens that pop-up the app notes whether it is (`auth.js`), and the offline worker isolates `redirect.html` only then.
+- **What else it changes:** pictures, scripts and styles from other sites load without cookies (none of them need any), and the Run preview works as before.
 
 ### Amboola 4.4: answers in a second or two, and pro builds
 
@@ -312,5 +320,5 @@ Nobody can promise an app goes viral, but these steps give it the best chance:
 | `vendor/transformers/` | ONNX Runtime Web, the engine that runs Amboola 2.1 and 4.4 in the browser on a graphics chip (WebGPU), and the licenses. Transformers.js itself comes from jsDelivr at a pinned version (see its README) |
 | `vendor/onnxruntime/` | ONNX Runtime Web's processor build, for devices without WebGPU (downloaded only there), with its license |
 | `own/` | Amboola's own models, Amboola 1.3 and 1.5: the trained models, their memory, the engine that runs them in the browser, the game kit for MEGAcode, and how they were trained (`own/train/`). See [`own/README.md`](own/README.md) |
-| `sw.js` | Keeps a copy of the app's files so the installed app opens without internet |
+| `sw.js` | Keeps a copy of the app's files so the installed app opens without internet, and makes the app's pages cross-origin isolated, so 2.1 and 4.4 use several cores on the processor |
 | `test/` | Tests (`npm test`) |
