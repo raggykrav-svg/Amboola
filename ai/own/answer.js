@@ -9,10 +9,16 @@
 //  - it stops writing when the next word wouldn't be in time, and stops early at the end
 //    of a sentence when a new one wouldn't be finished in time;
 //  - an answer that ran out of time ends at its last full sentence.
+//
+// Small talk's answer is in memory, ready to say (prompt.js), and the model copies it.
+// A small model still slips now and then ("It's 6:20 PM." at 6:20 AM, out of habit), so
+// its words are shown only while they match the ready answer: at the first slip it stops,
+// and the rest of the ready answer is shown at once. That takes no time, so Fast never
+// waits for it, and the text the person sees is always the answer.
 
 import { ID } from './tokenizer.js';
 import { pick } from './engine.js';
-import { buildPrompt, samplingFor, BANNED } from './prompt.js';
+import { buildPrompt, samplingFor, readyAnswer, BANNED } from './prompt.js';
 import { endsSentence, endInTime, mix } from '../timed.js';
 
 // Fast's time for one answer, in ms. The page takes a few ms more to send the question
@@ -84,6 +90,8 @@ export async function writeAnswer(o) {
     level, mode: o.mode, model: o.name, person: o.person, now: o.now || new Date(), messages: o.messages,
     most: fast ? fastReading(o.speed) : Infinity,
   });
+  // Small talk: the answer to copy, word for word ('' for anything else).
+  const ready = readyAnswer(prompt);
   const s = model.session();
   // Reads the question in pieces, so Stop still works while it does.
   let logits;
@@ -100,11 +108,6 @@ export async function writeAnswer(o) {
   let cut = false;
   let late = false;
   const settings = samplingFor(prompt, level);
-  // Small talk's answer is ready in memory, and the model copies it. A small model can
-  // slip on a detail as it copies (at 6:20 AM it wrote "It's 6:20 PM."), so each token
-  // is the ready answer's next one. The model still reads each, so the time it takes,
-  // and the speed measured here, stay as they were.
-  const ready = prompt.say ? tok.encode(prompt.say) : null;
   const firstBan = [...BANNED, ID.end];
   const follows = new Map(); // the REPEAT - 1 tokens before → the tokens that came next
   const before = () => out.slice(1 - REPEAT).join(',');
@@ -113,7 +116,7 @@ export async function writeAnswer(o) {
     let banned = out.length ? BANNED : firstBan;
     const used = out.length >= REPEAT - 1 && follows.get(before());
     if (used) banned = [...banned, ...used];
-    const id = ready ? ready[out.length] ?? ID.end : pick(logits, { ...settings, recent: out, banned });
+    const id = pick(logits, { ...settings, recent: out, banned });
     if (id === ID.end) break;
     if (out.length >= REPEAT - 1) {
       const key = before();
@@ -123,8 +126,11 @@ export async function writeAnswer(o) {
     out.push(id);
     const piece = stream.push(id);
     if (piece) {
+      // It slipped from the ready answer: the rest comes from memory (below).
+      if (ready && !ready.startsWith(text + piece)) break;
       text += piece;
       onText(piece);
+      if (ready && text === ready) break; // all of it: nothing more to say
     }
     if (fast) {
       const now = clock();
@@ -140,11 +146,18 @@ export async function writeAnswer(o) {
     await breathe();
   }
   const rest = stream.end();
-  if (rest) { text += rest; onText(rest); }
-  if (late) {
-    const kept = endInTime(text);
-    text = kept.text;
-    cut = kept.cut;
+  if (ready) {
+    // The whole ready answer, even when the model slipped, stopped early or ran out of
+    // time; after Stop, only what was shown. Either way, what was shown is the answer.
+    if (!stopped() && text !== ready) { onText(ready.slice(text.length)); text = ready; }
+    cut = false;
+  } else {
+    if (rest) { text += rest; onText(rest); }
+    if (late) {
+      const kept = endInTime(text);
+      text = kept.text;
+      cut = kept.cut;
+    }
   }
   const t2 = clock();
   return {

@@ -8,7 +8,7 @@
 // vendor/onnxruntime/ without, about 14 MB) is saved the first time it's used, so only
 // people who use them download it, and so is Transformers.js, which comes from jsDelivr
 // at a pinned version (TRANSFORMERS_URL, the same as in open/worker.js).
-const CACHE = 'amboola-v8';
+const CACHE = 'amboola-v9';
 const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
 const SHELL = [
   './', 'index.html', 'app.css', 'app.js', 'apps.js', 'auth.js', 'auto.js', 'brain.js', 'config.js',

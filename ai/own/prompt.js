@@ -25,11 +25,19 @@ export const SAMPLING = {
   mega: { temperature: 0.3, topK: 20, topP: 0.9, penalty: 1 },
 };
 // Small talk's answer is in memory, ready to say (see buildPrompt), so it's copied as
-// it is: always the likeliest word, with no push away from words already used (and
-// writeAnswer holds the copy to the ready answer, token by token).
+// it is: always the likeliest word, with no push away from words already used.
 export function samplingFor(p, level) {
   const base = SAMPLING[RESERVE[level] ? level : 'medium'];
   return p.doc?.k === 't' ? { ...base, temperature: 0, penalty: 1 } : base;
+}
+// Small talk's ready answer: the Say: line of the memory buildPrompt made (p), as the
+// model read it, so shortened when it had to be to fit. '' when the prompt isn't small
+// talk, or its answer didn't fit at all. (The Me, Person and Now lines above it are one
+// line each: the app's names have no line breaks.)
+export function readyAnswer(p) {
+  if (p?.doc?.k !== 't') return '';
+  const at = p.memory.indexOf('\nSay: ');
+  return at < 0 ? '' : p.memory.slice(at + '\nSay: '.length);
 }
 // Special tokens the model must never write (it ends with <|end|>).
 export const BANNED = [ID.pad, ID.bos, ID.user, ID.bot, ID.mem, ID.fast, ID.medium, ID.high, ID.mega, ID.chat, ID.code];
@@ -64,7 +72,6 @@ const OLD_TURN = 260; // older messages keep their first 260 tokens at most
 //      random: picks small talk's answer (Math.random when left out),
 //      most: the most tokens to read (Fast on a slow device; CTX - RESERVE[level] at most) }
 // Returns { ids, room, memory: the memory text, doc: the document or small talk shown (or null),
-//           say: small talk's ready answer as the memory shows it (or null),
 //           fresh: true when the chat before was left out }.
 export function buildPrompt(tok, memory, o) {
   const level = RESERVE[o.level] ? o.level : 'medium';
@@ -144,8 +151,7 @@ export function buildPrompt(tok, memory, o) {
   while (turns.length && turns[0][0] !== ID.user) used -= turns.shift().length;
 
   const ids = [...head, ...mem.ids, ...turns.flat(), ...tail];
-  const say = talk && docPart ? docPart.slice('Say: '.length) : null;
-  return { ids, room: Math.min(CTX - ids.length, MAX_NEW[level]), memory: mem.text, doc: talk || doc, say, fresh };
+  return { ids, room: Math.min(CTX - ids.length, MAX_NEW[level]), memory: mem.text, doc: talk || doc, fresh };
 }
 
 // A small model sometimes gets its own version wrong ("I'm Amboola 1.5" from 1.3).

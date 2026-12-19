@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { Tokenizer, ID, SPECIAL } from '../own/tokenizer.js';
 import { Memory, mathFact, queryFor, talkKeys, talkAnswer } from '../own/memory.js';
-import { buildPrompt, fixSelf, samplingFor, CTX, MAX_NEW } from '../own/prompt.js';
+import { buildPrompt, fixSelf, samplingFor, readyAnswer, CTX, MAX_NEW } from '../own/prompt.js';
 import { Model, pick, CHUNK } from '../own/engine.js';
 import { writeAnswer, warmUp, newSpeed, endInTime, endsSentence, fastReading, FAST_MS, MIN_READ, READ_SHARE, ANSWER_TOKENS } from '../own/answer.js';
 import { GAMES, GAME_IDS, COLORS, gameFromWords, readPlan, fixPlan, planFor, planBlock, describePlan, changeSentence, buildGame, howToPlay } from '../own/kit.js';
@@ -138,13 +138,103 @@ test('small talk is found by its words, and its answer comes with the name and t
   const p = buildPrompt(tok, memory, { level: 'fast', mode: 'chat', model: 'Amboola 1.3', person: 'Alex', now, messages: [
     { role: 'user', text: 'what is a volcano' }, { role: 'bot', text: 'A volcano is a mountain.' }, { role: 'user', text: 'What time is it?' }] });
   assert.match(p.memory, /\nSay: .*6:42 PM/);
-  assert.match(p.say, /^It's 6:42 PM/);
   assert.equal(p.fresh, true);
   // It's copied as it is: always the likeliest word.
   assert.equal(samplingFor(p, 'fast').temperature, 0);
   const volcano = buildPrompt(tok, memory, { level: 'medium', mode: 'chat', model: 'Amboola 1.3', person: 'Alex', now, messages: [{ role: 'user', text: 'what is a volcano' }] });
   assert.ok(samplingFor(volcano, 'medium').temperature > 0);
-  assert.equal(volcano.say, null);
+});
+
+test("small talk's ready answer is the Say line the model read", { skip: !memory?.talks.size && 'no small talk in memory' }, () => {
+  const now = new Date(2026, 11, 15, 6, 20);
+  const ask = (text, level, most) => buildPrompt(tok, memory, { level, mode: 'chat', model: 'Amboola 1.3', person: 'Alex', now, messages: [{ role: 'user', text }], most, random: () => 0 });
+  assert.equal(readyAnswer(ask('What time is it?', 'fast')), "It's 6:20 AM.");
+  assert.equal(readyAnswer(ask('what is a volcano?', 'fast')), '', 'only small talk has one');
+  // buildPrompt shortens the line when it has to: the ready answer is the line as it was read.
+  const full = ask('hi', 'high');
+  const short = ask('hi', 'high', full.ids.length - 1);
+  assert.match(readyAnswer(full), /\n\n/);
+  assert.ok(readyAnswer(short).length < readyAnswer(full).length && readyAnswer(full).startsWith(readyAnswer(short)), readyAnswer(short));
+  assert.ok(short.memory.endsWith(`\nSay: ${readyAnswer(short)}`));
+  // And when the line doesn't fit at all (Fast on a slow device), there's none.
+  const none = ask('are you better than chatgpt', 'fast', MIN_READ);
+  assert.equal(none.doc?.k, 't');
+  assert.equal(readyAnswer(none), '');
+});
+
+// A stand-in for a model that writes `words`, then stops, whatever it read: its scores
+// always favor the next token of them.
+function saying(words) {
+  const ids = [...tok.encode(words), ID.end];
+  return {
+    session() {
+      let k = 0;
+      return {
+        left: CTX,
+        feed(read) {
+          if (read.length === 1 && read[0] === ids[k]) k++; // its own token, read back
+          const scores = new Float32Array(tok.size);
+          scores[ids[Math.min(k, ids.length - 1)]] = 100;
+          return scores;
+        },
+      };
+    },
+  };
+}
+
+test('small talk ends with its ready answer even when the model slips, and that is what the person sees', { skip: !memory?.talks.size && 'no small talk in memory' }, async () => {
+  const ready = "It's 6:20 AM.";
+  const base = { tok, memory, level: 'fast', mode: 'chat', name: 'Amboola 1.3', person: 'Alex', now: new Date(2026, 11, 15, 6, 20), messages: [{ role: 'user', text: 'What time is it?' }] };
+  const ask = async (words, o = {}) => {
+    const pieces = [];
+    const r = await writeAnswer({ ...base, model: saying(words), onText: (piece) => pieces.push(piece), ...o });
+    return { ...r, pieces, shown: pieces.join('') };
+  };
+  // Out of habit it says PM: it stops right there, and the rest comes from memory.
+  const pm = await ask("It's 6:20 PM.");
+  assert.equal(pm.text, ready);
+  assert.equal(pm.shown, ready);
+  assert.ok(!pm.pieces.some((piece) => /PM/.test(piece)), 'PM is never shown');
+  assert.ok(pm.tokens < tok.encode("It's 6:20 PM.").length, `it stopped at the slip (${pm.tokens} tokens)`);
+  // Copied right, it's shown word by word as it's written, as before.
+  const right = await ask(ready);
+  assert.equal(right.text, ready);
+  assert.deepEqual(right.pieces, tok.encode(ready).map((id) => tok.decode([id])));
+  // It stops too soon, or goes on after the answer: the answer is still the ready one.
+  for (const words of ["It's 6", `${ready} Have a lovely morning!`]) {
+    const r = await ask(words);
+    assert.equal(r.text, ready, words);
+    assert.equal(r.shown, ready, words);
+  }
+  // Anything else is the model's own words.
+  const own = await ask('A volcano is a mountain that can erupt.', { messages: [{ role: 'user', text: 'what is a volcano?' }] });
+  assert.equal(own.text, 'A volcano is a mountain that can erupt.');
+});
+
+test('after Stop, small talk keeps only what was shown', { skip: !memory?.talks.size && 'no small talk in memory' }, async () => {
+  const pieces = [];
+  const r = await writeAnswer({ model: saying("It's 6:20 PM."), tok, memory, level: 'fast', mode: 'chat', name: 'Amboola 1.3', person: 'Alex', now: new Date(2026, 11, 15, 6, 20),
+    messages: [{ role: 'user', text: 'What time is it?' }], onText: (piece) => pieces.push(piece), stopped: () => pieces.length >= 3 });
+  assert.equal(r.stopped, true);
+  assert.equal(r.text, pieces.join(''));
+  assert.ok("It's 6:20 AM.".startsWith(r.text) && r.text.length < "It's 6:20 AM.".length, r.text);
+});
+
+test('on Fast, small talk that runs out of time still ends with the whole ready answer, in time', { skip: !memory?.talks.size && 'no small talk in memory' }, async () => {
+  // A slow device: each token read takes 5 ms, each written 500 ms, so time runs out
+  // after a few words. The rest of the answer is known: it takes no more time.
+  let now = 0;
+  const model = saying("It's 6:20 PM.");
+  const slow = { session() { const s = model.session(); return { feed: (ids) => { now += ids.length > 1 ? 5 * ids.length : 500; return s.feed(ids); }, left: CTX }; } };
+  let shown = '';
+  const r = await writeAnswer({ model: slow, tok, memory, level: 'fast', mode: 'chat', name: 'Amboola 1.3', person: 'Alex', now: new Date(2026, 11, 15, 6, 20),
+    messages: [{ role: 'user', text: 'What time is it?' }], speed: { read: 5, write: 500 }, clock: () => now, onText: (piece) => { shown += piece; } });
+  assert.equal(r.late, true, 'time ran out while it wrote');
+  assert.ok(r.tokens < tok.encode("It's 6:20 AM.").length, `${r.tokens} tokens`);
+  assert.equal(r.text, "It's 6:20 AM.");
+  assert.equal(shown, r.text);
+  assert.equal(r.cut, false);
+  assert.ok(r.ms <= FAST_MS, `${r.ms} ms`);
 });
 
 test('the model says its own name when it says who it is', () => {
@@ -267,19 +357,6 @@ for (const id of Object.keys(FILES)) {
     assert.ok(out.length > 0, 'it says something');
     assert.ok(tok.decode(out).trim().length > 0);
   });
-
-  // The models copy small talk's ready answer, and once copied "6:20 AM" as "6:20 PM".
-  test(`Amboola ${id} says the time it was given, AM or PM`, { skip: (!fs.existsSync(modelFile(id)) && `${FILES[id]} is not trained yet`) || (!memory?.talks.size && 'no small talk in memory') }, async () => {
-    const buf = fs.readFileSync(modelFile(id));
-    const model = new Model(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
-    for (const level of ['fast', 'medium']) {
-      for (const [h, m, said] of [[6, 20, '6:20 AM'], [0, 15, '12:15 AM'], [11, 59, '11:59 AM'], [18, 20, '6:20 PM']]) {
-        const r = await writeAnswer({ model, tok, memory, level, mode: 'chat', name: `Amboola ${id}`, now: new Date(2026, 11, 15, h, m),
-          messages: [{ role: 'user', text: 'What time is it?' }] });
-        assert.ok(r.text.includes(`It's ${said}`), `${level} at ${said}: ${r.text}`);
-      }
-    }
-  });
 }
 
 // ---------- Fast: an answer in 2 seconds at most ----------
@@ -385,5 +462,20 @@ for (const id of Object.keys(FILES)) {
     const r = await writeAnswer({ model: slow, tok, memory, level: 'medium', mode: 'chat', name, person: 'Alex', now: new Date(), messages: [{ role: 'user', text: 'what is a volcano?' }], speed: { read: 30, write: 120 }, clock: () => now });
     assert.equal(r.late, false);
     assert.ok(r.ms > FAST_MS);
+  });
+
+  // The models used to say "6:20 PM" at 6:20 AM out of habit, though memory had it right.
+  const noTime = !fs.existsSync(modelFile(id)) ? `${FILES[id]} is not trained yet` : !memory?.talks.size && 'no small talk in memory';
+  test(`${name} tells the time with the right AM or PM, on Fast and Medium`, { skip: noTime }, async () => {
+    const model = load();
+    for (const level of ['fast', 'medium']) {
+      for (const [h, m, time] of [[6, 20, '6:20 AM'], [0, 15, '12:15 AM'], [11, 59, '11:59 AM'], [18, 20, '6:20 PM']]) {
+        let shown = '';
+        const r = await writeAnswer({ model, tok, memory, level, mode: 'chat', name, person: 'Alex', now: new Date(2026, 11, 15, h, m),
+          messages: [{ role: 'user', text: 'What time is it?' }], onText: (piece) => { shown += piece; } });
+        assert.deepEqual(r.text.match(/\b\d{1,2}:\d{2} [AP]M\b/g), [time], `${level} at ${time}: ${r.text}`);
+        assert.equal(shown, r.text, `${level} at ${time}: what the person sees as it's written is the answer`);
+      }
+    }
   });
 }
