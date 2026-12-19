@@ -134,7 +134,8 @@ function editBlock(code, closed, edit) {
 }
 
 function plainCode(lang, code, closed, hidden = false) {
-  const label = escapeHtml(lang.slice(0, 20) || 'code');
+  // A program's own test (program.js: parseTest), which the app plays after its usual test.
+  const label = lang.toLowerCase() === 'test' ? 'Test steps' : escapeHtml(lang.slice(0, 20) || 'code');
   const run = closed && RUNNABLE.has(lang.toLowerCase()) && code.trim()
     ? `<button type="button" class="run-code">${icon('i-play')}Run</button>`
     : '';

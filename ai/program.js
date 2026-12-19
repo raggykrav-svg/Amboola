@@ -93,6 +93,88 @@ export function applyEdit(code, changes) {
   return { code: text, results };
 }
 
+// A program's own test: steps Amboola writes in a ```test block after the program. The
+// app's test catches errors, but not a program that runs and does the wrong thing (a
+// calculator that shows 78 for 7 + 8), so after its usual test the app runs these steps
+// on a fresh copy of the page and reports the first one that fails (app.js, Tests):
+//
+//   ```test
+//   type "Sam" in "Your name"
+//   click "Say hi"
+//   see "Hello, Sam"
+//   ```
+//
+// Steps: click <text> (a button, or anything else that shows the text), type <text>
+// [in <box>], press <key> (Enter, Space, Escape, Tab, Backspace, an arrow, a letter or a
+// digit; a word that isn't a key is clicked), wait <time>, see <text>, not see <text>, and
+// see change (something on the page changed after the step before). Quotes are optional.
+// Lines that aren't steps are left out, and at most MOST_STEPS are kept.
+// "click the first card" or "click square 5" clicks one of a set of things that look alike
+// (nth counts from 1; -1 is the last).
+// Returns [{ act: 'click'|'type'|'press'|'wait'|'see'|'notSee'|'change', text, nth, into, key, ms, line }].
+export const MOST_STEPS = 12;
+const KEY_NAMES = {
+  enter: 'Enter', return: 'Enter', space: ' ', spacebar: ' ', esc: 'Escape', escape: 'Escape', tab: 'Tab',
+  backspace: 'Backspace', delete: 'Backspace', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight',
+};
+// The key a word names ('' when it isn't one).
+export function keyName(word) {
+  const w = String(word || '').trim().replace(/^the\s+/i, '').replace(/\s*\bkey\b\s*/i, ' ').replace(/\barrow\s*|\s*arrow\b/i, '').trim();
+  if (/^[a-z0-9]$/i.test(w)) return w.toLowerCase();
+  return KEY_NAMES[w.toLowerCase()] || '';
+}
+const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'last'];
+const TILES = 'card|cell|square|tile|box|button|hole|spot|space|block|brick';
+const QUOTED = /"([^"]*)"|“([^”]*)”|'([^']*)'|`([^`]*)`/g;
+const unquote = (s) => {
+  const t = String(s || '').trim().replace(/[.;]$/, '').trim();
+  const m = t.match(/^(?:"([^"]*)"|“([^”]*)”|'([^']*)'|`([^`]*)`)$/);
+  return m ? (m[1] ?? m[2] ?? m[3] ?? m[4]) : t;
+};
+export function parseTest(text) {
+  const steps = [];
+  for (const raw of String(text ?? '').replace(/\r\n?/g, '\n').split('\n')) {
+    if (steps.length >= MOST_STEPS) break;
+    const line = raw.replace(/^\s*(?:[-*•]\s*|\d+[.):]\s*|step\s*\d+\s*[.:)-]?\s*)/i, '').trim();
+    if (!line || /^(#|\/\/)/.test(line)) continue;
+    const quoted = [...line.matchAll(QUOTED)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4]);
+    let m;
+    if ((m = line.match(/^(?:wait|pause|sleep)\s+(?:for\s+)?(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|secs?|seconds?)?\b/i))) {
+      const ms = Number(m[1]) * (/^s/i.test(m[2] || '') || (!m[2] && Number(m[1]) <= 10) ? 1000 : 1);
+      steps.push({ act: 'wait', ms: Math.min(3000, Math.round(ms)), line });
+    } else if (!quoted.length && /^(?:see|expect|check|verify|assert|should\s+see)\b.*\b(?:changes?|changed|moves?|moved|different)\b/i.test(line)) {
+      steps.push({ act: 'change', line });
+    } else if ((m = line.match(/^(?:not\s+see|don'?t\s+see|do\s+not\s+see|see\s+no|expect\s+no|should\s+not\s+see)\s+(.+)$/i))) {
+      steps.push({ act: 'notSee', text: quoted[0] ?? unquote(m[1]), line });
+    } else if ((m = line.match(/^(?:see|expect|check|verify|assert|should\s+see|shows?|look\s+for)\s+(?:that\s+)?(?:the\s+page\s+shows\s+)?(.+)$/i))) {
+      // Words without quotes count only when they're short and not a sentence ("see the
+      // score go up" can't be checked), so a step the app can't read never fails a program.
+      const text = quoted[0] ?? unquote(m[1]);
+      if (text && (quoted.length || (text.split(/\s+/).length <= 4 && !/^(?:the|that|a|an|it|if|whether)\b/i.test(text)))) steps.push({ act: 'see', text, line });
+    } else if ((m = line.match(/^(?:type|enter|write|input|fill\s+in)\s+(.+)$/i)) && !keyName(m[1])) {
+      const into = quoted.length > 1 ? quoted[1] : (m[1].match(/\s(?:in|into)\s+(?:the\s+)?(.+)$/i)?.[1] ?? '');
+      const text = quoted[0] ?? unquote(m[1].replace(/\s(?:in|into)\s+.+$/i, ''));
+      steps.push({ act: 'type', text, into: unquote(into).replace(/\s+(?:box|field|input)$/i, ''), line });
+    } else if ((m = line.match(/^(?:press|hit|push|enter|key)\s+(?:the\s+)?(.+)$/i))) {
+      const text = quoted[0] ?? unquote(m[1]).replace(/\s+(?:button|key)$/i, '');
+      steps.push({ act: 'press', text, key: keyName(text), line });
+    } else if ((m = line.match(/^(?:click|tap|choose|select|pick|touch)\s+(?:on\s+)?(?:the\s+)?(.+)$/i))) {
+      // "the first card", "square 5": one of a set of things that look alike, by its place.
+      const nth = !quoted.length && (m[1].match(new RegExp(`^(${ORDINALS.join('|')})\\s+(?:\\w+\\s+)?(${TILES})s?$`, 'i'))
+        || m[1].match(new RegExp(`^(?:\\w+\\s+)?(${TILES})s?\\s*(?:number\\s*|#\\s*)?(\\d{1,2})$`, 'i')));
+      if (nth) {
+        const word = nth[1].toLowerCase();
+        const at = /^\d+$/.test(nth[2]) ? Number(nth[2]) : word === 'last' ? -1 : ORDINALS.indexOf(word) + 1;
+        steps.push({ act: 'click', nth: at, text: '', line });
+        continue;
+      }
+      const text = quoted[0] ?? unquote(m[1]).replace(/\s+(?:button|key|tile|card|cell|square|box|link)$/i, '');
+      if (text) steps.push({ act: 'click', text, line });
+    }
+  }
+  return steps;
+}
+
 // A program's name, from its <title>.
 export function programTitle(code) {
   return (String(code || '').match(/<title[^>]*>([^<]{1,80})<\/title>/i)?.[1] || '').replace(/\s+/g, ' ').trim();
@@ -105,11 +187,15 @@ export function programTitle(code) {
 // Returns:
 //   current – the newest program's code ('' when the chat has none)
 //   base    – the index of the message with the newest whole program (-1 when none)
+//   test    – the newest program's own test (the text of its ```test block, '' when none):
+//             a whole program comes with its own (or none; a fix for the app's test report
+//             keeps the one before), and a later ```test block takes the place of the one before
 //   steps   – Map: message index → { code, whole, edits: [{ changes, results, code, title }] }
 //             for each message that made or changed a program. code is the program after it.
 export function programHistory(messages) {
   let current = '';
   let base = -1;
+  let test = '';
   const steps = new Map();
   (messages || []).forEach((m, i) => {
     if (m?.program) {
@@ -118,13 +204,19 @@ export function programHistory(messages) {
     }
     if (m?.role !== 'assistant' || !m.text) return;
     const step = { code: null, whole: false, edits: [] };
+    let newTest = null;
+    // A fix for the app's test report keeps the program's test (unless it brings a new one).
+    const fixing = messages[i - 1]?.role === 'user' && messages[i - 1]?.kind === 'test';
     for (const block of fences(m.text)) {
       if (!block.closed) continue;
-      if (PROGRAM_LANGS.has(block.lang) && block.code.trim()) {
+      if (block.lang === 'test') {
+        newTest = block.code;
+      } else if (PROGRAM_LANGS.has(block.lang) && block.code.trim()) {
         current = block.code;
         base = i;
         step.code = current;
         step.whole = true;
+        if (!fixing) test = '';
       } else if (block.lang === 'edit') {
         const changes = parseEdit(block.code);
         if (!current) {
@@ -137,9 +229,10 @@ export function programHistory(messages) {
         step.code = current;
       }
     }
+    if (newTest !== null && current) test = newTest;
     if (step.code !== null || step.edits.length) steps.set(i, step);
   });
-  return { current, base, steps };
+  return { current, base, test, steps };
 }
 
 // The changes in a message that couldn't be applied: [{ n, why }] (n counts from 1).

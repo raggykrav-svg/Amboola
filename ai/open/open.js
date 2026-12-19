@@ -16,7 +16,7 @@ export const CACHE = 'transformers-cache';
 // token), as the worker measured it; the app fits answers on the clock to it.
 const state = new Map(OPEN_IDS.map((id) => [id, { status: 'idle', loaded: 0, total: 0, info: null, device: '', error: '', speed: null }]));
 const listeners = new Set();
-const jobs = new Map(); // job → { model, onText, onThinking, resolve, reject }
+const jobs = new Map(); // job → { model, onText, onRewind, onThinking, resolve, reject }
 const warmed = new Set(); // "model\nprefix" the worker was asked to read ahead
 const loading = new Map(); // id → Promise
 let worker = null;
@@ -50,6 +50,8 @@ function getWorker() {
       gpuFailed();
     } else if (msg.type === 'text') {
       jobs.get(msg.job)?.onText(msg.text);
+    } else if (msg.type === 'rewind') {
+      jobs.get(msg.job)?.onRewind(msg.text);
     } else if (msg.type === 'thinking') {
       jobs.get(msg.job)?.onThinking(msg.chars);
     } else if (msg.type === 'done') {
@@ -161,16 +163,18 @@ export function warmOpen(id, prefix) {
 // the person's newest last. prefix: the start of the system message that stays the same
 // from question to question (the worker keeps what it read of it). limitMs: the answer
 // ends within this many ms, at the end of a sentence (0: no clock). onText(piece) hears
-// the answer as it's written, and onThinking(chars) how far its thinking got (High).
-// Resolves with { text, tokens, ms, cut, late, stopped, device, readTokens, cachedTokens }.
-export async function askOpen({ model, messages, prefix = '', limitMs = 0, maxTokens, think = 0, sampling, thinkSampling, onText = () => {}, onThinking = () => {}, signal }) {
+// the answer as it's written; onRewind(text), that the answer so far is now just text (it
+// was writing the same thing over and over, so it went back: repeats.js); and
+// onThinking(chars), how far its thinking got (High). Resolves with { text, tokens, ms,
+// cut, late, stopped, device, readTokens, cachedTokens, rewinds }.
+export async function askOpen({ model, messages, prefix = '', limitMs = 0, maxTokens, think = 0, sampling, thinkSampling, onText = () => {}, onRewind = () => {}, onThinking = () => {}, signal }) {
   await loadOpen(model);
   if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
   const job = nextJob++;
   const w = getWorker();
   if (prefix) warmed.add(`${model}\n${prefix}`); // read with this question, then kept
   return new Promise((resolve, reject) => {
-    jobs.set(job, { model, onText, onThinking, resolve, reject });
+    jobs.set(job, { model, onText, onRewind, onThinking, resolve, reject });
     signal?.addEventListener('abort', () => w.postMessage({ type: 'stop', job }), { once: true });
     w.postMessage({ type: 'ask', job, model, repo: repoOf(model), messages, prefix, limitMs, maxTokens, think, sampling, thinkSampling });
   });

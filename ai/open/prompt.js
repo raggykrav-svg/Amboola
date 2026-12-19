@@ -30,6 +30,11 @@ const CODE_LENGTH = {
   high: 'Length: build the whole thing, complete and polished.',
   megacode: 'Length: build the whole thing, complete and polished.',
 };
+// Amboola 4.4 on Fast and Medium writes a program's test steps first (CODING_44).
+const CODE_LENGTH_44 = {
+  fast: 'Length: its ```test block, then a small, simple program (under 100 lines) that works; or a short answer to a question.',
+  medium: 'Length: its ```test block, then a complete program of a sensible size; or a short answer to a question.',
+};
 // Amboola 4.4 answers on a clock on Fast (1 second) and Medium (2 seconds): an answer
 // that fits in the time.
 const TIMED_LENGTH = {
@@ -98,6 +103,45 @@ const CODING = `Coding mode:
 - To change a program, or to fix the errors the app's test found, write the whole new program again in one \`\`\`html block.
 - For other languages, use a code block named after the language and say briefly how to run it.`;
 
+// Amboola 4.4 learns what the app's test checks, and writes the program's own test steps
+// (program.js: parseTest): the app's test catches errors, but not a program that runs and
+// does the wrong thing, so the app plays these steps too and sends back the one that fails.
+// A small model follows an answer's shape best when it sees it whole, so the lesson shows it.
+const RULES = '- Every button and key does its job, and whenever the data changes, the page shows the change. Show messages on the page, never with alert(), confirm() or prompt(): the app\'s preview can\'t show them.';
+const STEP_KINDS = 'One step a line: click "button text", type "text" in "box name", press Enter (or Space, Escape, an arrow key or a letter), wait 500, see "text on the page", see change.';
+const TEST_STEPS = `- After the program, write a \`\`\`test block with 3 to 6 steps that check its main feature really works. The app plays them on a fresh copy of the page and tells you which step failed. ${STEP_KINDS} For example:
+  \`\`\`test
+  type "Sam" in "Your name"
+  click "Say hi"
+  see "Hello, Sam"
+  \`\`\`
+  For a game: click "Start", press ArrowRight, see change.`;
+const CODING_44 = `Coding mode:
+- For a web page, app or game, answer in this shape: first the test, then the program.
+One sentence that says what it is.
+\`\`\`test
+3 to 6 steps that check its main feature works
+\`\`\`
+\`\`\`html
+the whole program: HTML, CSS and JavaScript in one file, with no outside files or libraries
+\`\`\`
+Then 2 or 3 short points on how to use it.
+- The test: the app plays the steps on a fresh copy of the page and tells you which one failed. ${STEP_KINDS} For a page that says hello:
+\`\`\`test
+type "Sam" in "Your name"
+click "Say hi"
+see "Hello, Sam"
+\`\`\`
+For a game: click "Start", press ArrowRight, see change.
+- The program passes its test: every button the steps click is there, with that text. <!DOCTYPE html>, <meta name="viewport" content="width=device-width, initial-scale=1">, one <style> in the head, the page's elements, then one <script> at the end of the body. It works on a phone and a computer: touch buttons as well as keys, and a page that fits the screen. A game has a Start button and a way to play again.
+${RULES}
+- To change a program, or to fix what the app's test found, write the whole new program again in one \`\`\`html block.
+- For other languages, use a code block named after the language and say briefly how to run it.`;
+// What 4.4 reads last, after the person's message, when it may write a program (not with a
+// report from the app, which says itself what to send).
+export const CODE_ASK_44 = '(If you write or change a program: first its ```test block, then the whole program in one ```html block.)';
+const APP_REPORT = /^\[Automatic (test report|message|review) from the Amboola app/;
+
 // Amboola 4.4's pro builds (High in Coding mode, and MEGAcode): it plans, writes, tests,
 // fixes and reviews, so it gets a fuller lesson in writing programs that work. It's in the
 // first part of the instructions, so it's read once, not with every step.
@@ -116,6 +160,8 @@ const CODING_PRO = `Coding mode (pro build): you plan a program, write it, and f
   requestAnimationFrame(loop);
   It has a start screen, a score on the screen, a game over screen and a way to play again.
 - An app keeps what the person types or saves in localStorage, checks input before using it, and says kindly when something is empty or wrong.
+${RULES}
+${TEST_STEPS}
 - Before you finish: every function you call is defined, every element you look up is in the HTML, and every ( [ { is closed.
 - To change a program or fix it, send only the changes, in an \`\`\`edit block (several pairs can go in one):
   <<<<<<< SEARCH
@@ -135,7 +181,7 @@ export const PLAN_ASK = `Before writing any code, plan the program. Reply with o
 **Look:** colors and layout
 **Parts:** the main functions the code will have
 Keep it under 16 lines.`;
-export const WRITE_ASK = 'Good plan. Now write the whole program in one ```html block, with every feature in the plan.';
+export const WRITE_ASK = 'Good plan. Now write the whole program in one ```html block, with every feature in the plan, then its ```test block.';
 // After a pro build passes its test: check it against the plan.
 export const REVIEW_ASK = `[Automatic review from the Amboola app, not typed by the person] The program passed its test. Now check it against your plan, feature by feature: is each one really in the code, and does it work? Look for missing features, buttons that do nothing, things that can't be reached on a phone, and text that says something the program doesn't do. Fix what you find with \`\`\`edit blocks whose SEARCH text is copied exactly from the program as it is now, and say in a sentence what you changed. If everything in the plan is there and works, reply with only: All done.`;
 
@@ -179,7 +225,7 @@ export function openFixed(profile = {}, opts = {}) {
 - Keep it right for all ages. Kindly refuse anything that could seriously hurt someone (weapons, drugs, hacking, scams, self-harm). If someone may be in danger, gently tell them to talk to a trusted adult or call the emergency number (911 in the US, 999 in the UK, 112 in the EU; 988 in the US for crisis help).
 - Use simple Markdown: short paragraphs, **bold** for key words, lists for steps, and code in code blocks named after the language.`,
   ];
-  if (isCodingAsk(opts)) parts.push(openPro(opts) ? CODING_PRO : CODING);
+  if (isCodingAsk(opts)) parts.push(openPro(opts) ? CODING_PRO : model === '4.4' ? CODING_44 : CODING);
   if (opts.voice) parts.push(VOICE);
   return parts.join('\n\n');
 }
@@ -208,7 +254,8 @@ export function openSystem(profile = {}, opts = {}) {
   const math = brief && opts.facts?.kind === 'math' && opts.facts.facts?.length;
   const timed = brief && opts.timed && Object.hasOwn(TIMED_LENGTH, level);
   const fits = opts.fits > 0 ? opts.fits : Infinity;
-  parts.push(coding ? CODE_LENGTH[level] : math ? MATH_LENGTH
+  const codeLength = opts.model === '4.4' && !openPro(opts) && CODE_LENGTH_44[level] ? CODE_LENGTH_44[level] : CODE_LENGTH[level];
+  parts.push(coding ? codeLength : math ? MATH_LENGTH
     : timed ? (fits < SHORT_FITS ? TIMED_SHORT : isFactual(opts.facts) || fits < FEW_FITS ? TIMED_LENGTH.fast : TIMED_LENGTH[level])
       : brief && isFactual(opts.facts) ? FACT_LENGTH : LENGTH[level]);
   return `${openFixed(profile, opts)}\n\n${parts.join('\n\n')}`;
@@ -223,6 +270,10 @@ export function openAsk(profile = {}, history = [], opts = {}) {
   const ask = [...history].reverse().find((m) => m.role === 'user')?.content;
   const system = openSystem(profile, { ...opts, ask: opts.ask ?? ask });
   const coding = opts.mode === 'coding' || opts.level === 'megacode';
+  const asked = chat.at(-1);
+  if (coding && opts.model === '4.4' && !openPro(opts) && asked?.role === 'user' && !APP_REPORT.test(String(asked.content))) {
+    chat[chat.length - 1] = { ...asked, content: `${asked.content}\n\n${CODE_ASK_44}` };
+  }
   if (opts.factsIn === 'user' && !coding) {
     const facts = factsPart(opts.facts, opts.factsMost);
     const last = chat.at(-1);

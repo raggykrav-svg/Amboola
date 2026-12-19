@@ -8,7 +8,7 @@ import { INTERESTS, greetingFor, CODING_STARTERS, buildSystemPrompt, cleanName, 
 import { APPS, APP_NAMES, KINDS, appIcon, deviceFrom } from './apps.js';
 import { HOUR, getUsage, limitFor, addMessage, refundMessage, formatDuration, formatClock } from './usage.js';
 import { renderMarkdown, escapeHtml, plural, NOT_APPLIED } from './markdown.js';
-import { programHistory, failedChanges, programTitle } from './program.js';
+import { programHistory, failedChanges, programTitle, parseTest } from './program.js';
 import { guardLoops } from './loopguard.js';
 import { AUTO, pickInput, quickPick, guessPick, pickPrompt, readPick } from './auto.js';
 import { LANGUAGES, Feeder, browserEars, browserMouth, claudeEars, claudeMouth } from './voice.js';
@@ -1492,6 +1492,10 @@ async function askOpenReply(chat, reply, signal, c) {
           reply.pro.plan += piece;
           paintSoon(chat);
         },
+        onRewind: (text) => {
+          reply.pro.plan = text;
+          paintSoon(chat);
+        },
       });
       if (plan.stopped || signal.aborted) { reply.status = 'stopped'; return; }
       reply.pro.plan = tidyPlan(plan.text || reply.pro.plan);
@@ -1517,6 +1521,13 @@ async function askOpenReply(chat, reply, signal, c) {
         delete reply.activity;
         reply.text = text;
         reply.status = 'streaming';
+        paintSoon(chat);
+        replyChanged(reply);
+      },
+      // It was writing the same thing over and over: it went back, and writes on from text.
+      onRewind: (text) => {
+        raw = text;
+        reply.text = fixOpenSelf(raw.replace(/^\s+/, ''), c.model);
         paintSoon(chat);
         replyChanged(reply);
       },
@@ -2103,7 +2114,7 @@ async function downloadRun() {
 // 3 seconds, the guard stops it with an EndlessLoop error naming the loop's line, and
 // that loop stops at once if it runs again, so the page (and Amboola) keeps responding.
 const PROBE = String.raw`(()=>{
-const T=__TOKEN__,TEST=__TEST__;
+const T=__TOKEN__,TEST=__TEST__,STEPS=__STEPS__;
 const say=(kind,o)=>{try{parent.postMessage(Object.assign({amboolaTest:T,kind:kind},o||{}),'*');}catch(e){}};
 const str=(x)=>{try{if(x instanceof Error){return x.name&&x.message?x.name+': '+x.message:String(x);}if(x&&typeof x==='object'){return JSON.stringify(x).slice(0,300);}return String(x);}catch(e){return String(x);}};
 let lpArmed=false,lpSince=0,lpN=0,lpAny=false;const lpStopped={};
@@ -2128,17 +2139,17 @@ const ce=console.error;
 console.error=function(){say('console',{message:[].map.call(arguments,str).join(' ').slice(0,500)});return ce.apply(this,arguments);};
 for(const n of ['alert','confirm','prompt']){const f=window[n];window[n]=function(){say('modal',{message:n});return f?f.apply(window,arguments):undefined;};}
 let poked=false;
-addEventListener('load',()=>{say('loaded');if(TEST){setTimeout(poke,700);}});
+addEventListener('load',()=>{say('loaded');if(TEST){setTimeout(play,STEPS?500:700);}});
 if(!TEST){return;}
 setInterval(()=>say('alive'),400);
-setTimeout(()=>poke(),6000);
+setTimeout(()=>play(),6000);
 const vis=(el)=>{if(!el||!el.getBoundingClientRect){return false;}const r=el.getBoundingClientRect();if(r.width<4||r.height<4||r.bottom<0||r.right<0||r.top>innerHeight||r.left>innerWidth){return false;}const s=getComputedStyle(el);return s.visibility!=='hidden'&&s.display!=='none'&&Number(s.opacity)>0.05;};
 const mid=(el)=>{const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];};
 const ptr=(el,type,x,y)=>{try{const P=type.indexOf('pointer')===0&&window.PointerEvent?PointerEvent:MouseEvent;el.dispatchEvent(new P(type,{bubbles:true,cancelable:true,composed:true,view:window,clientX:x,clientY:y,screenX:x,screenY:y,button:0,buttons:/down|move/.test(type)?1:0,pointerId:1,pointerType:'mouse',isPrimary:true}));}catch(e){}};
 const tap=(el)=>{if(!el){return;}const p=mid(el);ptr(el,'pointerdown',p[0],p[1]);ptr(el,'mousedown',p[0],p[1]);ptr(el,'pointerup',p[0],p[1]);ptr(el,'mouseup',p[0],p[1]);try{if(typeof el.click==='function'){el.click();}else{ptr(el,'click',p[0],p[1]);}}catch(e){}};
 const KC={Enter:13,' ':32,ArrowLeft:37,ArrowUp:38,ArrowRight:39,ArrowDown:40,a:65,d:68,s:83,w:87};
 const KN={Enter:'Enter',' ':'Space',ArrowLeft:'ArrowLeft',ArrowUp:'ArrowUp',ArrowRight:'ArrowRight',ArrowDown:'ArrowDown',a:'KeyA',d:'KeyD',s:'KeyS',w:'KeyW'};
-const key=(type,k,el)=>{try{const ev=new KeyboardEvent(type,{key:k,code:KN[k],bubbles:true,cancelable:true,composed:true,view:window});Object.defineProperty(ev,'keyCode',{get:()=>KC[k]});Object.defineProperty(ev,'which',{get:()=>KC[k]});(el||document.activeElement||document.body||document).dispatchEvent(ev);}catch(e){}};
+const key=(type,k,el)=>{try{const code=KN[k]||(k.length===1?(/[0-9]/.test(k)?'Digit'+k:'Key'+k.toUpperCase()):k);const kc=KC[k]||(k.length===1?k.toUpperCase().charCodeAt(0):({Escape:27,Tab:9,Backspace:8})[k]||0);const ev=new KeyboardEvent(type,{key:k,code:code,bubbles:true,cancelable:true,composed:true,view:window});Object.defineProperty(ev,'keyCode',{get:()=>kc});Object.defineProperty(ev,'which',{get:()=>kc});(el||document.activeElement||document.body||document).dispatchEvent(ev);}catch(e){}};
 const press=(k,ms,el)=>{key('keydown',k,el);setTimeout(()=>key('keyup',k,el),ms||90);};
 const START=/\b(start|play|begin|go|new game|tap|click|launch|continue|ready|restart|again|starten|jugar|jouer|iniciar)\b/i;
 const label=(el)=>String(el.textContent||el.value||el.getAttribute('aria-label')||el.title||'').slice(0,80);
@@ -2162,8 +2173,46 @@ poked=true;
 const steps=[[0,typeIn],[250,()=>{const b=startButton();tap(b||document.elementFromPoint(innerWidth/2,innerHeight/2)||document.body);}],[550,()=>{press('Enter');press(' ');}],[800,()=>press('ArrowUp',450)],[1300,()=>press('ArrowRight',400)],[1750,()=>press('ArrowLeft',300)],[2100,()=>{press('w',200);press('d',200);}],[2400,()=>{press('s',150);press('a',150);press('ArrowDown',150);}],[2650,drag],[3100,()=>{const b=startButton();if(b){tap(b);}tap(mainEl());}],[3500,()=>say('look',{visible:seen()})]];
 for(const s of steps){setTimeout(()=>{try{s[1]();}catch(e){}},s[0]);}
 }
+function play(){if(STEPS){runSteps();}else{poke();}}
+const sleep=(ms)=>new Promise((r)=>setTimeout(r,ms));
+const norm=(x)=>String(x==null?'':x).replace(/\s+/g,' ').trim().toLowerCase();
+const shown=(el)=>{if(!el||!el.getBoundingClientRect){return false;}const r=el.getBoundingClientRect();if(r.width<2||r.height<2){return false;}const s=getComputedStyle(el);return s.visibility!=='hidden'&&s.display!=='none';};
+const textNow=()=>{const b=document.body;const v=[].map.call(document.querySelectorAll('input,textarea,select,output'),(el)=>String(el.value||'')).join(' ');return norm((b?String(b.innerText||''):'')+' '+v);};
+const labelOf=(el)=>norm(el.innerText||el.textContent||el.value||el.getAttribute('aria-label')||el.title||el.getAttribute('alt')||'');
+const classOf=(el)=>norm(el.className&&el.className.baseVal!==undefined?el.className.baseVal:el.className||'');
+const findEl=(text)=>{const n=norm(text);if(!n){return null;}const ctl=[].slice.call(document.querySelectorAll('button,[role=button],a,input[type=button],input[type=submit],input[type=checkbox],input[type=radio],label,summary,.btn,.button,[onclick],[tabindex]')).filter(shown);const leaves=[].slice.call(document.querySelectorAll('body *')).filter((el)=>shown(el)&&!el.children.length&&!/^(SCRIPT|STYLE|OPTION)$/.test(el.tagName));for(const same of [(l)=>l===n,(l)=>l.indexOf(n)>=0]){for(const list of [ctl,leaves]){const hit=list.find((el)=>same(labelOf(el)));if(hit){return hit;}}}const w=' '+n.replace(/\s+/g,' ')+' ';return [].slice.call(document.querySelectorAll('body *')).filter(shown).find((el)=>(' '+norm(String(el.id||'')+' '+classOf(el)).replace(/[-_]/g,' ')+' ').indexOf(w)>=0)||null;};
+const tilesNow=()=>{const groups=new Map();for(const el of document.querySelectorAll('body *')){if(!shown(el)||/^(SCRIPT|STYLE|BR|OPTION)$/.test(el.tagName)){continue;}const r=el.getBoundingClientRect();if(r.width<14||r.height<14||r.width>innerWidth*0.7||r.height>innerHeight*0.7){continue;}const k=el.tagName+'|'+classOf(el).split(' ').filter((c)=>c&&!/^(x|o|flipped|flip|open|matched|match|revealed|active|selected|taken|show|shown|hidden|done|on|off|win|winner|disabled|correct|wrong)$/.test(c)).sort().join('.')+'|'+Math.round(r.width/8)+'x'+Math.round(r.height/8);if(!groups.has(k)){groups.set(k,[]);}groups.get(k).push(el);}return [...groups.values()].filter((g)=>g.length>=3).sort((a,b)=>b.length-a.length)[0]||[];};
+const fieldFor=(name)=>{const fs=[].slice.call(document.querySelectorAll('input,textarea')).filter((el)=>shown(el)&&!el.disabled&&!el.readOnly&&!/^(button|submit|checkbox|radio|color|range|file|hidden|reset|image)$/i.test(el.type||''));const n=norm(name);if(!n){return fs[0]||null;}const about=(el)=>{const l=el.id?document.querySelector('label[for="'+String(el.id).replace(/["\\]/g,'')+'"]'):null;const w=el.closest('label');return norm([el.placeholder,el.getAttribute('aria-label'),el.name,el.id,el.title,l?l.textContent:'',w?w.textContent:''].join(' ')).replace(/[-_]/g,' ');};return fs.find((el)=>about(el).indexOf(n)>=0)||fs[0]||null;};
+const setValue=(f,v)=>{try{f.focus();}catch(e){}try{const d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(f),'value');if(d&&d.set){d.set.call(f,v);}else{f.value=v;}}catch(e){f.value=v;}f.dispatchEvent(new Event('input',{bubbles:true}));f.dispatchEvent(new Event('change',{bubbles:true}));};
+const hash=(x)=>{let h=0;for(let i=0;i<x.length;i+=3){h=(h*31+x.charCodeAt(i))|0;}return h;};
+const snap=()=>{let x=textNow()+'|'+(document.body?hash(document.body.innerHTML):0);for(const c of [].slice.call(document.querySelectorAll('canvas')).filter(shown).slice(0,3)){try{x+='|'+hash(c.toDataURL());}catch(e){}}return x;};
+const hasText=(want)=>{const w=norm(want);const t=textNow();if(/^-?\d+(\.\d+)?$/.test(w)){return new RegExp('(^|[^\\d.])'+w.replace('.','\\.')+'(\\.0+)?(?!\\.?\\d)').test(t);}return t.indexOf(w)>=0;};
+let stepped=false;
+async function runSteps(){
+if(stepped){return;}
+stepped=true;
+let before=snap();
+for(let i=0;i<STEPS.length;i++){
+const s=STEPS[i];
+const fail=(why)=>say('steps',{ok:false,n:i+1,line:String(s.line||'').slice(0,120),why:why,shows:String(document.body?document.body.innerText||'':'').replace(/\s+/g,' ').trim().slice(0,160)});
+try{
+if(s.act==='wait'){await sleep(Math.min(3000,Number(s.ms)||300));continue;}
+if(s.act==='see'||s.act==='notSee'){let ok=false;for(let k=0;k<10&&!ok;k++){ok=hasText(s.text)===(s.act==='see');if(!ok){await sleep(100);}}if(!ok){fail(s.act==='see'?'the page doesn\'t show "'+s.text+'"':'the page still shows "'+s.text+'"');return;}continue;}
+if(s.act==='change'){let ok=false;for(let k=0;k<12&&!ok;k++){ok=snap()!==before;if(!ok){await sleep(100);}}if(!ok){fail('nothing on the page changed');return;}continue;}
+before=snap();
+if(s.act==='type'){const f=fieldFor(s.into);if(!f){fail('there\'s no text box to type in');return;}setValue(f,String(s.text));}
+else if(s.nth){const g=tilesNow();const el=s.nth<0?g[g.length-1]:g[s.nth-1];if(!el){fail(g.length?'there are only '+g.length+' of them':'there\'s no set of cards, squares or buttons to pick from');return;}tap(el);}
+else{const k=s.act==='press'?s.key:'';const el=!k||k.length===1?findEl(s.text):null;if(el){tap(el);}else if(k){press(k,80,document.activeElement||document.body);}else{fail('there\'s no button or anything else that shows "'+s.text+'"');return;}}
+await sleep(250);
+}catch(e){fail('the step went wrong: '+str(e));return;}
+}
+say('steps',{ok:true,count:STEPS.length});
+}
 })();`.replace(/\n/g, '');
-const probeScript = (token, test) => `<script>${PROBE.replace('__TOKEN__', JSON.stringify(token)).replace('__TEST__', String(Boolean(test)))}</script>`;
+// steps: the program's own test steps (program.js: parseTest), played instead of the usual
+// taps, on a fresh copy of the page. (A function replaces them, so no $ in them is special.)
+const probeScript = (token, test, steps = null) => `<script>${PROBE.replace('__TOKEN__', JSON.stringify(token)).replace('__TEST__', String(Boolean(test)))
+  .replace('__STEPS__', () => (steps?.length ? JSON.stringify(steps).replace(/</g, '\\u003c') : 'null'))}</script>`;
 
 // Problems that come from the preview, not from the program: sound and full screen
 // need a real click, pointer lock and saving are blocked in the sealed box, and
@@ -2202,11 +2251,14 @@ const tests = { queue: [], current: null, focusBack: null };
 // Tests the program a finished reply wrote or changed. Returns false when the reply
 // has no program to test. Changes that didn't fit go to Amboola even when nothing changed.
 function testReply(chat, reply) {
-  const step = programsOf(chat).steps.get(chat.messages.indexOf(reply));
+  const history = programsOf(chat);
+  const step = history.steps.get(chat.messages.indexOf(reply));
   if (!step?.code?.trim()) return false;
   const changed = step.whole || step.edits.some((e) => e.results.some((r) => r.ok));
-  reply.test = { state: changed ? 'waiting' : 'skipped', title: programTitle(step.code), errors: [], failed: failedChanges(step) };
-  if (changed) tests.queue.push({ chat, reply, code: step.code });
+  // The program's own test steps (program.js: parseTest), played after the usual test.
+  const steps = changed ? parseTest(history.test) : [];
+  reply.test = { state: changed ? 'waiting' : 'skipped', title: programTitle(step.code), errors: [], failed: failedChanges(step), steps: steps.length };
+  if (changed) tests.queue.push({ chat, reply, code: step.code, steps });
   setTimeout(() => (changed ? nextTest() : afterTest(chat, reply)), 0);
   return true;
 }
@@ -2233,7 +2285,7 @@ function nextTest() {
   const job = tests.queue.shift();
   if (!job) return;
   if (!chats.includes(job.chat) || !job.chat.messages.includes(job.reply)) { nextTest(); return; } // deleted meanwhile
-  Object.assign(job, { token: uid(), raw: [], blocked: [], heard: 0, alive: 0, loaded: false, visible: null, started: Date.now() });
+  Object.assign(job, { token: uid(), raw: [], blocked: [], heard: 0, alive: 0, loaded: false, visible: null, started: Date.now(), pass: 1, found: [], blockedAll: [], heardAny: false, stepped: null });
   tests.current = job;
   store.set(testingKey(), { chat: job.chat.id, reply: job.reply.startedAt });
   job.reply.test.state = 'running';
@@ -2257,6 +2309,11 @@ function onTestProbe(job, d) {
       clearTimeout(job.deadline);
       job.deadline = setTimeout(() => endTest(job), 1200); // errors from the last taps still count
       break;
+    case 'steps':
+      job.stepped = d;
+      clearTimeout(job.deadline);
+      job.deadline = setTimeout(() => endTest(job), 400); // errors from the last step still count
+      break;
     case 'error': case 'console': case 'load': case 'modal':
       if (job.raw.length < 300) job.raw.push(d);
       break;
@@ -2264,30 +2321,55 @@ function onTestProbe(job, d) {
   }
 }
 
-// Ends a test. again: put it back in the queue (the tab was hidden, so the test
-// window was paused and the result wouldn't be fair).
+// How long the program's own test steps may take: a wait as long as it says, a check up
+// to about a second (it looks again for a moment), anything else less than half a second.
+const stepsMs = (steps) => steps.reduce((n, s) => n + (s.act === 'wait' ? s.ms : /^(see|notSee|change)$/.test(s.act) ? 1300 : 450), 0);
+// A test step that failed, as the person and Amboola read it.
+const stepProblem = (d) => `Your test step ${d.n} (${d.line}) failed: ${d.why}${d.shows ? `. The page shows: “${d.shows}”` : ''}`;
+
+// Ends a test: its first part (the usual taps), then, when the program has its own test
+// steps, a second part that plays them on a fresh copy of the page. again: put it back in
+// the queue (the tab was hidden, so the test window was paused and the result wouldn't be fair).
 function endTest(job, again = false) {
   if (tests.current !== job) return;
   clearTimeout(job.deadline);
+  const t = job.reply.test;
+  if (!again) {
+    // What this part found.
+    const raw = [...job.raw];
+    const frozen = job.heard && Date.now() - Math.max(job.alive, job.heard) > 2500;
+    if (frozen) raw.push({ kind: 'frozen', message: 'The page stopped responding during the test (an endless loop, or code that is far too slow)' });
+    if (job.visible === false) raw.push({ kind: 'blank', message: 'Nothing showed on the page: it stayed blank' });
+    if (job.pass === 2 && job.heard && !frozen) {
+      if (!job.stepped) raw.push({ kind: 'step', message: "Your test steps didn't finish" });
+      else if (!job.stepped.ok) raw.push({ kind: 'step', message: stepProblem(job.stepped) });
+    }
+    job.found.push(...raw);
+    job.blockedAll.push(...job.blocked);
+    job.heardAny = job.heardAny || Boolean(job.heard);
+    // Then the program's own test steps, unless the page froze or never ran.
+    if (job.pass === 1 && job.steps?.length && job.heard && !frozen) {
+      Object.assign(job, { pass: 2, token: uid(), raw: [], blocked: [], heard: 0, alive: 0, loaded: false, visible: null, stepped: null });
+      $('#test-bay-chat').textContent = `Playing its ${plural(job.steps.length, 'test step')}`;
+      $('#test-frame').srcdoc = runDoc(job.code, probeScript(job.token, true, job.steps));
+      job.deadline = setTimeout(() => endTest(job), 5000 + stepsMs(job.steps));
+      return;
+    }
+  }
   tests.current = null;
   store.remove(testingKey());
   $('#test-frame').removeAttribute('srcdoc');
   $('#test-bay').hidden = true;
-  const t = job.reply.test;
   if (again) {
     t.state = 'waiting';
     tests.queue.unshift(job);
     paintMessage(job.chat, job.reply);
     return;
   }
-  const raw = [...job.raw];
-  if (job.heard && Date.now() - Math.max(job.alive, job.heard) > 2500) {
-    raw.push({ kind: 'frozen', message: 'The page stopped responding during the test (an endless loop, or code that is far too slow)' });
-  }
-  if (job.visible === false) raw.push({ kind: 'blank', message: 'Nothing showed on the page: it stayed blank' });
-  t.errors = cleanErrors(raw, job.code);
-  t.blocked = [...new Set(job.blocked.map((u) => { try { return new URL(u).hostname; } catch { return u; } }).filter(Boolean))].slice(0, 3);
-  t.state = !job.heard ? 'skipped' : t.blocked.length ? 'limited' : t.errors.length ? 'failed' : 'passed';
+  t.errors = cleanErrors(job.found, job.code);
+  t.blocked = [...new Set(job.blockedAll.map((u) => { try { return new URL(u).hostname; } catch { return u; } }).filter(Boolean))].slice(0, 3);
+  t.state = !job.heardAny ? 'skipped' : t.blocked.length ? 'limited' : t.errors.length ? 'failed' : 'passed';
+  t.stepsPassed = job.pass === 2 && job.stepped?.ok === true;
   afterTest(job.chat, job.reply);
   nextTest();
 }
@@ -2449,20 +2531,20 @@ function reportText(r) {
   const name = r.title ? `“${r.title}”` : 'your program';
   const out = [r.source === 'run'
     ? `[Automatic message from the Amboola app, not typed by the person] The person ran ${name} with the Run button, and these problems happened while they used it:`
-    : `[Automatic test report from the Amboola app, not typed by the person] The app ran ${name} in a test window for a few seconds: it loaded the page, typed into the first text box, clicked anything that looked like a Start or Play button, pressed Enter, Space, the arrow keys and W A S D, and tapped and dragged on the screen.${r.errors.length ? ` It found ${plural(r.errors.length, 'problem')}:` : ''}`];
+    : `[Automatic test report from the Amboola app, not typed by the person] The app ran ${name} in a test window for a few seconds: it loaded the page, typed into the first text box, clicked anything that looked like a Start or Play button, pressed Enter, Space, the arrow keys and W A S D, and tapped and dragged on the screen.${r.steps ? ` Then it played your ${plural(r.steps, 'test step')} on a fresh copy of the page.` : ''}${r.errors.length ? ` It found ${plural(r.errors.length, 'problem')}:` : ''}`];
   if (r.errors.length) {
     out.push(r.errors.map((e, k) => `${k + 1}. ${e.message}${e.line ? ` (line ${e.line}: ${e.at})` : e.file ? ` (in ${e.file})` : ''}${e.count > 1 ? `, ${e.count} times` : ''}`).join('\n'));
   }
   if (r.failed.length) {
     out.push(`${r.failed.length === 1 ? 'One of your changes' : `${r.failed.length} of your changes`} couldn't be applied, so the program doesn't have ${r.failed.length === 1 ? 'it' : 'them'}: ${r.failed.map((f) => `change ${f.n} (${NOT_APPLIED[f.why] || NOT_APPLIED.missing})`).join(', ')}.`);
   }
-  out.push(`${r.program ? 'The program as it is now is below. ' : ''}Find the root cause of each problem, not just the line where it shows up, and fix it without breaking anything else. Send the fix as an \`\`\`edit block whose SEARCH text is copied exactly from the program as it is now, or as a whole new \`\`\`html program if most of it has to change. Then say in a sentence or two what was wrong.`);
+  out.push(`${r.program ? 'The program as it is now is below. ' : ''}Find the root cause of each problem, not just the line where it shows up, and fix it without breaking anything else. Send the fix as an \`\`\`edit block whose SEARCH text is copied exactly from the program as it is now, or as a whole new \`\`\`html program if most of it has to change. Then say in a sentence or two what was wrong.${r.errors.some((e) => e.kind === 'step') ? ' If the program is right and a test step is wrong, also send the corrected steps in a new ```test block.' : ''}`);
   return out.join('\n\n');
 }
 
 // Sends Amboola a test report and asks it to fix the program (counts as 1 message).
 function sendFix(chat, reply, { auto, round, of, source = 'test', errors = reply.test?.errors || [], failed = reply.test?.failed || [] }) {
-  const report = { role: 'user', kind: 'test', auto, round, of, source, title: programTitle(programsOf(chat).current), errors, failed, text: '' };
+  const report = { role: 'user', kind: 'test', auto, round, of, source, title: programTitle(programsOf(chat).current), errors, failed, steps: source === 'test' ? reply.test?.steps || 0 : 0, text: '' };
   chat.messages.push(report);
   if (source === 'review' || needsProgramCopy(chat)) report.program = programsOf(chat).current;
   report.text = reportText(report);
@@ -2494,7 +2576,7 @@ function testHtml(chat, m, i) {
   const fixable = (errors.length || failed.length) && i === chat.messages.length - 1 && !ui.running.has(chat.id);
   let head;
   if (t.state === 'skipped') head = failed.length ? '' : `${icon('i-alert')}<span>Couldn't test ${name} here</span>`;
-  else if (t.state === 'passed') head = `${icon('i-check')}<span>Tested ${name}: no errors</span>`;
+  else if (t.state === 'passed') head = `${icon('i-check')}<span>Tested ${name}: no errors${t.stepsPassed ? `, and its ${plural(t.steps, 'test step')} passed` : ''}</span>`;
   else if (t.state === 'limited') head = `${icon('i-alert')}<span>Tested ${name}, but this preview blocked files from ${escapeHtml((t.blocked || []).join(', '))}, so the test couldn't check everything</span>`;
   else head = `${icon('i-alert')}<span>Tested ${name}: ${plural(errors.length, 'problem')}</span>`;
   let html = head ? `<div class="test-head">${head}</div>` : '';

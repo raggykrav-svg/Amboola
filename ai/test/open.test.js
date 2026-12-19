@@ -4,7 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { openSystem, openSettings, openHistory, openAsk, fixOpenSelf, openFixed, openPrefix, openLimit, openReading, openWriting, openShare, TIMED_MS, CHARS_PER_TOKEN } from '../open/prompt.js';
+import { openSystem, openSettings, openHistory, openAsk, fixOpenSelf, openFixed, openPrefix, openLimit, openReading, openWriting, openShare, TIMED_MS, CHARS_PER_TOKEN, WRITE_ASK, CODE_ASK_44 } from '../open/prompt.js';
+import { parseTest } from '../program.js';
 import { sentenceEnds, endTimed, onClock, EXTRA } from '../timed.js';
 import CONFIG from '../config.js';
 import { threadsFor } from '../open/threads.js';
@@ -54,6 +55,40 @@ test('the app section only comes when the message is about the app; coding and v
   assert.match(openSystem({}, { level: 'megacode', now }), /Coding mode:/, 'MEGAcode is coding');
   assert.ok(openSystem({}, { voice: true, now }).length > openSystem({}, { now }).length, 'a spoken message adds the voice lesson');
   assert.ok(plain.length < 2600, `the teaching stays short for a small model (${plain.length})`);
+});
+
+test('in Coding mode 4.4 learns what the app checks and writes its program\'s own test steps; 2.1 keeps the short lesson', () => {
+  const s44 = openSystem({}, { model: '4.4', level: 'medium', mode: 'coding', now });
+  // The whole shape of an answer, test first, so a small model sees where the test steps go.
+  assert.match(s44, /answer in this shape: first the test, then the program\.\nOne sentence that says what it is\.\n```test\n3 to 6 steps[^`]+\n```\n```html\n[^`]+\n```\nThen 2 or 3 short points/);
+  assert.match(s44, /The program passes its test: every button the steps click is there/);
+  assert.match(s44, /never with alert\(\), confirm\(\) or prompt\(\)/);
+  assert.match(s44, /one <script> at the end of the body/);
+  assert.match(s44, /A game has a Start button and a way to play again/);
+  assert.match(s44, /fix what the app's test found, write the whole new program again in one ```html block\./);
+  assert.match(s44, /Length: its ```test block, then a complete program of a sensible size; or a short answer to a question\.$/, 'the last thing in its instructions');
+  // After the person's message it reads a reminder, but not after a report from the app (which
+  // says itself what to send), and not 2.1 or a pro build (which gets WRITE_ASK).
+  const c44 = { model: '4.4', level: 'medium', mode: 'coding', now };
+  assert.equal(openAsk({}, [{ role: 'user', content: 'make a calculator' }], c44).at(-1).content, `make a calculator\n\n${CODE_ASK_44}`);
+  assert.match(CODE_ASK_44, /first its ```test block, then the whole program in one ```html block/);
+  assert.equal(openAsk({}, [{ role: 'user', content: '[Automatic test report from the Amboola app, not typed by the person] …' }], c44).at(-1).content, '[Automatic test report from the Amboola app, not typed by the person] …');
+  assert.equal(openAsk({}, [{ role: 'user', content: 'make a calculator' }], { ...c44, model: '2.1' }).at(-1).content, 'make a calculator');
+  assert.equal(openAsk({}, [{ role: 'user', content: 'make a calculator' }], { ...c44, level: 'high' }).at(-1).content, 'make a calculator');
+  assert.equal(openAsk({}, [{ role: 'user', content: 'hi' }], { ...c44, mode: 'chat' }).at(-1).content, 'hi');
+  const history = [{ role: 'user', content: 'make a calculator' }];
+  openAsk({}, history, c44);
+  assert.equal(history[0].content, 'make a calculator', "the chat itself doesn't change");
+  // The lesson's example is steps the app can read.
+  const example = [...s44.matchAll(/```test\n([\s\S]*?)\n\s*```/g)].map((m) => m[1]).find((t) => t.includes('Sam'));
+  assert.deepEqual(parseTest(example).map((x) => x.act), ['type', 'click', 'see']);
+  const s21 = openSystem({}, { model: '2.1', level: 'medium', mode: 'coding', now });
+  assert.doesNotMatch(s21, /```test/, '2.1 is small: its lesson stays short');
+  assert.match(s21, /Length: a complete program of a sensible size, or a short answer to a question\.$/);
+  assert.ok(s21.length < s44.length);
+  const pro = openSystem({}, { model: '4.4', level: 'high', mode: 'coding', now });
+  assert.match(pro, /Coding mode \(pro build\)[\s\S]*```test block with 3 to 6 steps/);
+  assert.match(WRITE_ASK, /then its ```test block\.$/);
 });
 
 test('the first part of the teaching stays the same from question to question, so the worker reads it once', () => {

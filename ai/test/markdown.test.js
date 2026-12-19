@@ -167,3 +167,10 @@ test('an edit block still arriving shows progress, and one with nothing applied 
   // Without the app's results (as in a quoted reply), it's plain code.
   assert.match(renderMarkdown('```edit\nx\n```'), /<pre/);
 });
+
+test('a program\'s own test block is labelled Test steps, with no Run button', () => {
+  const html = renderMarkdown('```test\nclick "Start"\nsee change\n```');
+  assert.match(html, /<div class="code-bar"><span>Test steps<\/span>/);
+  assert.match(html, /click &quot;Start&quot;\nsee change/);
+  assert.doesNotMatch(html, /run-code/);
+});

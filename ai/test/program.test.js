@@ -1,7 +1,7 @@
 // Checks how Amboola's ```edit changes are read and applied to the newest program.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseEdit, applyEdit, programHistory, failedChanges, programTitle } from '../program.js';
+import { parseEdit, applyEdit, programHistory, failedChanges, programTitle, parseTest, keyName, MOST_STEPS } from '../program.js';
 
 const edit = (...pairs) => pairs.map(([a, b]) => `<<<<<<< SEARCH\n${a}\n=======\n${b}\n>>>>>>> REPLACE`).join('\n');
 const PAGE = '<!DOCTYPE html>\n<html><head><title>Ball Game</title></head><body>\n<script>\n  const speed = 4;\n  function loop() {\n    move(speed);\n  }\n</script>\n</body></html>';
@@ -77,4 +77,68 @@ test('an unfinished block is not a program yet', () => {
   assert.equal(h.current, '');
   assert.equal(programTitle(PAGE), 'Ball Game');
   assert.equal(programTitle('<p>no title</p>'), '');
+});
+
+test('a program\'s own test steps are read from its ```test block', () => {
+  const pick = (steps) => steps.map(({ line, ...s }) => s);
+  assert.deepEqual(pick(parseTest([
+    '1. type "Sam" in "Your name"',
+    '- click "Say hi"',
+    'Step 3: see "Hello, Sam"',
+    '// a note, not a step',
+    'check that the greeting looks friendly',
+    'wait 2',
+    'wait 300ms',
+    'wait 10 seconds',
+  ].join('\n'))), [
+    { act: 'type', text: 'Sam', into: 'Your name' },
+    { act: 'click', text: 'Say hi' },
+    { act: 'see', text: 'Hello, Sam' },
+    { act: 'wait', ms: 2000 },
+    { act: 'wait', ms: 300 },
+    { act: 'wait', ms: 3000 },
+  ], 'a step the app can\'t read, like a sentence to check, is left out');
+  assert.deepEqual(pick(parseTest('press Enter\npress the left arrow\npress Space\nsee change\ndon\'t see "Error"\nsee Score: 1\nclick Start button')), [
+    { act: 'press', text: 'Enter', key: 'Enter' },
+    { act: 'press', text: 'left arrow', key: 'ArrowLeft' },
+    { act: 'press', text: 'Space', key: ' ' },
+    { act: 'change' },
+    { act: 'notSee', text: 'Error' },
+    { act: 'see', text: 'Score: 1' },
+    { act: 'click', text: 'Start' },
+  ]);
+  // One of a set of things that look alike, by its place.
+  assert.deepEqual(pick(parseTest('click the first card\nclick square 5\nclick the last tile\ntap cell 10')), [
+    { act: 'click', nth: 1, text: '' },
+    { act: 'click', nth: 5, text: '' },
+    { act: 'click', nth: -1, text: '' },
+    { act: 'click', nth: 10, text: '' },
+  ]);
+  assert.equal(parseTest('click "Go"\n'.repeat(30)).length, MOST_STEPS);
+  assert.deepEqual(parseTest(undefined), []);
+  assert.equal(keyName('the Enter key'), 'Enter');
+  assert.equal(keyName('ArrowUp'), 'ArrowUp');
+  assert.equal(keyName('up arrow'), 'ArrowUp');
+  assert.equal(keyName('W'), 'w');
+  assert.equal(keyName('Start'), '', 'a word that is no key is clicked instead');
+});
+
+test('the newest program keeps its own test: a fix for the test report keeps it, a new program brings its own', () => {
+  const steps = 'click "Go"\nsee "Done"';
+  const messages = [
+    { role: 'user', text: 'make it' },
+    { role: 'assistant', text: `Here:\n\n\`\`\`html\n${PAGE}\n\`\`\`\n\n\`\`\`test\n${steps}\n\`\`\`` },
+  ];
+  assert.equal(programHistory(messages).test, steps);
+  // The fix for the app's test report: the whole program again, without its test.
+  messages.push({ role: 'user', kind: 'test', text: '[Automatic test report]' }, { role: 'assistant', text: `\`\`\`html\n${PAGE.replace('4', '5')}\n\`\`\`` });
+  assert.equal(programHistory(messages).test, steps);
+  // Something new the person asked for: a whole new program, with no test of its own.
+  messages.push({ role: 'user', text: 'make a different one' }, { role: 'assistant', text: `\`\`\`html\n${PAGE}\n\`\`\`` });
+  assert.equal(programHistory(messages).test, '');
+  // A test block later on takes the place of the one before.
+  messages.push({ role: 'assistant', text: '```test\nsee "Ball"\n```' });
+  assert.equal(programHistory(messages).test, 'see "Ball"');
+  // With no program, a test block counts for nothing.
+  assert.equal(programHistory([{ role: 'assistant', text: `\`\`\`test\n${steps}\n\`\`\`` }]).test, '');
 });

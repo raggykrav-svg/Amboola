@@ -14,7 +14,12 @@
 // - when a review breaks the program and the fixes don't mend it, the build ends with the
 //   last version that passed;
 // - a game Amboola's game kit knows is built by the kit (in a new chat), but a game word in a
-//   chat with the model's own program goes to the model.
+//   chat with the model's own program goes to the model;
+// - 4.4 at Medium in Coding mode: its lesson shows the whole shape of an answer, test steps
+//   first, and a reminder follows the person's message; a calculator that shows 78 for 7 + 8 passes the usual test, but its own ```test
+//   block catches it (the strip and the report say which step failed and what the page
+//   showed), the auto-fix mends it and its steps then pass; and when the worker goes back
+//   (it was copying itself, open/repeats.js), the reply drops what it threw away at once.
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -55,6 +60,9 @@ const FAKE_WORKER = String.raw`
 const PLAN = '**Name:** Notes\n**Features:**\n- add a note\n- list the notes\n**Controls:** type, then tap Add\n**Look:** white page, big buttons\n**Parts:** add(), setup()';
 const PROGRAM = '<!DOCTYPE html>\n<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Notes</title>\n<style>body{font-family:sans-serif;padding:20px} button{font-size:20px}</style></head>\n<body><h1>Notes</h1><input id="note"><button id="add">Add</button><ul id="list"></ul>\n<script>\nconst list = document.getElementById(\'list\');\n// step 0\ndocument.getElementById(\'add\').onclick = () => { const li = document.createElement(\'li\'); li.textContent = document.getElementById(\'note\').value; list.appendChild(li); };\nsetup();\n</' + 'script></body></html>';
 const fence = (lang, code) => '\x60\x60\x60' + lang + '\n' + code + '\n\x60\x60\x60';
+// A calculator whose + joins the numbers as text (7 + 8 = 78) until it's fixed.
+const CALC = (fixed) => '<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>Calculator</title>\n<style>button{font-size:24px;width:60px}</style></head>\n<body><div id="screen">0</div>\n<button>7</button><button>8</button><button>+</button><button>=</button>\n<script>\nlet a = \'\', cur = \'\';\nconst screen = document.getElementById(\'screen\');\nfor (const b of document.querySelectorAll(\'button\')) b.onclick = () => {\n  const k = b.textContent;\n  if (k === \'+\') { a = cur; cur = \'\'; } else if (k === \'=\') { cur = String(' + (fixed ? 'Number(a) + Number(cur)' : 'a + cur') + '); } else { cur += k; }\n  screen.textContent = cur || \'0\';\n};\n</' + 'script></body></html>';
+const CALC_TEST = 'click "7"\nclick "+"\nclick "8"\nclick "="\nsee "15"';
 const edit = (from, to) => fence('edit', '<<<<<<< SEARCH\n' + from + '\n=======\n' + to + '\n>>>>>>> REPLACE');
 const log = (entry) => fetch('/__open-log', { method: 'POST', body: JSON.stringify(entry) }).catch(() => {});
 // The newest program the model can see: the last html block in what it reads.
@@ -73,6 +81,10 @@ function answer(messages) {
   if (/^Good plan\. Now write/.test(last)) return 'Here is a notes app.\n\n' + fence('html', PROGRAM) + '\n\n- Type a note, then tap **Add**.';
   if (/\[Automatic review from the Amboola app/.test(last)) {
     return breaks ? 'I added a check.\n\n' + edit('// step 0', '// step 1\nbroken();') : 'All done.';
+  }
+  if (/make a calculator/.test(last)) return 'A calculator.\n\n' + fence('html', CALC(false)) + '\n\n' + fence('test', CALC_TEST) + '\n\n- Tap the buttons.';
+  if (/\[Automatic test report from the Amboola app/.test(last) && /<title>Calculator/.test(newestProgram(messages))) {
+    return 'The + button joined the numbers as text, so now it adds them as numbers.\n\n' + fence('html', CALC(true));
   }
   if (/\[Automatic (test report|message) from the Amboola app/.test(last)) {
     const program = newestProgram(messages);
@@ -100,11 +112,24 @@ self.onmessage = async (e) => {
   } else if (m.type === 'ask') {
     log({ type: 'ask', model: m.model, messages: m.messages, prefix: m.prefix, limitMs: m.limitMs, maxTokens: m.maxTokens, think: m.think });
     const text = answer(m.messages);
-    const pieces = text.match(/[\s\S]{1,40}/g) || [];
-    for (const piece of pieces) {
-      if (stopped.has(m.job)) break;
-      postMessage({ type: 'text', job: m.job, text: piece });
-      await new Promise((r) => setTimeout(r, 15));
+    const send = async (part) => {
+      for (const piece of part.match(/[\s\S]{1,40}/g) || []) {
+        if (stopped.has(m.job)) break;
+        postMessage({ type: 'text', job: m.job, text: piece });
+        await new Promise((r) => setTimeout(r, 15));
+      }
+    };
+    // The calculator: after its program it starts copying itself, so it goes back (as the
+    // real worker does: open/repeats.js), waits a moment for the check to look, and writes on.
+    const back = /<title>Calculator/.test(text) && /\x60\x60\x60test/.test(text) ? text.indexOf('\n\n\x60\x60\x60test') : -1;
+    if (back > 0) {
+      await send(text.slice(0, back) + '\n\nThe calculator again again again again.'.repeat(3));
+      postMessage({ type: 'rewind', job: m.job, text: text.slice(0, back) });
+      log({ type: 'rewound' });
+      await new Promise((r) => setTimeout(r, 1500));
+      await send(text.slice(back));
+    } else {
+      await send(text);
     }
     postMessage({ type: 'done', job: m.job, text, cut: false, late: false, stopped: stopped.has(m.job), readTokens: 20, cachedTokens: 300, speed: { read: 3, write: 25 } });
   } else if (m.type === 'forget') {
@@ -265,6 +290,36 @@ self.onmessage = async (e) => {
     check(!cards2.some((c) => /didn.t fit/.test(c)), 'every change fitted the program');
     check(/no errors/.test(clean(await page.textContent('.msg.ai:last-child .test-strip').catch(() => ''))), 'the kept version passes its test again');
     await shot('pro-04-kept');
+
+    // ---- 4.4 at Medium: the program's own test steps, and going back ----
+    await page.click('#new-chat');
+    await pick('4.4', 'medium');
+    const before5 = asks().length;
+    await page.fill('#input', 'make a calculator');
+    await page.click('#send');
+    const t0 = Date.now();
+    while (!log.some((x) => x.type === 'rewound') && Date.now() - t0 < 30000) await page.waitForTimeout(50);
+    await page.waitForTimeout(400);
+    const during = clean(await page.textContent('.msg.ai:last-child .md').catch(() => ''));
+    check(log.some((x) => x.type === 'rewound') && /A calculator/.test(during) && !/again again/.test(during), `when the worker goes back, the reply drops what it threw away at once (${during.slice(-60)})`);
+    await page.waitForSelector('.msg.ai:last-child .test-strip.ok', { timeout: 90000 });
+    const calc = asks().slice(before5);
+    const lesson = String(calc[0]?.messages[0].content || '');
+    check(/answer in this shape: first the test, then the program\.\nOne sentence that says what it is\.\n```test\n[\s\S]*```html\n/.test(lesson) && /Length: its ```test block, then a complete program/.test(lesson), "4.4's lesson at Medium shows the shape of an answer, test steps first");
+    check(/^make a calculator\n\n\(If you write or change a program: first its ```test block/.test(String(calc[0]?.messages.at(-1).content)) && !/If you write or change a program/.test(String(calc[1]?.messages.at(-1).content)), 'after the message it reads a reminder of the shape, but not after the test report');
+    check(calc.length === 2 && calc.every((x) => x.limitMs === 0), `the program, then one auto-fix (${calc.length} asked)`);
+    const report = String(calc[1]?.messages.at(-1).content || '');
+    console.log('report:', clean(report).slice(0, 420));
+    check(/Then it played your 5 test steps on a fresh copy of the page/.test(report), 'the report says the app played its 5 test steps');
+    check(/Your test step 5 \(see "15"\) failed: the page doesn.t show "15"\. The page shows: “78/.test(report), 'the report says which step failed and what the page showed (78)');
+    check(/If the program is right and a test step is wrong, also send the corrected steps/.test(report), 'the report says what to do if the step is wrong');
+    const strips = await page.$$eval('.msg.ai .test-strip', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+    console.log('strips:', strips.slice(-2).join(' | '));
+    check(/1 problem/.test(strips.at(-2) || '') && /test step 5/.test(strips.at(-2) || ''), 'the first strip shows the failed step');
+    check(/Tested “Calculator”: no errors, and its 5 test steps passed/.test(strips.at(-1) || ''), 'after the fix, the strip says its 5 test steps passed');
+    const labels = await page.$$eval('.msg.ai .code-bar > span:first-child', (els) => els.map((e) => e.textContent.trim()));
+    check(labels.includes('Test steps'), `the test block is labelled Test steps (${labels.join(', ')})`);
+    await shot('pro-05-steps');
   } catch (e) {
     console.log('FAIL', e.message);
     failed++;
