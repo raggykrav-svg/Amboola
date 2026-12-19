@@ -349,6 +349,8 @@ for (const task of list) {
     if (REPLAY || (FROM && n === 0)) {
       w = old?.steps?.[n];
       if (!w) break;
+      // Tidied as this copy of the app tidies an answer (it may tidy more than the one that wrote it).
+      w = { ...w, reply: prompt.fixOpenSelf(w.reply, MODEL) };
       if (n === 0) plan = old.plan || '';
     } else {
       seedFor(SEED, task.id, n);

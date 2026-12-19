@@ -399,6 +399,27 @@ export function openHistory(history, budget = 12000) {
 
 // Small models sometimes call themselves by their base model's name: Amboola is who they are here.
 export function fixOpenSelf(text, model) {
-  return String(text || '')
-    .replace(/\b(I am|I'm|my name is)\s+(Qwen[\w.-]*|Tongyi Qianwen|a large language model created by Alibaba Cloud)/gi, (all, lead) => `${lead} Amboola ${model}`);
+  return closeTests(String(text || '')
+    .replace(/\b(I am|I'm|my name is)\s+(Qwen[\w.-]*|Tongyi Qianwen|a large language model created by Alibaba Cloud)/gi, (all, lead) => `${lead} Amboola ${model}`));
+}
+
+// A ```test block that the model didn't close before its program gets closed there, so the
+// program counts as a program (4.4 sometimes went from its test steps straight to ```html,
+// which would make the whole program part of the steps).
+export function closeTests(text) {
+  const lines = String(text).split('\n');
+  let open = null; // the open block's language, '' for none, or null outside blocks
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^ {0,3}```[ \t]*([\w+#.-]*)[^`]*$/);
+    if (!m) continue;
+    const lang = m[1].toLowerCase();
+    if (open === null) open = lang;
+    else if (!lang) open = null;
+    else if (open === 'test') {
+      lines.splice(i, 0, '```');
+      i += 1;
+      open = lang;
+    }
+  }
+  return lines.join('\n');
 }

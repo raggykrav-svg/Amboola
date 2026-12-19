@@ -42,10 +42,27 @@ export const MOST_TEST_LINES = 12; // as many steps as the app plays (MOST_STEPS
 
 // The language of the code block the text ends inside ('' for a block with no language),
 // or null when it isn't inside one.
+// A bare fence ends a block, and a fence with a language inside a block is part of it, as
+// in markdown.js; but a program's fence right after test steps that weren't closed starts
+// the program (the app closes the test block there: closeTests in prompt.js).
+const FENCES = /^ {0,3}```[ \t]*([\w+#.-]*)[^\n`]*$/gm;
+function blocks(text) {
+  const out = []; // [{ lang, at: where its first line starts, closed }]
+  for (const m of String(text).matchAll(FENCES)) {
+    const lang = m[1].toLowerCase();
+    const open = out.at(-1);
+    if (!open || open.closed) out.push({ lang, at: m.index + m[0].length + 1, closed: false });
+    else if (!lang) open.closed = true;
+    else if (open.lang === 'test') {
+      open.closed = true;
+      out.push({ lang, at: m.index + m[0].length + 1, closed: false });
+    }
+  }
+  return out;
+}
 export function openFence(text) {
-  let lang = null;
-  for (const m of String(text).matchAll(/^ {0,3}```[ \t]*([\w+#.-]*)[^\n`]*$/gm)) lang = lang === null ? m[1].toLowerCase() : null;
-  return lang;
+  const last = blocks(text).at(-1);
+  return last && !last.closed ? last.lang : null;
 }
 // Blocks of words, not program code: a program's test steps, or plain text.
 const WORDS = new Set(['test', 'text', 'txt', 'md', 'markdown', 'plain']);
@@ -133,14 +150,10 @@ export function repeatWatch(every = 48) {
 // -1 while it's shorter, or when the text isn't in a test block.
 export function testRunsOn(text, most = MOST_TEST_LINES) {
   const s = String(text);
-  let lang = null;
-  let body = -1;
-  for (const m of s.matchAll(/^ {0,3}```[ \t]*([\w+#.-]*)[^\n`]*$/gm)) {
-    if (lang === null) { lang = m[1].toLowerCase(); body = m.index + m[0].length + 1; } else lang = null;
-  }
-  if (lang !== 'test') return -1;
+  const last = blocks(s).at(-1);
+  if (!last || last.closed || last.lang !== 'test') return -1;
   let lines = 0;
-  for (let i = body; i < s.length;) {
+  for (let i = last.at; i < s.length;) {
     const end = s.indexOf('\n', i);
     if (end < 0) return -1; // its newest line isn't finished yet
     if (s.slice(i, end).trim()) {
@@ -186,8 +199,8 @@ export function noRepeats(from, size = NO_REPEAT) {
 // True when every code block in the answer is a closed test block, and there's one at least:
 // it wrote a program's test steps and stopped.
 function testsOnly(text) {
-  const langs = [...String(text).matchAll(/^ {0,3}```[ \t]*([\w+#.-]*)[^\n`]*$/gm)].map((m) => m[1].toLowerCase());
-  return langs.length >= 2 && langs.length % 2 === 0 && langs.every((lang, i) => i % 2 || lang === 'test') && !/<!DOCTYPE|<html/i.test(text);
+  const all = blocks(text);
+  return all.length > 0 && all.every((b) => b.closed && b.lang === 'test') && !/<!DOCTYPE|<html/i.test(text);
 }
 
 // The whole watch over an answer, the same in the worker (worker.js) and in the eval. After

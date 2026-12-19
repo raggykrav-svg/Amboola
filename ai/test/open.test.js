@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { openSystem, openSettings, openHistory, openAsk, fixOpenSelf, openFixed, openPrefix, openLimit, openReading, openWriting, openShare, TIMED_MS, CHARS_PER_TOKEN, WRITE_ASK, CODE_ASK_44 } from '../open/prompt.js';
+import { openSystem, openSettings, openHistory, openAsk, fixOpenSelf, closeTests, openFixed, openPrefix, openLimit, openReading, openWriting, openShare, TIMED_MS, CHARS_PER_TOKEN, WRITE_ASK, CODE_ASK_44 } from '../open/prompt.js';
 import { parseTest } from '../program.js';
 import { sentenceEnds, endTimed, onClock, EXTRA } from '../timed.js';
 import CONFIG from '../config.js';
@@ -288,4 +288,16 @@ test('on the processor, 2.1 and 4.4 use 4 threads with 4 cores or more, one fewe
   const worker = fs.readFileSync(new URL('../open/worker.js', import.meta.url), 'utf8');
   assert.match(worker, /ort\.env\.wasm\.numThreads = threadsFor\(navigator\.hardwareConcurrency, self\.crossOriginIsolated === true\)/);
   assert.ok(fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8').includes("'open/threads.js'"), 'sw.js keeps open/threads.js');
+});
+
+test('a test block the model didn\'t close before its program is closed there, so the program counts', () => {
+  const unclosed = 'A clock.\n\n```test\nclick "Start"\nsee "12"\n\n```html\n<!DOCTYPE html>\n<p>12:00</p>\n```\nPress Start.';
+  const fixed = 'A clock.\n\n```test\nclick "Start"\nsee "12"\n\n```\n```html\n<!DOCTYPE html>\n<p>12:00</p>\n```\nPress Start.';
+  assert.equal(closeTests(unclosed), fixed);
+  assert.equal(closeTests(fixed), fixed, 'once is enough');
+  assert.equal(fixOpenSelf(unclosed, '4.4'), fixed);
+  const fine = '```md\n```html\n<p>an example in a note</p>\n```\n```\n';
+  assert.equal(closeTests(fine), fine, 'other blocks are left as they are');
+  assert.equal(closeTests('```test\nclick "Go"\n```h'), '```test\nclick "Go"\n```\n```h', 'while it is written too');
+  assert.equal(parseTest(fixed.match(/```test\n([\s\S]*?)```/)[1]).length, 2);
 });

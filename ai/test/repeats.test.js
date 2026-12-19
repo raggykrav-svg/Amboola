@@ -196,3 +196,11 @@ test('the guard over a whole answer: test steps that run on, test steps with no 
   assert.equal(guard.stuck, true);
   assert.equal(guard.rewinds, MOST_REWINDS);
 });
+
+test('a program right after test steps that weren\'t closed counts as the program', () => {
+  assert.equal(openFence('```test\nclick "Go"\n```html\n<p>'), 'html');
+  assert.equal(openFence('```test\nclick "Go"\n```html\n<p>hi</p>\n```\n'), null);
+  assert.equal(pastProgram('```test\nclick "Go"\n```html\n<p>hi</p>\n```\nDone.'), true);
+  assert.equal(openFence('```md\n```html\n<p>'), 'md', 'in other blocks a fence with a language is part of the block');
+  assert.equal(testRunsOn(`\`\`\`test\nclick "Go"\n\`\`\`html\n${'<p>hi</p>\n'.repeat(40)}`), -1);
+});
