@@ -116,6 +116,10 @@ test('a program\'s own test steps are read from its ```test block', () => {
   ]);
   assert.equal(parseTest('click "Go"\n'.repeat(30)).length, MOST_STEPS);
   assert.deepEqual(parseTest(undefined), []);
+  // The lesson's placeholder, copied as it is, is no step; and sentences aren't steps either.
+  assert.deepEqual(pick(parseTest('click "…"\nsee "..."\nclick "Add"')), [{ act: 'click', text: 'Add' }]);
+  assert.deepEqual(pick(parseTest('click square 1 (on a board)\nclick "Start" (to begin)\nsee "Score (1)"')), [{ act: 'click', nth: 1, text: '' }, { act: 'click', text: 'Start' }, { act: 'see', text: 'Score (1)' }]);
+  assert.deepEqual(parseTest('1. The calculator must display the number being typed.\n2. The calculator must handle basic arithmetic correctly.'), []);
   assert.equal(keyName('the Enter key'), 'Enter');
   assert.equal(keyName('ArrowUp'), 'ArrowUp');
   assert.equal(keyName('up arrow'), 'ArrowUp');

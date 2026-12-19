@@ -60,7 +60,8 @@ test('the app section only comes when the message is about the app; coding and v
 test('in Coding mode 4.4 learns what the app checks and writes its program\'s own test steps; 2.1 keeps the short lesson', () => {
   const s44 = openSystem({}, { model: '4.4', level: 'medium', mode: 'coding', now });
   // The whole shape of an answer, test first, so a small model sees where the test steps go.
-  assert.match(s44, /answer in this shape: first the test, then the program\.\nOne sentence that says what it is\.\n```test\n3 to 6 steps[^`]+\n```\n```html\n[^`]+\n```\nThen 2 or 3 short points/);
+  assert.match(s44, /answer in this shape: first the test, then the program\.\nOne sentence that says what it is\.\n```test\nclick "…"\nsee "…"\n```\n```html\n[^`]+\n```\nThen 2 or 3 short points/);
+  assert.match(s44, /The test is 3 to 6 steps that check its main feature works: the app plays them/);
   assert.match(s44, /The program passes its test: every button the steps click is there/);
   assert.match(s44, /never with alert\(\), confirm\(\) or prompt\(\)/);
   assert.match(s44, /one <script> at the end of the body/);
@@ -71,7 +72,7 @@ test('in Coding mode 4.4 learns what the app checks and writes its program\'s ow
   // says itself what to send), and not 2.1 or a pro build (which gets WRITE_ASK).
   const c44 = { model: '4.4', level: 'medium', mode: 'coding', now };
   assert.equal(openAsk({}, [{ role: 'user', content: 'make a calculator' }], c44).at(-1).content, `make a calculator\n\n${CODE_ASK_44}`);
-  assert.match(CODE_ASK_44, /first its ```test block, then the whole program in one ```html block/);
+  assert.match(CODE_ASK_44, /first its ```test block, steps like click "…" and see "…", then the whole program in one ```html block/);
   assert.equal(openAsk({}, [{ role: 'user', content: '[Automatic test report from the Amboola app, not typed by the person] …' }], c44).at(-1).content, '[Automatic test report from the Amboola app, not typed by the person] …');
   assert.equal(openAsk({}, [{ role: 'user', content: 'make a calculator' }], { ...c44, model: '2.1' }).at(-1).content, 'make a calculator');
   assert.equal(openAsk({}, [{ role: 'user', content: 'make a calculator' }], { ...c44, level: 'high' }).at(-1).content, 'make a calculator');

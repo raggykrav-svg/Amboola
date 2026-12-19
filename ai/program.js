@@ -135,9 +135,12 @@ export function parseTest(text) {
   const steps = [];
   for (const raw of String(text ?? '').replace(/\r\n?/g, '\n').split('\n')) {
     if (steps.length >= MOST_STEPS) break;
-    const line = raw.replace(/^\s*(?:[-*•]\s*|\d+[.):]\s*|step\s*\d+\s*[.:)-]?\s*)/i, '').trim();
+    // A list's numbers and dashes, and a note in brackets at the end, aren't part of a step.
+    const line = raw.replace(/^\s*(?:[-*•]\s*|\d+[.):]\s*|step\s*\d+\s*[.:)-]?\s*)/i, '').replace(/\s*\([^()"“”]*\)\s*$/, '').trim();
     if (!line || /^(#|\/\/)/.test(line)) continue;
     const quoted = [...line.matchAll(QUOTED)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4]);
+    // The lesson's own placeholder (click "…"), copied as it is, isn't a step.
+    if (quoted.some((q) => /^\s*(?:…|\.{3})\s*$/.test(q))) continue;
     let m;
     if ((m = line.match(/^(?:wait|pause|sleep)\s+(?:for\s+)?(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|secs?|seconds?)?\b/i))) {
       const ms = Number(m[1]) * (/^s/i.test(m[2] || '') || (!m[2] && Number(m[1]) <= 10) ? 1000 : 1);

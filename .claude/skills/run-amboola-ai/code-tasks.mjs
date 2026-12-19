@@ -123,6 +123,12 @@ export function helpers() {
     if (c) { await tap(c); await sleep(200); if (await moving()) return true; }
     return false;
   };
+  // A game's Start (or Play) button, pressed when there is one, as a person would.
+  const begin = async () => {
+    const b = clickables().find((el) => !el.disabled && /\b(start|play|begin|new game)\b/i.test(label(el)));
+    if (b) { await tap(b); await sleep(200); }
+    return Boolean(b);
+  };
   // The biggest set of things that look alike (same tag and classes, about the same size):
   // the cells of a board, or the cards of a game.
   const tiles = (least) => {
@@ -141,7 +147,7 @@ export function helpers() {
   const words = (s) => new Set(String(s).split(/\s+/).filter(Boolean));
   const yes = (why = '') => ({ ok: true, why });
   const no = (why) => ({ ok: false, why });
-  window.__H = { sleep, shown, label, ptr, tap, drag, clickables, leaves, find, exact, click, fields, type, key, page, all, canvas, shot, look, start, plays, tiles, numbers, words, yes, no };
+  window.__H = { sleep, shown, label, ptr, tap, drag, clickables, leaves, find, exact, click, fields, type, key, page, all, canvas, shot, look, start, begin, plays, tiles, numbers, words, yes, no };
 }
 
 const ADD = /^\s*(\+|add\b|add (a |an )?(task|item|todo|to-do|note)|save|create|submit|ok\b|new note|post)/i;
@@ -177,6 +183,7 @@ export const TASKS = [
     id: 'clicker', set: 'tune', ask: 'make a cookie clicker game',
     check: async () => {
       const H = window.__H;
+      await H.begin();
       const before = H.numbers(H.all());
       // The cookie: the biggest thing named or labeled cookie or click, but not a shop's
       // button (buy, upgrade, reset) and not a score (it has numbers).
@@ -332,9 +339,17 @@ export const TASKS = [
     id: 'rps', set: 'held', ask: 'make rock paper scissors where i play against the computer',
     check: async () => {
       const H = window.__H;
-      if (!(await H.click(/rock|🪨|✊/i))) return H.no('no Rock button');
+      const rock = /rock|🪨|✊/i;
+      const said = (before) => H.page() !== before && /\b(win|won|wins|lose|lost|loses|tie|tied|draw|beats)\b/i.test(H.page());
+      if (!H.find(rock)) await H.begin();
+      let before = H.page();
+      if (!(await H.click(rock))) return H.no('no Rock button');
       await H.sleep(400);
-      return /\b(win|won|wins|lose|lost|loses|tie|tied|draw|beats)\b/i.test(H.page()) ? H.yes() : H.no('picking Rock didn\'t say who won');
+      if (said(before)) return H.yes();
+      // A round that needs its Start, Play or Shoot button too.
+      before = H.page();
+      if ((await H.begin()) || (await H.click(/\b(shoot|go|throw|fight)\b/i))) { await H.click(rock); await H.sleep(400); }
+      return said(before) ? H.yes() : H.no('picking Rock didn\'t say who won');
     },
   },
   {
@@ -344,8 +359,14 @@ export const TASKS = [
       if (H.tiles(8).length < 8) await H.click(/\b(start|play|begin|new game)\b/i);
       const cards = H.tiles(8);
       if (cards.length >= 8) {
-        const before = document.body.innerHTML;
+        let before = document.body.innerHTML;
         await H.tap(cards[0]);
+        await H.sleep(300);
+        if (document.body.innerHTML !== before) return H.yes();
+        if (!(await H.begin())) return H.no('clicking a card did nothing');
+        const again = H.tiles(8);
+        before = document.body.innerHTML;
+        if (again[0]) await H.tap(again[0]);
         await H.sleep(300);
         return document.body.innerHTML !== before ? H.yes() : H.no('clicking a card did nothing');
       }
@@ -472,12 +493,17 @@ export const TASKS = [
       if (f.length < 2) return H.no('no boxes for an item and its price');
       const price = f.find((el) => el.type === 'number' || /price|cost|\$|amount/i.test(`${el.placeholder} ${el.id} ${el.name}`)) || f[1];
       const name = f.find((el) => el !== price);
-      await H.type(name, 'Apples');
-      await H.type(price, '2.5');
-      if (!(await H.click(ADD))) await H.key('Enter', 60, price);
-      await H.sleep(200);
+      const add = async (item, cost) => {
+        await H.type(name, item);
+        await H.type(price, cost);
+        if (!(await H.click(ADD))) await H.key('Enter', 60, price);
+        await H.sleep(200);
+      };
+      await add('Apples', '2.5');
       const p = H.page();
-      return /apples/i.test(p) && /2\.50?\b/.test(p) ? H.yes() : H.no('adding Apples at 2.50 didn\'t show it and the total');
+      if (!(/apples/i.test(p) && /2\.50?\b/.test(p))) return H.no('adding Apples at 2.50 didn\'t show it');
+      await add('Bread', '1.5');
+      return /bread/i.test(H.page()) && /(^|[^\d.])4(\.00?)?(?![\d.])/.test(H.page()) ? H.yes() : H.no('adding Bread at 1.50 didn\'t show a total of 4.00');
     },
   },
 ];

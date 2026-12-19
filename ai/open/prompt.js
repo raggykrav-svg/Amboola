@@ -108,7 +108,7 @@ const CODING = `Coding mode:
 // does the wrong thing, so the app plays these steps too and sends back the one that fails.
 // A small model follows an answer's shape best when it sees it whole, so the lesson shows it.
 const RULES = '- Every button and key does its job, and whenever the data changes, the page shows the change. Show messages on the page, never with alert(), confirm() or prompt(): the app\'s preview can\'t show them.';
-const STEP_KINDS = 'One step a line: click "button text", type "text" in "box name", press Enter (or Space, Escape, an arrow key or a letter), wait 500, see "text on the page", see change.';
+const STEP_KINDS = 'One step a line: click "button text", click square 1 (on a board), type "text" in "box name", press Enter, wait 500, see "text on the page", see change.';
 const TEST_STEPS = `- After the program, write a \`\`\`test block with 3 to 6 steps that check its main feature really works. The app plays them on a fresh copy of the page and tells you which step failed. ${STEP_KINDS} For example:
   \`\`\`test
   type "Sam" in "Your name"
@@ -120,13 +120,14 @@ const CODING_44 = `Coding mode:
 - For a web page, app or game, answer in this shape: first the test, then the program.
 One sentence that says what it is.
 \`\`\`test
-3 to 6 steps that check its main feature works
+click "…"
+see "…"
 \`\`\`
 \`\`\`html
 the whole program: HTML, CSS and JavaScript in one file, with no outside files or libraries
 \`\`\`
 Then 2 or 3 short points on how to use it.
-- The test: the app plays the steps on a fresh copy of the page and tells you which one failed. ${STEP_KINDS} For a page that says hello:
+- The test is 3 to 6 steps that check its main feature works: the app plays them on a fresh copy of the page and tells you which one failed. ${STEP_KINDS} For a page that says hello:
 \`\`\`test
 type "Sam" in "Your name"
 click "Say hi"
@@ -139,7 +140,7 @@ ${RULES}
 - For other languages, use a code block named after the language and say briefly how to run it.`;
 // What 4.4 reads last, after the person's message, when it may write a program (not with a
 // report from the app, which says itself what to send).
-export const CODE_ASK_44 = '(If you write or change a program: first its ```test block, then the whole program in one ```html block.)';
+export const CODE_ASK_44 = '(If you write or change a program: first its ```test block, steps like click "…" and see "…", then the whole program in one ```html block.)';
 const APP_REPORT = /^\[Automatic (test report|message|review) from the Amboola app/;
 
 // Amboola 4.4's pro builds (High in Coding mode, and MEGAcode): it plans, writes, tests,
