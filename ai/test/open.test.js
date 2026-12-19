@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { openSystem, openSettings, openHistory, openAsk, fixOpenSelf, openFixed, openPrefix, openLimit, openReading, openWriting, openShare, TIMED_MS, CHARS_PER_TOKEN } from '../open/prompt.js';
 import { sentenceEnds, endTimed, onClock, EXTRA } from '../timed.js';
 import CONFIG from '../config.js';
+import { threadsFor } from '../open/threads.js';
 
 const now = new Date('2026-12-13T18:42:00Z');
 
@@ -240,4 +241,15 @@ test('both engine builds and their licenses are in the repository, and the offli
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   for (const f of ['open/open.js', 'open/worker.js', 'open/prompt.js']) assert.ok(sw.includes(`'${f}'`), `sw.js keeps ${f}`);
   assert.ok(sw.includes(`'${pinned}'`), 'sw.js keeps the same Transformers.js for offline use');
+});
+
+test('on the processor, 2.1 and 4.4 use 4 threads with 4 cores or more, one fewer than the cores below that, and 1 when not isolated', () => {
+  assert.equal(threadsFor(8, false), 1, 'a page that is not cross-origin isolated can use only one');
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 8, 16, 64].map((n) => threadsFor(n, true)), [1, 1, 2, 4, 4, 4, 4, 4, 4]);
+  assert.equal(threadsFor(undefined, true), 1, 'a browser that doesn\'t say how many cores');
+  assert.equal(threadsFor(0, true), 1);
+  // The worker sets the engine to it, and sw.js keeps the file for offline use.
+  const worker = fs.readFileSync(new URL('../open/worker.js', import.meta.url), 'utf8');
+  assert.match(worker, /ort\.env\.wasm\.numThreads = threadsFor\(navigator\.hardwareConcurrency, self\.crossOriginIsolated === true\)/);
+  assert.ok(fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8').includes("'open/threads.js'"), 'sw.js keeps open/threads.js');
 });

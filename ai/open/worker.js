@@ -21,6 +21,7 @@
 // gpu-failed {model} (the page then starts a new worker with ?cpu).
 
 import { onClock, endTimed, mix } from '../timed.js';
+import { threadsFor } from './threads.js';
 
 const VENDOR = new URL('../vendor/', import.meta.url);
 // Transformers.js itself comes from jsDelivr, pinned to this exact version (GitHub's secret
@@ -65,6 +66,8 @@ function tools() {
     const way = await how();
     if (way.device !== 'webgpu') {
       const ort = await import(new URL('onnxruntime/ort.wasm.min.mjs', VENDOR).href);
+      // Several cores when the page is cross-origin isolated (threads.js).
+      ort.env.wasm.numThreads = threadsFor(navigator.hardwareConcurrency, self.crossOriginIsolated === true);
       ort.env.wasm.wasmPaths = {
         mjs: new URL('onnxruntime/ort-wasm-simd-threaded.mjs', VENDOR).href,
         wasm: new URL('onnxruntime/ort-wasm-simd-threaded.wasm', VENDOR).href,

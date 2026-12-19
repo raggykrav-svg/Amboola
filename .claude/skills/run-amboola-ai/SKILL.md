@@ -83,13 +83,13 @@ node .claude/skills/run-amboola-ai/isolation.cjs /tmp/amboola-isolation-shots
 
 A second local server on 127.0.0.1 (another site than the app on localhost) stands in for the sign-in sites and for Wikimedia. It checks that the first visit isn't isolated (the page came before the worker) and that after a reload the page and a worker it starts are (`crossOriginIsolated`, `SharedArrayBuffer`); that both kinds of sign-in pop-up work from both: one that posts its answer to `window.opener` (Google, Apple) and one that comes back to `redirect.html#code=…` whose address the app reads (Microsoft's `loginPopup`); that a picture from the other site loads; and that Coding mode's Run preview shows the demo game (`#run-frame` `#hud`). Without the note, an isolated page can't read the pop-up's address (`SecurityError`), which is why the note exists. `ai/test/sw.test.js` runs `sw.js` itself with stand-ins in Node.
 
-**How fast 2.1 and 4.4 run on the processor** (`speed.cjs`, a few minutes): it runs the app's model worker in a bare page in headless Chromium, with the model cache, and asks one question (60 tokens, temperature 0). The mode is `none` (one core), `dip` (every file isolated) or `dip-page` (only the page, as `sw.js` does it):
+**How fast 2.1 and 4.4 run on the processor** (`speed.cjs`, a few minutes): it runs the app's model worker in a bare page in headless Chromium, with the model cache, and asks one question (60 tokens, temperature 0). The mode is `none` (not isolated: one thread), `dip` (every file isolated) or `dip-page` (only the page, as `sw.js` does it); `threads=N` sets the engine's threads instead of the app's choice (`ai/open/threads.js`) and `dtype=q8` runs other model files (they must be in the cache). It also reports how late the page's own timers ran while the model wrote:
 
 ```bash
 node .claude/skills/run-amboola-ai/speed.cjs dip-page 2.1 /path/to/model-cache
 ```
 
-On the 4-core test computer, 2.1 read at 46 ms a token and wrote at 2.4 s a token with one core, and at 25 ms and 1.35 s isolated (2 cores; same answer, 92 s instead of 173); `dip-page` gives the same as `dip`, so the models' worker is isolated with its page.
+On the 4-core test computer, 2.1's 60-token answer took 173 s with one thread, 88 s with 2, 63 s with 3 and 47 s with 4 (the app's choice there), with the page's timers at most 13 ms late; `dip-page` gives the same as `dip`, so the models' worker is isolated with its page. The 8-bit files (`dtype=q8`, 70% bigger) took 101 s against 92 for the 4-bit ones (2 threads), so the app keeps 4-bit.
 
 **How well 2.1 gets facts right** (`facts-eval.mjs`, in Node, a few minutes to an hour): it asks Amboola 2.1 (or 4.4) the questions in `facts-questions.mjs` with the app's real instructions and scores the answers with a pattern for the right answer and, for some, one for a common wrong answer. It also counts answers with numbers that neither the question nor the facts have (a sign of made-up details).
 
