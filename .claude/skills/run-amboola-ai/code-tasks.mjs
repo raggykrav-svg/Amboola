@@ -168,7 +168,10 @@ export function helpers() {
     t.dispatchEvent(make('keydown'));
     return () => t.dispatchEvent(make('keyup'));
   };
-  const plays3d = async ({ move = 3, jump = false, turn = true } = {}) => {
+  // kind: what the player must be, as the kit made or controls it ('car', 'person' or 'plane'):
+  // a driving game that steers a ball or a person doesn't count. platforms: boxes to jump
+  // between, the nearest within 25 m of where the player starts.
+  const plays3d = async ({ move = 3, jump = false, turn = true, kind = null, platforms = false } = {}) => {
     if (!gl3d()) return no('not a 3D game: no WebGL picture filling the window');
     const g = window.amboolaGame;
     if (!g) return (await plays()) ? yes('3D, without the kit') : no('the 3D game didn\'t move once started');
@@ -176,6 +179,16 @@ export function helpers() {
     if (g.state !== 'playing') return no('pressing Start didn\'t start the game');
     const t = g.target;
     if (!t) return no('nothing to play: no car, person or plane');
+    const is = { car: Boolean(t.userData.drive), person: Boolean(t.userData.walk && t.userData.limbs), plane: Boolean(t.userData.fly) };
+    const what = t.userData.drive ? (t.userData.wheels ? 'a car' : 'something driven') : t.userData.walk ? (t.userData.limbs ? 'a person' : 'something walking') : t.userData.fly ? 'something flying' : 'something';
+    if (kind && !is[kind]) return no(`the player isn't a ${kind}: the controls and camera are on ${what}`);
+    if (kind === 'car' && !t.userData.wheels) return no(`the player isn't a car: the controls and camera are on ${what}`);
+    if (platforms) {
+      const boxes = (g.solids || []).filter((b) => b.visible !== false);
+      const near = Math.min(...boxes.map((b) => Math.hypot(b.position.x - t.position.x, b.position.z - t.position.z)));
+      if (boxes.length < 3) return no(`no platforms to jump between (${boxes.length} boxes)`);
+      if (!(near <= 25)) return no(`the nearest platform is ${near.toFixed(0)} m from the start`);
+    }
     // Held for 1.5 seconds of the game's own time (the kit's clock), so a slow computer that
     // draws few pictures a second gets as long a drive as a fast one.
     const from = t.position.clone();
@@ -570,26 +583,41 @@ export const TASKS = [
   // ---------- realistic 3D games ----------
   {
     id: 'race3d', set: '3d-tune', gl: true, ask: 'make a realistic 3d racing game',
-    check: async () => window.__H.plays3d({ move: 2 }),
+    check: async () => window.__H.plays3d({ move: 2, kind: 'car' }),
   },
   {
     id: 'plane3d', set: '3d-tune', gl: true, ask: 'make a 3d game where you fly a plane through rings',
-    check: async () => window.__H.plays3d({ move: 10 }),
+    check: async () => window.__H.plays3d({ move: 10, kind: 'plane' }),
   },
   {
     id: 'coins3d', set: '3d-tune', gl: true, ask: 'make a 3d game where you walk around and collect coins',
-    check: async () => window.__H.plays3d({ move: 2 }),
+    check: async () => window.__H.plays3d({ move: 2, kind: 'person' }),
   },
   {
     id: 'city3d', set: '3d-held', gl: true, ask: 'make a realistic driving game in a city at night',
-    check: async () => window.__H.plays3d({ move: 2 }),
+    check: async () => window.__H.plays3d({ move: 2, kind: 'car' }),
   },
   {
     id: 'snow3d', set: '3d-held', gl: true, ask: 'make a 3d game where you drive through a snowy forest and avoid the trees',
-    check: async () => window.__H.plays3d({ move: 2 }),
+    check: async () => window.__H.plays3d({ move: 2, kind: 'car' }),
   },
   {
     id: 'parkour3d', set: '3d-held', gl: true, ask: 'make a 3d parkour game where you jump between platforms',
-    check: async () => window.__H.plays3d({ move: 2, jump: true }),
+    check: async () => window.__H.plays3d({ move: 2, jump: true, kind: 'person', platforms: true }),
+  },
+  // ---------- 3d-held2: written after the first 3D games kept back (3d-held) had been scored
+  // and the kit changed for what went wrong in them, so these are the fair test of the kit as
+  // it is now. Kept back like the others: never used to change the kit or the lessons. ----------
+  {
+    id: 'rally3d', set: '3d-held2', gl: true, ask: 'make a 3d desert rally game where you race through checkpoints',
+    check: async () => window.__H.plays3d({ move: 2, kind: 'car' }),
+  },
+  {
+    id: 'stars3d', set: '3d-held2', gl: true, ask: 'make a 3d game where you fly a plane over the mountains and collect stars',
+    check: async () => window.__H.plays3d({ move: 10, kind: 'plane' }),
+  },
+  {
+    id: 'treasure3d', set: '3d-held2', gl: true, ask: 'make a 3d game where you explore a forest on foot and find hidden treasure chests',
+    check: async () => window.__H.plays3d({ move: 2, kind: 'person' }),
   },
 ];

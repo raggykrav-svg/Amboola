@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { openSystem, openSettings, openHistory, openAsk, fixOpenSelf, closeTests, closeProgram, openFixed, openPrefix, openLimit, openReading, openWriting, openShare, openPro, TIMED_MS, CHARS_PER_TOKEN, WRITE_ASK } from '../open/prompt.js';
+import { openSystem, openSettings, openHistory, openAsk, fixOpenSelf, closeTests, closeProgram, fencePage, openFixed, openPrefix, openLimit, openReading, openWriting, openShare, openPro, TIMED_MS, CHARS_PER_TOKEN, WRITE_ASK } from '../open/prompt.js';
 import { parseTest } from '../program.js';
 import { sentenceEnds, endTimed, onClock, EXTRA } from '../timed.js';
 import CONFIG from '../config.js';
@@ -340,5 +340,22 @@ test('a finished answer whose program block never closed is closed after </html>
   ]) assert.equal(closeProgram(same), same);
   // Only a finished answer: while it's still being written, a "</html>" may be in a string.
   assert.equal(fixOpenSelf(said, '4.5'), said);
+  assert.equal(fixOpenSelf(said, '4.5', true), fixed);
+});
+
+test('a finished answer that wrote a whole page with no code block gets its block', () => {
+  // 4.5 once began its answer with <!DOCTYPE html>, so the app found no program.
+  const said = '<!DOCTYPE html>\n<html><body><script>let a = 1;</script></body></html>\n\n**How to use it:**\n1. Press Start.';
+  const fixed = fencePage(said);
+  assert.equal(fixed, '```html\n<!DOCTYPE html>\n<html><body><script>let a = 1;</script></body></html>\n```\n\n**How to use it:**\n1. Press Start.');
+  assert.equal(parseProgramOf(fixed), '<!DOCTYPE html>\n<html><body><script>let a = 1;</script></body></html>');
+  assert.equal(fencePage('A game:\n<html>\n<head></head><body></body>\n</html>'), 'A game:\n\n```html\n<html>\n<head></head><body></body>\n</html>\n```');
+  // Not words about HTML, an answer with code blocks, or a page that never ends.
+  for (const same of [
+    'The <html> tag wraps the page, and </html> ends it.',
+    'Here:\n```html\n<!DOCTYPE html>\n<html></html>\n```',
+    '<!DOCTYPE html>\n<html><body>cut off',
+  ]) assert.equal(fencePage(same), same);
+  assert.equal(fixOpenSelf(said, '4.5'), said, 'only a finished answer');
   assert.equal(fixOpenSelf(said, '4.5', true), fixed);
 });

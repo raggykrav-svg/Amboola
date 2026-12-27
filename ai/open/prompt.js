@@ -394,7 +394,26 @@ export function openHistory(history, budget = 12000) {
 export function fixOpenSelf(text, model, done = false) {
   const fixed = closeTests(String(text || '')
     .replace(/\b(I am|I'm|my name is)\s+(Qwen[\w.-]*|Tongyi Qianwen|a large language model created by Alibaba Cloud)/gi, (all, lead) => `${lead} Amboola ${model}`));
-  return done ? closeProgram(fixed) : fixed;
+  return done ? closeProgram(fencePage(fixed)) : fixed;
+}
+
+// A finished answer that wrote a whole web page with no code block around it (4.5 once
+// began its answer with <!DOCTYPE html>): the page gets its ```html block, so it counts as a
+// program, and the words after it show as words.
+export function fencePage(text) {
+  if (/^ {0,3}(```|~~~)/m.test(text)) return text;
+  const lines = String(text).split('\n');
+  const from = lines.findIndex((l, i) => /^\s*<!doctype html/i.test(l) || (/^\s*<html[\s>]/i.test(l) && /<(head|body|script)[\s>]/i.test(lines.slice(i).join('\n'))));
+  if (from < 0) return text;
+  let to = -1;
+  for (let i = lines.length - 1; i >= from; i--) if (/<\/html\s*>/i.test(lines[i])) { to = i; break; }
+  if (to < 0) return text;
+  const at = lines[to].search(/<\/html\s*>/i);
+  const end = at + lines[to].slice(at).indexOf('>') + 1;
+  const before = lines.slice(0, from).join('\n').trimEnd();
+  const page = [...lines.slice(from, to), lines[to].slice(0, end)].join('\n');
+  const after = [lines[to].slice(end), ...lines.slice(to + 1)].join('\n').trim();
+  return [before && `${before}\n`, '```html', page, '```', after && `\n${after}`].filter(Boolean).join('\n');
 }
 
 // A finished answer whose ```html block never closed, with words after the program's

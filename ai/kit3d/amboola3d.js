@@ -185,6 +185,7 @@ export class Game {
     this.roads = []; // road centre lines, for "on the road"
     this.bursts = [];
     this.target = null; // what the camera and the sun's shadows follow
+    this.controlled = null; // the player: the one thing the keys control, the first given to drive, walk or fly
     this.clock = new THREE.Clock();
     window.amboolaGame = this; // for the console, and the app's checks
 
@@ -787,8 +788,16 @@ export class Game {
   // at speed, grip that lets go a little in hard turns (Space: handbrake, to drift), slower off the
   // road, and bumps into trees, rocks, buildings and boxes. top: top speed in km/h.
   // drive, walk and fly control the thing they're given (or a new car, person or plane), and return it.
+  // A game has one player: the first thing given to one of them. Later calls are left out (a
+  // second player would move with the same keys, and the camera would follow it instead).
+  takes(thing, how) {
+    if (!this.controlled) { this.controlled = thing; return true; }
+    console.warn(`Amboola's 3D kit: game.${how}() was left out, because the keys already control the player (the first thing given to drive, walk or fly).`);
+    return false;
+  }
   drive(car, { top = 220, accel = 9, grip = 7 } = {}) {
     if (!car?.isObject3D) car = this.car();
+    if (!this.takes(car, 'drive')) return car;
     const d = { speed: 0, steer: 0, heading: car.rotation.y, vel: new THREE.Vector3(), crashed: 0 };
     car.userData.drive = d;
     const max = top / 3.6;
@@ -887,6 +896,7 @@ export class Game {
   // jumps. It stands on boxes (platforms) and falls off their edges; onFall runs below fallY.
   walk(person, { speed = 5, jump = 7.5, fallY = -20, onFall = null } = {}) {
     if (!person?.isObject3D) person = this.player();
+    if (!this.takes(person, 'walk')) return person;
     const w = { vy: 0, onGround: true, heading: person.rotation.y, phase: 0 };
     person.userData.walk = w;
     this.target = person;
@@ -963,6 +973,7 @@ export class Game {
   // faster. Touching the ground runs onCrash (or ends the game).
   fly(plane, { speed = 45, onCrash = null } = {}) {
     if (!plane?.isObject3D) plane = this.plane();
+    if (!this.takes(plane, 'fly')) return plane;
     const f = { pitch: 0, roll: 0, yaw: plane.rotation.y, speed };
     plane.userData.fly = f;
     this.target = plane;
