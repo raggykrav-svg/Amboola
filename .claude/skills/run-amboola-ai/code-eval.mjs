@@ -21,6 +21,7 @@
 // such as the live version checked out with `git worktree add`, to compare with it.
 // TJS_DIR is a folder where `npm install @huggingface/transformers@4.3.2` was run; the model
 // downloads to TJS_DIR/cache the first time (about 1.4 GB for 4.4, 3.1 GB for 4.5).
+// Run it as `node --expose-gc code-eval.mjs …` for 4.5: see "Memory" below.
 // Programs that import Amboola's 3D kit or Three.js get them as Run gives them (kit3d/), and
 // the browser has a software graphics chip for WebGL.
 import { createRequire } from 'node:module';
@@ -110,7 +111,14 @@ if (!REPLAY) {
   t.env.cacheDir = `${TJS}/cache/`;
   const repo = REPOS[MODEL];
   tok = await t.AutoTokenizer.from_pretrained(repo);
-  model = await t.AutoModelForCausalLM.from_pretrained(repo, { dtype: 'q4', device: 'cpu' });
+  // Memory: the CPU runtime's memory pool keeps the most it ever held and grows in big steps,
+  // and the model's memory of the answer so far is copied out at every word. With 4.5 that
+  // passed this machine's 14 GB on a long answer and the process was killed. Without the pool
+  // each step gives its memory back, and gc() below (with --expose-gc) frees the old copies
+  // soon; the numbers the model works out are the same, it's only a little slower.
+  model = await t.AutoModelForCausalLM.from_pretrained(repo, {
+    dtype: 'q4', device: 'cpu', session_options: { enableCpuMemArena: false },
+  });
   globalThis.TextStreamer = t.TextStreamer;
   globalThis.InterruptableStoppingCriteria = t.InterruptableStoppingCriteria;
 }
@@ -147,7 +155,11 @@ async function write(messages, settings) {
         text += clean;
         if (guard?.see(text, clean)) copying.interrupt();
       },
-      token_callback_function: () => { n += 1; if (n % 500 === 0) process.stderr.write(`  …${n} tokens, ${Math.round((performance.now() - started) / 1000)} s\n`); },
+      token_callback_function: () => {
+        n += 1;
+        if (n % 32 === 0) globalThis.gc?.();
+        if (n % 500 === 0) process.stderr.write(`  …${n} tokens, ${Math.round((performance.now() - started) / 1000)} s\n`);
+      },
     });
     const out = await model.generate({
       ...inputs,
