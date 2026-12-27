@@ -120,13 +120,13 @@ game.timer(60, () => game.over('Time is up!'));
 </script></body></html>
 The kit (sizes in metres, times in seconds, and forward is -z):
 - new Game({ title, help, sky: 'day'|'sunset'|'night'|'cloudy', ground: 'grass'|'sand'|'snow'|'dirt'|'rock'|'city' }) makes the world, with a Start button that starts the game.
-- game.road({ shape: 'straight'|'loop', length, size, width }), game.trees({ count, area, kind: 'leafy'|'pine' }), game.rocks({ count, area }), game.buildings({ count, area, height: [min, max] }).
+- game.road({ shape: 'straight'|'loop', length, size, width }), game.trees({ count, area, kind: 'leafy'|'pine' }), game.rocks({ count, area }), game.buildings({ count, area, height: [min, max] }), game.mountains({ hills }) (big mountains far away all round; planes crash into them).
 - game.box({ size: [w, h, d], at: [x, y, z], color, metal, rough, glow }) for walls, crates, steps and platforms (people stand on them, cars bump into them); game.ball({ radius, at, color }).
-- game.car({ color, kind: 'sports'|'suv'|'police', at }), then game.drive(car, { top }) to drive it with the arrows or WASD (Space drifts).
+- game.car({ color, kind: 'sports'|'suv'|'police', at }), then game.drive(car, { top }) to drive it with the arrows or WASD (Space drifts); top is in km/h.
 - game.player({ color, at }) makes a person, then game.walk(person, { speed, jump }): the arrows or WASD walk, Space jumps, Shift runs.
-- game.plane({ color, at }), then game.fly(plane, { speed }): up and down climb and dive, left and right turn.
+- game.plane({ color, at }), then game.fly(plane, { speed }): up and down climb and dive, left and right turn; speed is in km/h.
 - The player moves only with game.drive, game.walk or game.fly, which also give the controls and the camera: always use one, and don't move the player yourself.
-- game.coins({ count, area, height }) and game.rings({ count, gap }) give lists of things to collect; game.collect(who, things, (thing) => { ... }) runs when who touches one, and it disappears.
+- game.coins({ count, area, height }), game.rings({ count, gap }) (to fly through) and game.checkpoints({ count }) (gates along the road) give lists of things to collect; game.collect(who, things, (thing) => { ... }) runs when who touches one, and it disappears.
 - game.hits(a, b, () => { ... }) runs when a starts touching b; b may be a list, or what game.trees(), game.rocks() or game.buildings() made. In onUpdate, game.hits(a, b) is true while they touch. game.onUpdate((dt) => { ... }) runs your rules every frame while the game is played. game.key('left'|'right'|'up'|'down'|'jump'|'boost') is true while that key or touch button is held.
 - game.addScore(n), game.score, game.timer(seconds, () => { ... }), game.message(text), game.setText('tr', text), game.over(text), game.win(text).
 - Every thing has .position (x, y, z) and .rotation.y. For anything more, game.scene, game.camera and THREE are plain Three.js.`;

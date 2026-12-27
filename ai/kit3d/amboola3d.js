@@ -1,7 +1,7 @@
 // Amboola's 3D kit: realistic-looking 3D games in a few lines (Three.js r169, in ../vendor/three).
 // Amboola 4.5 writes its 3D games with it: the kit does the hard parts that make a game look
 // real (a sky with a sun, light and soft shadows, reflections, fog, textured ground and roads,
-// a detailed car, a person, a plane, trees and buildings), and the game's own code says what
+// a detailed car, a person, a plane, trees, buildings and mountains), and the game's own code says what
 // happens. Every program that imports it gets an import map from the app (app.js: importMapFor),
 // so 'three' and 'amboola3d' are the app's own copies, in Run, in the test and in a download.
 //
@@ -150,7 +150,17 @@ canvas.a3d{display:block;width:100vw;height:100vh}
 `;
 // Other words for the skies and grounds ('sunny' is 'day', 'desert' is 'sand').
 const SKY_WORDS = { day: /sun(ny)?|clear|blue|noon|morning|bright|summer/, sunset: /sunrise|dusk|dawn|evening|golden|orange/, night: /dark|moon|stars?|midnight/, cloudy: /cloud|overcast|grey|gray|rain|storm|fog/ };
-const GROUND_WORDS = { sand: /desert|beach|dune/, snow: /ice|icy|winter|frozen/, dirt: /mud|earth|soil|track/, rock: /stone|mountain|cliff|moon|mars/, city: /road|street|asphalt|concrete|town|urban/, grass: /field|meadow|forest|park|green|hill/ };
+const GROUND_WORDS = { sand: /desert|beach|dune|canyon/, snow: /ice|icy|winter|frozen/, dirt: /mud|earth|soil|track/, rock: /stone|mountain|cliff|moon|mars/, city: /road|street|asphalt|concrete|town|urban/, grass: /field|meadow|forest|park|green|hill/ };
+// One mountain's height (metres) at x, z, the same shape as its mesh: a peak with ridges and
+// an uneven foot. m: { x, z, r (how far its foot reaches), h (how high), s (6 random numbers) }.
+function mountainHeight(m, x, z) {
+  const u = (x - m.x) / m.r, v = (z - m.z) / m.r;
+  const a = Math.atan2(v, u);
+  const base = 1 - Math.hypot(u, v) * (1 + 0.12 * Math.sin(3 * a + m.s[0]) + 0.06 * Math.sin(5 * a + m.s[1]));
+  if (base <= 0) return 0;
+  const ridges = 0.1 * Math.sin(u * 7 + m.s[2]) * Math.sin(v * 6 + m.s[3]) + 0.05 * Math.sin(u * 15 + v * 11 + m.s[4]);
+  return Math.max(0, base ** 1.6 + ridges * base) * m.h;
+}
 function nameOf(word, names, words, fallback) {
   const w = String(word ?? '').toLowerCase().trim();
   if (Object.hasOwn(names, w)) return w;
@@ -181,7 +191,7 @@ export class Game {
     this.spinners = []; // coins and rings that turn
     this.solids = []; // boxes a person can stand on and bump into
     this.obstacles = []; // { x, z, r, h }: trees, buildings, rocks a car bumps into
-    this.made = { trees: [], rocks: [], buildings: [], boxes: [], coins: [], rings: [] }; // for hits(car, game.rocks)
+    this.made = { trees: [], rocks: [], buildings: [], boxes: [], coins: [], rings: [], checkpoints: [], mountains: [] }; // for hits(car, game.rocks)
     this.roads = []; // road centre lines, for "on the road"
     this.bursts = [];
     this.target = null; // what the camera and the sun's shadows follow
@@ -212,6 +222,11 @@ export class Game {
     this.baseFov = 60;
     this.makeSky();
     this.makeGround();
+    // Mountains all round when the game asks for them: mountains: true, or a ground, sky or
+    // title that says mountains (or hills).
+    const says = `${opts.ground || ''} ${opts.sky || ''} ${opts.title || ''}`;
+    const high = /mountain|alp|peak|summit|valley|canyon/i.test(says);
+    if (this.opts.mountains ?? (high || /hill/i.test(says))) this.mountains({ hills: !high && /hill/i.test(says) });
     this.makeScreens();
 
     // Bloom (things that glow) at night, where lights matter most.
@@ -377,6 +392,17 @@ export class Game {
     this.screen = null;
     this.startSound();
     for (const fn of this.starts || []) fn();
+    this.controlFirst();
+  }
+  // A game that made a car, a person or a plane but never gave it the keys (drive, walk or fly):
+  // the kit does, at Start. Not when the game's own rules read the keys: it may move it itself.
+  controlFirst() {
+    const t = this.target;
+    if (this.controlled || !t || this.updates.some((fn) => /\.key\s*\(/.test(String(fn)))) return;
+    const how = t.userData.wheels ? 'drive' : t.userData.limbs ? 'walk' : t.userData.prop ? 'fly' : null;
+    if (!how) return;
+    console.warn(`Amboola's 3D kit: the game never called game.${how}(), so the kit did, to give the player the keys.`);
+    this[how](t);
   }
   start() { this.play(); }
   onStart(fn) { (this.starts ||= []).push(fn); }
@@ -509,6 +535,7 @@ export class Game {
     this.scene.add(road);
     const info = { length: total, width, points: centre, closed, mesh: road };
     this.roads.push(info);
+    this.clearWay();
     return info;
   }
   // How far (metres) a point is from the middle of the nearest road (Infinity with no road).
@@ -529,7 +556,7 @@ export class Game {
     for (let k = 0; k < 40; k++) {
       const p = new THREE.Vector3(rand(-area / 2, area / 2), 0, rand(-area / 2, area / 2));
       const roadW = this.roads[0]?.width || 0;
-      if (this.roadDistance(p) > roadW / 2 + clear && p.length() > 15) return p;
+      if (this.roadDistance(p) > roadW / 2 + clear && p.length() > 15 && !this.heightAt(p.x, p.z)) return p;
     }
     return new THREE.Vector3(rand(-area / 2, area / 2), 0, rand(-area / 2, area / 2));
   }
@@ -696,7 +723,149 @@ export class Game {
       list.push(r);
     }
     this.made.rings.push(...list);
+    this.clearWay();
     return list;
+  }
+
+  // Checkpoints: glowing gates to drive through, along the road in order (or straight ahead,
+  // with no road). A list, like coins: game.collect(car, gates, (gate) => { ... }).
+  checkpoints({ count = 10, color = '#35d0ff' } = {}) {
+    count = Math.max(1, Math.min(count, 60));
+    const road = this.roads[0];
+    const width = road?.width || 14;
+    const glow = new THREE.MeshStandardMaterial({ color: colorOf(color), emissive: colorOf(color), emissiveIntensity: 1.4, roughness: 0.4 });
+    const post = new THREE.MeshStandardMaterial({ color: '#d8d8d8', metalness: 0.8, roughness: 0.3 });
+    // Where along the road: points at even steps of its length (a loop's last one near the start).
+    const along = (k) => {
+      if (!road) return { at: new THREE.Vector3(Math.sin(k * 1.7) * 6, 0, -(k + 1) * 90), dir: new THREE.Vector3(0, 0, -1) };
+      const pts = road.points;
+      const steps = [0];
+      for (let i = 1; i < pts.length; i++) steps.push(steps[i - 1] + pts[i].distanceTo(pts[i - 1]));
+      const want = ((k + 1) / (count + 1)) * steps.at(-1);
+      let i = steps.findIndex((d) => d >= want);
+      i = Math.max(1, i < 0 ? pts.length - 1 : i);
+      const t = (want - steps[i - 1]) / Math.max(0.001, steps[i] - steps[i - 1]);
+      return { at: pts[i - 1].clone().lerp(pts[i], t).setY(0), dir: pts[i].clone().sub(pts[i - 1]).setY(0).normalize() };
+    };
+    const list = [];
+    for (let k = 0; k < count; k++) {
+      const { at, dir } = along(k);
+      const gate = new THREE.Group();
+      const half = width / 2 + 1;
+      for (const x of [-half, half]) {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 6, 12), post);
+        p.position.set(x, 3, 0);
+        p.castShadow = true;
+        gate.add(p);
+      }
+      const banner = new THREE.Mesh(new THREE.BoxGeometry(half * 2 + 0.6, 1.1, 0.3), glow);
+      banner.position.y = 6;
+      banner.castShadow = true;
+      gate.add(banner);
+      gate.position.copy(at);
+      gate.rotation.y = Math.atan2(-dir.x, -dir.z);
+      gate.userData.radius = width / 2 + 2;
+      this.scene.add(gate);
+      list.push(gate);
+    }
+    this.made.checkpoints.push(...list);
+    return list;
+  }
+
+  // ---------- Mountains ----------
+  // Big mountains far away all round, in the haze: rock with snow on top (red rock in a desert,
+  // all snow on snow), or green hills with hills: true. Cars and people stop at their feet, and
+  // a plane that touches one crashes. They keep out of the way of roads and rings.
+  mountains({ count = 16, distance = [550, 1100], height = null, hills = false, snow = null } = {}) {
+    for (const m of [...this.made.mountains]) this.dropMountain(m);
+    count = Math.max(0, Math.min(count, 40));
+    height ||= hills ? [35, 110] : [150, 380];
+    const ground = this.opts.ground;
+    const looks = hills ? { low: '#3f6b24', high: '#6f9a43', snow: false }
+      : ground === 'sand' ? { low: '#b5784a', high: '#94532f', snow: false }
+      : ground === 'snow' ? { low: '#7a7e85', high: '#6a6d73', snow: 0.25 }
+      : { low: ground === 'grass' ? '#556a3c' : '#6b6760', high: '#8a847b', snow: 0.6 };
+    if (snow === false) looks.snow = false;
+    else if (snow === true && !looks.snow) looks.snow = 0.6;
+    const low = colorOf(looks.low), high = colorOf(looks.high), white = colorOf('#f3f6f9');
+    // Rock grain, the same light-and-dark noise as the ground's, over the colors below.
+    const grain = noiseTexture('#a9a9a9', '#ffffff', { seed: 11, grids: [8, 16, 32, 64] });
+    grain.repeat.set(6, 6);
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, roughness: 0.95, metalness: 0 });
+    // Soft noise from a few waves at odd angles (no stripes).
+    const soft = (x, z, k) => (Math.sin(x * 0.021 + z * 0.013 + k) + Math.sin(x * -0.017 + z * 0.029 + 2 * k) + Math.sin(x * 0.047 - z * 0.039 + 3 * k)) / 3;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + rand(-0.12, 0.12);
+      const d = rand(distance[0], distance[1]);
+      // Its foot never comes near the start: no wider than about half its distance.
+      const r = Math.min(rand(height[0], height[1]) * rand(1.8, 2.6), d * 0.55);
+      const m = { x: Math.cos(a) * d, z: Math.sin(a) * d, h: Math.min(rand(height[0], height[1]), r / 1.7), r, s: Array.from({ length: 6 }, () => rand(0, 6.28)) };
+      if (!this.outOfTheWay(m)) continue;
+      const n = 72, span = 1.3;
+      const geo = new THREE.PlaneGeometry(m.r * span * 2, m.r * span * 2, n, n);
+      geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position;
+      for (let k = 0; k < pos.count; k++) {
+        const y = mountainHeight(m, pos.getX(k) + m.x, pos.getZ(k) + m.z);
+        pos.setY(k, y > 0 ? y : -4); // the flat part round it stays under the ground
+      }
+      geo.computeVertexNormals();
+      const normal = geo.attributes.normal;
+      const colors = new Float32Array(pos.count * 3);
+      const c = new THREE.Color();
+      for (let k = 0; k < pos.count; k++) {
+        const x = pos.getX(k), z = pos.getZ(k);
+        const t = Math.max(0, pos.getY(k)) / m.h;
+        const flat = normal.getY(k); // 1 on flat land, less on steep rock
+        const wobble = 0.08 * soft(x, z, m.s[5]);
+        // Low and gentle: the low color (grass or sand); high or steep: bare rock.
+        c.copy(low).lerp(high, Math.min(1, Math.max(0, t * 1.5 + (0.85 - flat) * 1.5 + wobble)));
+        // Snow where it's high and not too steep to hold it.
+        if (looks.snow !== false) {
+          const cover = (t - looks.snow - wobble) * 6 + (flat - 0.6) * 2.5;
+          if (cover > 0) c.lerp(white, Math.min(1, cover));
+        }
+        const shade = 0.9 + 0.08 * soft(x * 2.3, z * 2.3, m.s[4]);
+        colors.set([c.r * shade, c.g * shade, c.b * shade], k * 3);
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(m.x, 0, m.z);
+      mesh.userData.mountain = m;
+      this.scene.add(mesh);
+      m.mesh = mesh;
+      this.made.mountains.push(m);
+    }
+    return this.made.mountains.map((m) => m.mesh);
+  }
+  // Is a mountain on a road, or in the way of rings to fly through?
+  inTheWay(m) {
+    const reach = m.r * 1.3;
+    if (this.roads.length && this.roadDistance(m) < reach + (this.roads[0].width || 14)) return true;
+    return this.made.rings.some((r) => Math.hypot(r.position.x - m.x, r.position.z - m.z) < reach + 20);
+  }
+  // Out of the way of roads and rings, farther off if need be; false if it can't be.
+  outOfTheWay(m) {
+    const x = m.x, z = m.z;
+    for (const k of [1, 1.6, 2.3]) {
+      m.x = x * k; m.z = z * k;
+      if (!this.inTheWay(m)) { m.mesh?.position.set(m.x, 0, m.z); return true; }
+    }
+    return false;
+  }
+  clearWay() { for (const m of [...this.made.mountains]) if (this.inTheWay(m) && !this.outOfTheWay(m)) this.dropMountain(m); }
+  dropMountain(m) {
+    this.scene.remove(m.mesh);
+    m.mesh.geometry.dispose();
+    this.made.mountains.splice(this.made.mountains.indexOf(m), 1);
+  }
+  // How high the land is at x, z: 0, or a mountain's slope.
+  heightAt(x, z) {
+    let best = 0;
+    for (const m of this.made.mountains) {
+      if (Math.abs(x - m.x) < m.r * 1.3 && Math.abs(z - m.z) < m.r * 1.3) best = Math.max(best, mountainHeight(m, x, z));
+    }
+    return best;
   }
 
   // ---------- A car ----------
@@ -824,8 +993,21 @@ export class Game {
       side.multiplyScalar(Math.exp(-g * dt));
       const nf = new THREE.Vector3(-Math.sin(d.heading), 0, -Math.cos(d.heading));
       d.vel.copy(nf.multiplyScalar(along)).add(side);
+      const was = car.position.clone();
       car.position.addScaledVector(d.vel, dt);
-      // Bumps.
+      // Bumps: a mountain's foot (it can still drive off a slope it was put on), then trees,
+      // rocks, buildings and boxes.
+      const up = this.made.mountains.length ? this.heightAt(car.position.x, car.position.z) : 0;
+      if (up > 1.5 && up > this.heightAt(was.x, was.z)) {
+        car.position.x = was.x;
+        car.position.z = was.z;
+        if (d.vel.length() > 6 && this.time - d.crashed > 0.6) {
+          d.crashed = this.time;
+          this.burst(car.position.clone().setY(0.8), '#ffd38a');
+          for (const fn of this.crashes || []) fn(d.vel.length() * 3.6);
+        }
+        d.vel.multiplyScalar(-0.25);
+      }
       for (const o of this.obstacles) {
         const dx = car.position.x - o.x, dz = car.position.z - o.z;
         const dist = Math.hypot(dx, dz);
@@ -913,7 +1095,9 @@ export class Game {
         const bb = new THREE.Box3().setFromObject(b);
         return next.x > bb.min.x - 0.3 && next.x < bb.max.x + 0.3 && next.z > bb.min.z - 0.3 && next.z < bb.max.z + 0.3 && feet < bb.max.y - 0.35 && feet + 1.7 > bb.min.y;
       });
-      if (!blocked) person.position.x = next.x, person.position.z = next.z;
+      const rise = this.made.mountains.length ? this.heightAt(next.x, next.z) : 0;
+      const steep = rise > 1 && rise > this.heightAt(person.position.x, person.position.z);
+      if (!blocked && !steep) person.position.x = next.x, person.position.z = next.z;
       if (this.key('jump') && w.onGround) { w.vy = jump; w.onGround = false; this.beep(520, 0.08); }
       w.vy -= 20 * dt;
       person.position.y += w.vy * dt;
@@ -970,8 +1154,10 @@ export class Game {
     return p;
   }
   // Fly a plane: always forward; up and down pitch, left and right bank and turn; Shift goes
-  // faster. Touching the ground runs onCrash (or ends the game).
-  fly(plane, { speed = 45, onCrash = null } = {}) {
+  // faster. speed: km/h, like drive's top. Touching the ground or a mountain runs onCrash (or
+  // ends the game).
+  fly(plane, { speed = 160, onCrash = null } = {}) {
+    speed = Math.max(40, Math.min(+speed || 160, 1200)) / 3.6;
     if (!plane?.isObject3D) plane = this.plane();
     if (!this.takes(plane, 'fly')) return plane;
     const f = { pitch: 0, roll: 0, yaw: plane.rotation.y, speed };
@@ -991,8 +1177,9 @@ export class Game {
       if (plane.userData.prop) plane.userData.prop.rotation.z += dt * 40;
       this.setText('br', `${Math.round(f.speed * 3.6)} km/h · ${Math.round(plane.position.y)} m`);
       this.engine?.frequency.setTargetAtTime(60 + f.speed, this.audio.currentTime, 0.1);
-      if (plane.position.y < 1) {
-        plane.position.y = 1;
+      const floor = this.made.mountains.length ? this.heightAt(plane.position.x, plane.position.z) : 0;
+      if (plane.position.y < floor + 1) {
+        plane.position.y = floor + 1;
         this.burst(plane.position.clone(), '#ff8a3d');
         onCrash ? onCrash() : this.over('You crashed!');
       }
@@ -1087,6 +1274,11 @@ export class Game {
       return out.set(+p.x || 0, +p.y || 0, +p.z || 0);
     };
     const pa = at(a, new THREE.Vector3());
+    const hill = b.userData?.mountain || (Array.isArray(b.s) ? b : null);
+    if (hill) { // a mountain: under its slope
+      const feet = pa.y - (thing(a) ? a.userData.middle || 0 : 0);
+      return mountainHeight(hill, pa.x, pa.z) > feet - 0.5 - extra ? b : null;
+    }
     if (!thing(b) && typeof b.r === 'number') { // a tree, rock, building or box: { x, z, r, h }
       const feet = pa.y - (thing(a) ? a.userData.middle || 0 : 0);
       const near = Math.hypot(pa.x - b.x, pa.z - b.z) < b.r + Math.max(0.8, r(a) * 0.7) + extra;

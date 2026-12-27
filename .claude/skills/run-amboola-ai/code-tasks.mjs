@@ -620,4 +620,19 @@ export const TASKS = [
     id: 'treasure3d', set: '3d-held2', gl: true, ask: 'make a 3d game where you explore a forest on foot and find hidden treasure chests',
     check: async () => window.__H.plays3d({ move: 2, kind: 'person' }),
   },
+  // ---------- 3d-held3: written after 3d-held2 had been scored and the kit changed for it
+  // (mountains, checkpoints, fly in km/h, the keys for a player the game forgot), so these
+  // are the fair test of the kit and the lesson as they are now. Never used to change them. ----------
+  {
+    id: 'fuel3d', set: '3d-held3', gl: true, ask: 'make a realistic 3d game where you drive through the mountains and collect fuel cans',
+    check: async () => window.__H.plays3d({ move: 2, kind: 'car' }),
+  },
+  {
+    id: 'pilot3d', set: '3d-held3', gl: true, ask: 'make a 3d game where you fly a plane over a city at night and fly through rings',
+    check: async () => window.__H.plays3d({ move: 10, kind: 'plane' }),
+  },
+  {
+    id: 'runner3d', set: '3d-held3', gl: true, ask: 'make a 3d game where you run around a city and collect coins before the time runs out',
+    check: async () => window.__H.plays3d({ move: 2, kind: 'person' }),
+  },
 ];
