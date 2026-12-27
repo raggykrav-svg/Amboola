@@ -1,4 +1,4 @@
-// Amboola 2.1 and 4.4 at work, in a background thread so the page never freezes.
+// Amboola 2.1, 4.4 and 4.5 at work, in a background thread so the page never freezes.
 // They are free open models (Qwen3.5, by Alibaba's Qwen team) that Amboola runs right
 // on the device with Transformers.js: on the graphics chip (WebGPU) when the device
 // has one the browser can use, else on the processor (WebAssembly). The model files
@@ -21,11 +21,18 @@
 // its first lines, and an answer that ends after its test steps gets its program's block
 // opened, so it goes on to the program (answerGuard in ./repeats.js).
 //
-// Messages in: load {model, repo}, warm {model, repo, prefix}, ask {job, model, messages,
-// prefix, limitMs, maxTokens, think, sampling}, stop {job}, forget {model}. Messages out:
-// device, progress, ready, speed {model, read, write}, thinking, text, rewind {job, text}
-// (the answer so far is now just text: it went back, or the guard changed its end), done,
-// error, and gpu-failed {model} (the page then starts a new worker with ?cpu).
+// Amboola 4.5 (gpu: true in its messages) runs only on the graphics chip: on the processor
+// the browser runs out of memory for it, so there it says it needs one instead of trying.
+// It's big (about 3 GB), so it's never on the chip together with another model: getting it
+// ready lets go of the others (once they're not answering), and getting another ready lets
+// go of it.
+//
+// Messages in: load {model, repo, gpu}, warm {model, repo, prefix, gpu}, ask {job, model,
+// messages, prefix, limitMs, maxTokens, think, sampling, gpu}, stop {job}, forget {model}.
+// Messages out: device, progress, ready, speed {model, read, write}, thinking, text, rewind
+// {job, text} (the answer so far is now just text: it went back, or the guard changed its
+// end), done, error, gone {model} (let go of, to make room), and gpu-failed {model} (the page
+// then starts a new worker with ?cpu).
 
 import { onClock, endTimed, mix } from '../timed.js';
 import { threadsFor } from './threads.js';
@@ -40,6 +47,8 @@ export const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/trans
 const CPU_ONLY = new URL(self.location.href).searchParams.has('cpu');
 
 const models = new Map(); // model id → Promise<{ tok, model, device, dtype }>
+const gpuOnly = new Set(); // models that run only on the graphics chip (4.5)
+let working = null; // the model reading or writing now (one at a time)
 const queue = []; // asks wait here: one answer is written at a time
 let busy = false;
 const stops = new Map(); // job → InterruptableStoppingCriteria
@@ -100,7 +109,30 @@ function tools() {
 // engine use what it has: the processor.
 const deviceOption = (way) => (way.device === 'webgpu' ? 'webgpu' : 'auto');
 
+// What Amboola says when it can't run a model that needs the graphics chip here.
+const NO_GPU = (id) => `Amboola ${id} needs a graphics chip that this browser can use (WebGPU), and it can't use one here. Amboola 4.4 works on this device, or try Chrome or Edge on a computer.`;
+const GPU_TOO_SMALL = (id) => `Amboola ${id} couldn't start on this device's graphics chip: it may not have enough memory for it (it needs about 3 GB). Amboola 4.4 works here.`;
+
+// Lets go of a model: its weights on the chip, and what it read and measured.
+async function forget(id) {
+  const m = models.get(id);
+  models.delete(id);
+  prefixes.delete(id);
+  speeds.delete(id);
+  try { (await m?.catch(() => null))?.model?.dispose?.(); } catch { /* already gone */ }
+}
+// Room on the chip for `id`: a model that needs the graphics chip is never kept there with
+// another one. A model that's answering now is let go of later (when id answers).
+function makeRoom(id) {
+  for (const other of [...models.keys()]) {
+    if (other === id || other === working || !(gpuOnly.has(id) || gpuOnly.has(other))) continue;
+    forget(other);
+    postMessage({ type: 'gone', model: other });
+  }
+}
+
 function load(id, repo) {
+  if (!models.has(id)) makeRoom(id);
   if (!models.has(id)) {
     const p = (async () => {
       const files = {};
@@ -111,6 +143,7 @@ function load(id, repo) {
         postMessage({ type: 'progress', model: id, loaded: parts.reduce((n, f) => n + f[0], 0), total: parts.reduce((n, f) => n + f[1], 0) });
       };
       const way = await how();
+      if (gpuOnly.has(id) && way.device !== 'webgpu') throw new Error(NO_GPU(id)); // before any download
       postMessage({ type: 'device', model: id, ...way });
       const { AutoTokenizer, AutoModelForCausalLM } = await tools();
       const tok = await AutoTokenizer.from_pretrained(repo, { progress_callback });
@@ -129,6 +162,7 @@ function load(id, repo) {
         return { tok, model, ...way };
       } catch (e) {
         if (way.device !== 'webgpu') throw e;
+        if (gpuOnly.has(id)) throw new Error(GPU_TOO_SMALL(id)); // the processor can't take it either
         // The graphics chip couldn't take it (not enough memory, say): the processor can,
         // with the processor build of the engine, in a new worker.
         console.warn(`Amboola ${id}: WebGPU didn't work, so it runs on the processor.`, e);
@@ -230,6 +264,8 @@ async function inputsFor(m, id, text, prefix) {
 // Gets a model ready for the first question before it comes: reads the start of its
 // instructions, and measures how fast it reads and writes on this device.
 async function warm({ model: id, repo, prefix }) {
+  // Getting ready ahead never lets go of another model: only a question does.
+  if (!models.has(id) && [...models.keys()].some((o) => o !== id && (gpuOnly.has(id) || gpuOnly.has(o)))) return;
   const m = await load(id, repo);
   if (!prefix || noPrefix.has(id)) return;
   const start = `<|im_start|>system\n${prefix}`;
@@ -266,6 +302,7 @@ const END = /<\|im_end\|>|<\|endoftext\|>/g;
 // limitMs: the answer ends within this many ms of the start, at the end of a sentence
 // (Fast and Medium on 4.4); 0 for no limit.
 async function answer({ job, model: id, repo, messages, prefix = '', limitMs = 0, maxTokens = 1024, think = 0, sampling = {}, thinkSampling = sampling }) {
+  makeRoom(id);
   const m = await load(id, repo);
   if (m.device !== 'webgpu' || limitMs) think = 0; // on the processor, thinking would take minutes
   const { InterruptableStoppingCriteria } = await tools();
@@ -397,6 +434,7 @@ async function next() {
   const msg = queue.shift();
   if (!msg) return;
   busy = true;
+  working = msg.model;
   try {
     if (msg.type === 'warm') await warm(msg);
     else await answer(msg);
@@ -404,12 +442,14 @@ async function next() {
     if (msg.type === 'ask') postMessage({ type: 'error', job: msg.job, message: String(e?.message || e) });
   } finally {
     busy = false;
+    working = null;
     next();
   }
 }
 
 self.onmessage = async (e) => {
   const msg = e.data || {};
+  if (msg.gpu && msg.model) gpuOnly.add(msg.model);
   if (msg.type === 'load') {
     load(msg.model, msg.repo).catch(() => {});
   } else if (msg.type === 'warm') {
@@ -429,10 +469,6 @@ self.onmessage = async (e) => {
       postMessage({ type: 'done', job: msg.job, text: '', tokens: 0, ms: 0, stopped: true });
     } else stops.get(msg.job)?.interrupt();
   } else if (msg.type === 'forget') {
-    const m = models.get(msg.model);
-    models.delete(msg.model);
-    prefixes.delete(msg.model);
-    speeds.delete(msg.model);
-    try { (await m)?.model?.dispose?.(); } catch { /* already gone */ }
+    await forget(msg.model);
   }
 };

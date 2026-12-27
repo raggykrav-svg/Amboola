@@ -22,17 +22,32 @@ export default {
 
   // The models people pick with the button under the message box. Double-clicking
   // a model shows its levels.
-  // Amboola 2.1 and 4.4 (open): free open models that run right on the person's device
+  // Amboola 2.1, 4.4 and 4.5 (open): free open models that run right on the person's device
   // (open/), so they need no key and no server, are free, don't count toward the usage
   // limits and work offline once downloaded. They are Qwen3.5 (Alibaba's Qwen team,
   // Apache 2.0), downloaded from Hugging Face the first time. size: about how many MB.
+  // gpu: it runs only on a graphics chip (WebGPU): on the processor the browser runs out of
+  // memory for it.
   models: [
+    {
+      id: '4.5',
+      name: 'Amboola 4.5',
+      open: { repo: 'onnx-community/Qwen3.5-4B-ONNX', base: 'Qwen3.5 4B', gpu: true },
+      size: 2900,
+      blurb: "The strongest on your device. Makes realistic 3D games with Amboola's 3D kit. Needs a computer with a graphics chip.",
+      levelBlurbs: {
+        fast: 'Short answers, and small programs, written straight away.',
+        medium: "The normal one. Realistic 3D games (racing, flying, walking around a world) and apps, written and tested in a few minutes.",
+        high: 'Coding mode: pro builds that plan, write, test, fix and review a 3D game or an app, in about 15 minutes. Chats: it thinks first.',
+        megacode: 'Pro builds of whole realistic 3D games and apps: planned, written, tested, fixed and reviewed, in about 15 minutes.',
+      },
+    },
     {
       id: '4.4',
       name: 'Amboola 4.4',
       open: { repo: 'onnx-community/Qwen3.5-2B-ONNX', base: 'Qwen3.5 2B' },
       size: 1400,
-      blurb: 'Smartest on your device, and its best coder. For hard questions and big projects. Best on a computer.',
+      blurb: 'Smart, and a strong coder. For hard questions and big projects. Works without a graphics chip too.',
       levelBlurbs: {
         fast: 'Chat answers in about 1 second with a graphics chip: a sentence or two. Without one, a short sentence in a few seconds.',
         medium: 'Chat answers in about 2 seconds with a graphics chip: a short paragraph. Without one, a short sentence in a few seconds.',

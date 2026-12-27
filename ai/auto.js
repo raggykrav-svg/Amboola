@@ -1,8 +1,9 @@
 // Amboola AI: Auto, the third choice on the model button. For each message it
-// picks the model (Amboola 2.1 or 4.4) and how hard it thinks (Fast, Medium or High).
+// picks the model (Amboola 2.1, 4.4 or 4.5) and how hard it thinks (Fast, Medium or High).
 //
 // A hello, a thank-you or asking to see a real picture is picked here at once
-// (quickPick). For everything else a quick AI reads the message and picks (pickPrompt,
+// (quickPick), and so is a realistic 3D game in Coding mode, or a change to one: Amboola
+// 4.5 makes those, with Amboola's 3D kit (the app picks 4.4 while 4.5 isn't on the device). For everything else a quick AI reads the message and picks (pickPrompt,
 // then readPick on its answer): the server asks Amboola 2.1's model, and inside Claude
 // the app asks Claude's quick model. When that can't answer, guessPick picks from the
 // words of the message.
@@ -52,6 +53,7 @@ function squeeze(text) {
 const head = (text, max) => (text.length > max ? `${text.slice(0, max).trimEnd()}… [${(text.length - max).toLocaleString('en-US')} more characters]` : text);
 const tail = (text, max) => (text.length > max ? `…${text.slice(-max).trimStart()}` : text);
 const PROGRAM_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*(html?|edit)\b|<!doctype html/im;
+const KIT3D_RE = /\bfrom\s*['"]amboola3d['"]/;
 
 // What the picker reads from a chat: messages are { role, content } (the newest one
 // is the person's), mode is 'chat' or 'coding', and voice is true when they spoke the
@@ -73,6 +75,8 @@ export function pickInput(messages, mode, { voice = false } = {}) {
     before: before === null ? '' : head(squeeze(before), 300),
     reply: reply === null ? '' : tail(squeeze(reply), 400),
     program: list.some((m) => PROGRAM_RE.test(m.content)),
+    // The chat's program is a 3D game made with Amboola's 3D kit.
+    kit3d: list.some((m) => m.role === 'assistant' && KIT3D_RE.test(m.content)),
     voice: voice === true,
   };
 }
@@ -101,11 +105,15 @@ const QUICK = [
 export function quickPick(input) {
   if (input?.mode !== 'coding' && pictureAsk(input?.text)) return pick('2.1', 'fast', 'a picture from the web');
   const words = plain(input?.text);
+  if (input?.mode === 'coding' && GAME3D_RE.test(words)) return pick('4.5', 'medium', 'a realistic 3D game');
+  if (input?.mode === 'coding' && input.kit3d) return pick('4.5', 'medium', 'a change to the 3D game');
   if (!words || words.split(' ').length > 8) return null;
   for (const [re, why] of QUICK) if (re.test(words)) return pick('2.1', 'fast', why);
   return null;
 }
 
+// A 3D or realistic game: "a realistic racing game", "3d flying game", "a game in 3D".
+const GAME3D_RE = /\b(3d|3 d|three d|realistic|real looking|lifelike|open world|first person|third person)\b.{0,60}\b(game|games|racer|racing|driving|drive|flying|flight|plane|car|simulator|sim|parkour|platformer|shooter|world|city)\b|\b(game|racing|driving|flying|flight|simulator|parkour|platformer)\b.{0,40}\b(in 3d|in 3 d|3d|realistic)\b/;
 const BUILD_RE = /\b(build|make|create|write|code|program|develop|design|generate)\b[\s\S]{0,80}\b(game|app|apps|website|site|page|program|tool|simulator|platformer|shooter|racer|racing|dashboard|calculator|quiz|editor|player|clone)\b/;
 const HARD_RE = /\b(prove|proof|derive|derivation|step by step|in detail|detailed|in depth|deep dive|analy[sz]e|analysis|compare|comparison|essay|research|strategy|business plan|calculate|solve|equation|integral|derivative|theorem|algorithm|optimi[sz]e|complexity|debug|pros and cons|trade ?offs?)\b/;
 const PICTURE_RE = /\b(draw|drawing|picture|image|logo|poster|wallpaper|sticker|illustrat\w*|paint|sketch|icon)\b/;

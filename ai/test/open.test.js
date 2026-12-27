@@ -1,26 +1,36 @@
-// Amboola 2.1 and 4.4 (open/): free open models that run on the device. What they read
+// Amboola 2.1, 4.4 and 4.5 (open/): free open models that run on the device. What they read
 // before they answer (their teaching), how long they may write, how the chat is fitted
 // in, and the model list that puts them on the device and Claude as the extra.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { openSystem, openSettings, openHistory, openAsk, fixOpenSelf, closeTests, openFixed, openPrefix, openLimit, openReading, openWriting, openShare, TIMED_MS, CHARS_PER_TOKEN, WRITE_ASK } from '../open/prompt.js';
+import { openSystem, openSettings, openHistory, openAsk, fixOpenSelf, closeTests, closeProgram, openFixed, openPrefix, openLimit, openReading, openWriting, openShare, openPro, TIMED_MS, CHARS_PER_TOKEN, WRITE_ASK } from '../open/prompt.js';
 import { parseTest } from '../program.js';
 import { sentenceEnds, endTimed, onClock, EXTRA } from '../timed.js';
 import CONFIG from '../config.js';
 import { threadsFor } from '../open/threads.js';
+import { programHistory } from '../program.js';
+
+const parseProgramOf = (text) => programHistory([{ role: 'assistant', text }]).current;
 
 const now = new Date('2026-12-13T18:42:00Z');
 
-test('the models: 2.1 and 4.4 are open models on the device, 1.3 and 1.5 are trained from zero, Claude is the extra', () => {
+test('the models: 2.1, 4.4 and 4.5 are open models on the device, 1.3 and 1.5 are trained from zero, Claude is the extra', () => {
   const byId = Object.fromEntries(CONFIG.models.map((m) => [m.id, m]));
   assert.equal(CONFIG.defaultModel, '2.1');
   assert.equal(byId['2.1'].open.repo, 'onnx-community/Qwen3.5-0.8B-Text-ONNX');
   assert.equal(byId['4.4'].open.repo, 'onnx-community/Qwen3.5-2B-ONNX');
+  // 4.5, the strongest, first in the list: it runs only on a graphics chip, and says so.
+  assert.equal(CONFIG.models[0].id, '4.5');
+  assert.equal(byId['4.5'].open.repo, 'onnx-community/Qwen3.5-4B-ONNX');
+  assert.equal(byId['4.5'].open.gpu, true);
+  assert.ok(!byId['4.4'].open.gpu && !byId['2.1'].open.gpu);
+  assert.match(byId['4.5'].blurb, /graphics chip/);
+  assert.ok(byId['4.5'].size > byId['4.4'].size);
   assert.match(byId['2.1'].open.base, /^Qwen3\.5/);
   assert.ok(byId['1.3'].own && byId['1.5'].own);
   assert.ok(byId.claude.cloud && !byId.claude.open && !byId.claude.own);
-  for (const id of ['2.1', '4.4', '1.3', '1.5']) assert.ok(!byId[id].cloud, `${id} runs on the device`);
+  for (const id of ['2.1', '4.4', '4.5', '1.3', '1.5']) assert.ok(!byId[id].cloud, `${id} runs on the device`);
 });
 
 test('the teaching says who it is honestly: Amboola, built on Qwen3.5 by Alibaba\'s Qwen team', () => {
@@ -73,6 +83,34 @@ test('in Coding mode 4.4 has the short lesson on Fast and Medium, like 2.1, and 
   assert.match(pro, /Coding mode \(pro build\)/);
   assert.doesNotMatch(pro, /```test/);
   assert.equal(WRITE_ASK, 'Good plan. Now write the whole program in one ```html block, with every feature in the plan.');
+});
+
+test('4.5 is built on Qwen3.5 4B, and in Coding mode it also learns Amboola\'s 3D kit, for realistic 3D games', () => {
+  const s45 = openSystem({ name: 'Sam' }, { model: '4.5', level: 'medium', mode: 'coding', now });
+  assert.match(s45, /^You are Amboola 4\.5, the AI assistant/);
+  assert.match(s45, /built on Qwen3\.5 4B, a free open model from Alibaba's Qwen team/);
+  assert.match(s45, /Realistic 3D games: .*use Amboola's 3D kit/);
+  assert.match(s45, /import \{ Game, THREE \} from 'amboola3d';/);
+  assert.match(s45, /with no outside files or libraries \(only Amboola's 3D kit, below\)/);
+  // The rest of its lesson is 4.4's.
+  const s44 = openSystem({ name: 'Sam' }, { model: '4.4', level: 'medium', mode: 'coding', now });
+  assert.doesNotMatch(s44, /amboola3d|3D kit/);
+  assert.ok(s45.includes('- To change a program, or to fix the errors the app\'s test found, write the whole new program again'));
+  // Its pro build (High in Coding mode, and MEGAcode) has the kit too.
+  assert.ok(openPro({ model: '4.5', level: 'high', mode: 'coding' }) && openPro({ model: '4.5', level: 'megacode' }));
+  assert.ok(!openPro({ model: '4.5', level: 'medium', mode: 'coding' }));
+  const pro = openSystem({}, { model: '4.5', level: 'high', mode: 'coding', now });
+  assert.match(pro, /Coding mode \(pro build\)/);
+  assert.match(pro, /- A 2D game draws on one <canvas>/);
+  assert.match(pro, /Realistic 3D games:/);
+  // Chats don't have it, and aren't on a clock: 4.5 takes the time a good answer needs.
+  assert.doesNotMatch(openSystem({}, { model: '4.5', level: 'medium', mode: 'chat', now }), /3D kit/);
+  assert.equal(openLimit({ model: '4.5', level: 'fast', mode: 'chat' }), 0);
+  assert.equal(openSettings({ model: '4.5', level: 'medium' }).limitMs, 0);
+  // It may write longer programs than 4.4, and thinks longer at High.
+  assert.ok(openSettings({ model: '4.5', level: 'medium', mode: 'coding' }).maxTokens > openSettings({ model: '4.4', level: 'medium', mode: 'coding' }).maxTokens);
+  assert.ok(openSettings({ model: '4.5', level: 'high' }).think > openSettings({ model: '4.4', level: 'high' }).think);
+  assert.match(openSystem({}, { model: '4.5', level: 'medium', ask: 'what does amboola 4.5 need?', now }), /Amboola 4\.5 \(the strongest, for realistic 3D games; it needs a graphics chip\)/);
 });
 
 test('the first part of the teaching stays the same from question to question, so the worker reads it once', () => {
@@ -283,4 +321,24 @@ test('a test block the model didn\'t close before its program is closed there, s
   assert.equal(closeTests(fine), fine, 'other blocks are left as they are');
   assert.equal(closeTests('```test\nclick "Go"\n```h'), '```test\nclick "Go"\n```\n```h', 'while it is written too');
   assert.equal(parseTest(fixed.match(/```test\n([\s\S]*?)```/)[1]).length, 2);
+});
+
+test('a finished answer whose program block never closed is closed after </html>, when words follow', () => {
+  // 4.5 once went from </html> straight to its explanation, so the app found no program.
+  const said = 'Here is the fixed program:\n\n```html\n<!DOCTYPE html>\n<html><body><p>Hi</p></body></html>\n**What was wrong:** the car hit nothing.';
+  const fixed = closeProgram(said);
+  assert.equal(fixed, 'Here is the fixed program:\n\n```html\n<!DOCTYPE html>\n<html><body><p>Hi</p></body></html>\n```\n\n**What was wrong:** the car hit nothing.');
+  assert.equal(parseProgramOf(fixed), '<!DOCTYPE html>\n<html><body><p>Hi</p></body></html>');
+  assert.equal(closeProgram('```html\n<html></html>**Why:** it broke.'), '```html\n<html></html>\n```\n\n**Why:** it broke.');
+  // Not when the block is closed, nothing follows, or what follows is more of the program.
+  for (const same of [
+    '```html\n<html></html>\n```\nDone.',
+    '```html\n<html><body></body></html>\n',
+    '```html\n<html><body>\n<script>w.write("</html>");</script>\n',
+    '```html\n<script>w.write("</html>");\nlet a = 1;\n',
+    '```js\nconst s = "</html>";\nSome words.',
+  ]) assert.equal(closeProgram(same), same);
+  // Only a finished answer: while it's still being written, a "</html>" may be in a string.
+  assert.equal(fixOpenSelf(said, '4.5'), said);
+  assert.equal(fixOpenSelf(said, '4.5', true), fixed);
 });

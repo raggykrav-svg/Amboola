@@ -1,7 +1,7 @@
-// Asks Amboola 4.4 (or 2.1) for programs in Coding mode, in Node, with the app's real
+// Asks Amboola 4.4 (or 2.1 or 4.5) for programs in Coding mode, in Node, with the app's real
 // instructions, then tests each one the way the app does and checks that it really works.
 //
-//   TJS_DIR=<folder> node code-eval.mjs [--model 4.4] [--level medium] [--set tune|held|all]
+//   TJS_DIR=<folder> node code-eval.mjs [--model 4.4|4.5|2.1] [--level medium] [--set tune|held|all|3d]
 //     [--only todo,calc] [--fix 2] [--seed 1] [--out rows.jsonl] [--replay rows.jsonl]
 //     [--from rows.jsonl] [--app folder]
 //
@@ -20,7 +20,9 @@
 // replies and writes only the fixes. --app tests another copy of the app's folder (ai/),
 // such as the live version checked out with `git worktree add`, to compare with it.
 // TJS_DIR is a folder where `npm install @huggingface/transformers@4.3.2` was run; the model
-// downloads to TJS_DIR/cache the first time (about 1.4 GB for 4.4).
+// downloads to TJS_DIR/cache the first time (about 1.4 GB for 4.4, 3.1 GB for 4.5).
+// Programs that import Amboola's 3D kit or Three.js get them as Run gives them (kit3d/), and
+// the browser has a software graphics chip for WebGL.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
@@ -34,7 +36,8 @@ const opt = (name, fallback) => {
   if (i < 0) return fallback;
   return args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true;
 };
-const MODEL = opt('model', '4.4') === '2.1' ? '2.1' : '4.4';
+const MODEL = ['2.1', '4.5'].includes(opt('model', '4.4')) ? opt('model') : '4.4';
+const REPOS = { '2.1': 'onnx-community/Qwen3.5-0.8B-Text-ONNX', '4.4': 'onnx-community/Qwen3.5-2B-ONNX', '4.5': 'onnx-community/Qwen3.5-4B-ONNX' };
 const LEVEL = opt('level', 'medium');
 const SET = opt('set', 'tune');
 const ONLY = opt('only', '') ? String(opt('only')).split(',') : null;
@@ -54,6 +57,10 @@ const { guardLoops } = await import(new URL('loopguard.js', APP).href);
 const { plural, NOT_APPLIED } = await import(new URL('markdown.js', APP).href);
 // The guard against copying itself (open/repeats.js), when this copy of the app has it.
 const repeats = await import(new URL('open/repeats.js', APP).href).catch(() => null);
+// Amboola's 3D kit and Three.js, which Run gives the programs that import them
+// (kit3d/imports.js), when this copy of the app has them: read from the disk here.
+const kit3d = await import(new URL('kit3d/imports.js', APP).href).catch(() => null);
+if (kit3d) await kit3d.prepare3d((path) => readFile(new URL(path, APP), 'utf8'));
 
 // The app's test, read from app.js, so this always tests the way the app does now.
 const appSrc = await readFile(new URL('app.js', APP), 'utf8');
@@ -64,18 +71,19 @@ const grab = (start, end = '\n}\n', otherwise = null) => {
   if (j < 0) throw new Error(`app.js has no ${start.trim()}`);
   return appSrc.slice(i, j + end.length);
 };
-const testing = new Function('guardLoops', 'plural', 'NOT_APPLIED', 'REVIEW_ASK', [
+const testing = new Function('guardLoops', 'plural', 'NOT_APPLIED', 'REVIEW_ASK', 'withImports', 'fileName', [
   grab('const PROBE = String.raw`', "`.replace(/\\n/g, '');\n"),
   grab('const probeScript = ', ';\n'),
   grab('const RUN_SHIM = ', '";\n'),
   grab('const HARMLESS = ', ';\n'),
   grab('function cleanErrors('),
   grab('function runDoc('),
+  grab('function atHead(', '\n}\n', ''),
   grab('function reportText('),
   grab('const stepsMs = ', ';\n', 'const stepsMs = () => 0;'),
   grab('const stepProblem = ', ';\n', "const stepProblem = () => '';"),
   'return { probeScript, cleanErrors, runDoc, reportText, stepsMs, stepProblem };',
-].join('\n'))(guardLoops, plural, NOT_APPLIED, prompt.REVIEW_ASK);
+].join('\n'))(guardLoops, plural, NOT_APPLIED, prompt.REVIEW_ASK, kit3d?.withImports || (() => null), kit3d?.fileName || String);
 
 // The same dice every run: Math.random (which the sampler uses) from a seed.
 let rngState = 1;
@@ -100,7 +108,7 @@ if (!REPLAY) {
   if (!TJS) throw new Error('Set TJS_DIR to a folder with @huggingface/transformers installed.');
   const t = await import(pathToFileURL(createRequire(`${TJS}/`).resolve('@huggingface/transformers')).href);
   t.env.cacheDir = `${TJS}/cache/`;
-  const repo = MODEL === '4.4' ? 'onnx-community/Qwen3.5-2B-ONNX' : 'onnx-community/Qwen3.5-0.8B-Text-ONNX';
+  const repo = REPOS[MODEL];
   tok = await t.AutoTokenizer.from_pretrained(repo);
   model = await t.AutoModelForCausalLM.from_pretrained(repo, { dtype: 'q4', device: 'cpu' });
   globalThis.TextStreamer = t.TextStreamer;
@@ -172,7 +180,7 @@ async function write(messages, settings) {
     partPrompt = `${start}${text}`;
   }
   return {
-    reply: prompt.fixOpenSelf(text.trim(), MODEL),
+    reply: prompt.fixOpenSelf(text.trim(), MODEL, true),
     tokens: n,
     cut: guard?.stuck ? repeats.openFence(text) !== null : room <= 0 && !ended,
     s: Math.round((performance.now() - started) / 100) / 10,
@@ -231,7 +239,9 @@ async function ask(msgs, { plan = null } = {}) {
 // ---------- Playing programs in Chromium ----------
 const { chromium } = createRequire(import.meta.url)('playwright');
 let browser = null;
-const browserUp = async () => { if (!browser) browser = await chromium.launch(); return browser; };
+// With a software graphics chip (SwiftShader), so 3D games get WebGL.
+const GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const browserUp = async () => { if (!browser) browser = await chromium.launch({ args: GL }); return browser; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const within = (p, ms, fallback) => Promise.race([p, sleep(ms).then(() => fallback)]);
 const HOST = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#222">
@@ -240,7 +250,10 @@ const HOST = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body styl
 
 // Opens a program in a frame with the probe; test: the probe plays it (the app's test), or
 // plays the program's own test steps.
-async function openProgram(code, { test, width, height, steps = null }) {
+// gl: WebGL keeps its picture after each frame, so a check can look at a 3D game (only in
+// the checks; the app's test sees the page as it is).
+const KEEP_PICTURE = '<script>(()=>{const g=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,o){if(/webgl/.test(String(t))){o=Object.assign({},o,{preserveDrawingBuffer:true});}return g.call(this,t,o);};})();</script>';
+async function openProgram(code, { test, width, height, steps = null, gl = false }) {
   const b = await browserUp();
   const context = await b.newContext({ viewport: { width: width + 40, height: height + 40 } });
   await context.route(/^https?:/, (route) => route.abort()); // offline: no outside files
@@ -259,7 +272,7 @@ async function openProgram(code, { test, width, height, steps = null }) {
   });
   await page.setContent(HOST);
   await page.$eval('#f', (f, [w, h, doc]) => { f.style.width = `${w}px`; f.style.height = `${h}px`; f.srcdoc = doc; },
-    [width, height, testing.runDoc(code, testing.probeScript(token, test, steps))]);
+    [width, height, testing.runDoc(code, testing.probeScript(token, test, steps) + (gl ? KEEP_PICTURE : ''))]);
   const close = async () => {
     const ok = await within(context.close().then(() => true), 8000, false);
     if (!ok) { await within(browser.close(), 8000); browser = null; } // a frozen page: start again
@@ -302,10 +315,10 @@ async function appTest(code, steps = []) {
 
 // The task's check, on a fresh copy of the program (no test taps first).
 async function works(code, task) {
-  const { page, job, close } = await openProgram(code, { test: false, width: 900, height: 600 });
+  const { page, job, close } = await openProgram(code, { test: false, width: 900, height: 600, gl: task.gl });
   const started = Date.now();
-  while (!job.loaded && Date.now() - started < 6000) await sleep(100);
-  await sleep(600);
+  while (!job.loaded && Date.now() - started < (task.gl ? 15000 : 6000)) await sleep(100);
+  await sleep(task.gl ? 1500 : 600);
   let result;
   try {
     const frame = page.frames().find((f) => f !== page.mainFrame());
@@ -350,7 +363,7 @@ for (const task of list) {
       w = old?.steps?.[n];
       if (!w) break;
       // Tidied as this copy of the app tidies an answer (it may tidy more than the one that wrote it).
-      w = { ...w, reply: prompt.fixOpenSelf(w.reply, MODEL) };
+      w = { ...w, reply: prompt.fixOpenSelf(w.reply, MODEL, true) };
       if (n === 0) plan = old.plan || '';
     } else {
       seedFor(SEED, task.id, n);

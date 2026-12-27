@@ -5,6 +5,9 @@
 // (the item shows in the list, 7 + 8 = shows 15, the game moves once started), not for
 // one way of writing it.
 // 'tune' tasks may be read while changing the lessons; 'held' ones are kept for the score.
+// '3d-tune' and '3d-held' are realistic 3D games (Amboola 4.5's kind, made with Amboola's 3D
+// kit): their checks need WebGL (the eval gives the browser a software graphics chip), and see
+// that the game is 3D and that what's played moves when it's driven, walked or flown.
 
 // Put into the page once, before a check: window.__H.
 export function helpers() {
@@ -66,7 +69,8 @@ export function helpers() {
   };
   const KC = { Enter: 13, ' ': 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
   const KN = { Enter: 'Enter', ' ': 'Space', ArrowLeft: 'ArrowLeft', ArrowUp: 'ArrowUp', ArrowRight: 'ArrowRight', ArrowDown: 'ArrowDown' };
-  const key = async (k, ms = 100, el = null) => {
+  // until: hold the key until it says so, for at most ms.
+  const key = async (k, ms = 100, el = null, until = null) => {
     const t = el || document.activeElement || document.body;
     const make = (kind) => {
       const ev = new KeyboardEvent(kind, { key: k, code: KN[k] || `Key${k.toUpperCase()}`, bubbles: true, cancelable: true, composed: true, view: window });
@@ -76,7 +80,7 @@ export function helpers() {
     };
     t.dispatchEvent(make('keydown'));
     if (k.length === 1 || k === 'Enter') t.dispatchEvent(make('keypress'));
-    await sleep(ms);
+    if (until) { const end = Date.now() + ms; while (!until() && Date.now() < end) await sleep(30); } else await sleep(ms);
     t.dispatchEvent(make('keyup'));
     await sleep(40);
   };
@@ -149,7 +153,64 @@ export function helpers() {
   const no = (why) => ({ ok: false, why });
   // The button that adds or saves something (the checks run in the page, so it's here).
   const ADD = /^\s*(\+|add\b|add (a |an )?(task|item|todo|to-do|note)|save|create|submit|ok\b|new note|post)/i;
-  window.__H = { sleep, shown, label, ptr, tap, drag, clickables, leaves, find, exact, click, fields, type, key, page, all, canvas, shot, look, start, begin, plays, tiles, numbers, words, yes, no, ADD };
+  // A 3D game: a WebGL canvas that fills most of the window, started, and (with Amboola's 3D
+  // kit, which puts the game in window.amboolaGame) what's played moves when the up arrow is
+  // held, or jumps with Space. Without the kit, the picture must change once started.
+  const gl3d = () => {
+    const c = canvas();
+    if (!c || c.clientWidth * c.clientHeight < innerWidth * innerHeight * 0.5) return null;
+    try { return c.getContext('webgl2') || c.getContext('webgl') ? c : null; } catch (e) { return null; }
+  };
+  // Two keys at once: the first held down while key() presses the second.
+  const holding = (k) => {
+    const t = document.activeElement || document.body;
+    const make = (kind) => new KeyboardEvent(kind, { key: k, code: KN[k] || `Key${k.toUpperCase()}`, bubbles: true, cancelable: true, composed: true, view: window });
+    t.dispatchEvent(make('keydown'));
+    return () => t.dispatchEvent(make('keyup'));
+  };
+  const plays3d = async ({ move = 3, jump = false, turn = true } = {}) => {
+    if (!gl3d()) return no('not a 3D game: no WebGL picture filling the window');
+    const g = window.amboolaGame;
+    if (!g) return (await plays()) ? yes('3D, without the kit') : no('the 3D game didn\'t move once started');
+    if (!(await begin())) { await key('Enter'); await sleep(200); }
+    if (g.state !== 'playing') return no('pressing Start didn\'t start the game');
+    const t = g.target;
+    if (!t) return no('nothing to play: no car, person or plane');
+    // Held for 1.5 seconds of the game's own time (the kit's clock), so a slow computer that
+    // draws few pictures a second gets as long a drive as a fast one.
+    const from = t.position.clone();
+    const t0 = g.time;
+    await key('ArrowUp', 20000, null, () => g.time - t0 >= 1.5);
+    const moved = t.position.distanceTo(from);
+    if (!(moved >= move)) return no(`holding the up arrow moved it ${moved.toFixed(1)} m`);
+    // Steering: left (with up held, as a car turns only while it moves) for 1 second of game time.
+    if (turn) {
+      const yaw = () => { const v = t.getWorldDirection(new t.position.constructor()); return Math.atan2(v.x, v.z); };
+      const y0 = yaw();
+      const letGo = holding('ArrowUp');
+      const t3 = g.time;
+      await key('ArrowLeft', 20000, null, () => g.time - t3 >= 1);
+      letGo();
+      await sleep(40);
+      let d = Math.abs(yaw() - y0);
+      if (d > Math.PI) d = 2 * Math.PI - d;
+      if (!(d >= 0.15)) return no(`holding the left arrow didn't turn it (${(d * 180 / Math.PI).toFixed(0)}°)`);
+    }
+    if (jump) {
+      const y0 = t.position.y;
+      let top = y0;
+      const watch = setInterval(() => { top = Math.max(top, t.position.y); }, 30);
+      const t1 = g.time;
+      await key(' ', 4000, null, () => g.time - t1 >= 0.15);
+      const t2 = g.time;
+      const end = Date.now() + 10000;
+      while (g.time - t2 < 0.5 && Date.now() < end) await sleep(30);
+      clearInterval(watch);
+      if (!(top > y0 + 0.5)) return no('Space didn\'t jump');
+    }
+    return g.state === 'over' ? no(`it ended at once: ${document.querySelector('.a3d-screen h1')?.textContent || ''}`) : yes(`moved ${moved.toFixed(0)} m`);
+  };
+  window.__H = { sleep, shown, label, ptr, tap, drag, clickables, leaves, find, exact, click, fields, type, key, page, all, canvas, shot, look, start, begin, plays, tiles, numbers, words, yes, no, ADD, gl3d, plays3d };
 }
 
 export const TASKS = [
@@ -505,5 +566,30 @@ export const TASKS = [
       await add('Bread', '1.5');
       return /bread/i.test(H.page()) && /(^|[^\d.])4(\.00?)?(?![\d.])/.test(H.page()) ? H.yes() : H.no('adding Bread at 1.50 didn\'t show a total of 4.00');
     },
+  },
+  // ---------- realistic 3D games ----------
+  {
+    id: 'race3d', set: '3d-tune', gl: true, ask: 'make a realistic 3d racing game',
+    check: async () => window.__H.plays3d({ move: 2 }),
+  },
+  {
+    id: 'plane3d', set: '3d-tune', gl: true, ask: 'make a 3d game where you fly a plane through rings',
+    check: async () => window.__H.plays3d({ move: 10 }),
+  },
+  {
+    id: 'coins3d', set: '3d-tune', gl: true, ask: 'make a 3d game where you walk around and collect coins',
+    check: async () => window.__H.plays3d({ move: 2 }),
+  },
+  {
+    id: 'city3d', set: '3d-held', gl: true, ask: 'make a realistic driving game in a city at night',
+    check: async () => window.__H.plays3d({ move: 2 }),
+  },
+  {
+    id: 'snow3d', set: '3d-held', gl: true, ask: 'make a 3d game where you drive through a snowy forest and avoid the trees',
+    check: async () => window.__H.plays3d({ move: 2 }),
+  },
+  {
+    id: 'parkour3d', set: '3d-held', gl: true, ask: 'make a 3d parkour game where you jump between platforms',
+    check: async () => window.__H.plays3d({ move: 2, jump: true }),
   },
 ];

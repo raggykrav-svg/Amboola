@@ -63,7 +63,8 @@ test('Auto never picks MEGAcode', () => {
     const text = Array.from({ length: 1 + (i % 9) }, (_, k) => words[(i * 7 + k * 3) % words.length]).join(' ');
     for (const mode of ['chat', 'coding']) {
       const p = guessPick(one(text, mode));
-      assert.ok(AUTO_MODELS.includes(p.model) && AUTO_LEVELS.includes(p.level), text);
+      // 4.5 only from the words of a realistic 3D game (quickPick), never from the quick AI.
+      assert.ok([...AUTO_MODELS, '4.5'].includes(p.model) && AUTO_LEVELS.includes(p.level), text);
     }
   }
   assert.deepEqual(PICK_SCHEMA.properties.level.enum, ['fast', 'medium', 'high']);
@@ -110,4 +111,22 @@ test('a spoken message leans toward Fast, but a hard one still gets High', () =>
   assert.match(prompt, /Mode: Chat\nSpoken: yes, with the voice assistant/);
   assert.match(prompt, /pick "fast" whenever it will still give a good answer/);
   assert.doesNotMatch(pickPrompt(one('Help me plan my week')), /Spoken|voice assistant/);
+});
+
+test('a realistic 3D game in Coding mode is picked at once: Amboola 4.5, and so is a change to one', () => {
+  const coding = (text, before = []) => quickPick(pickInput([...before, { role: 'user', content: text }], 'coding'));
+  for (const ask of ['make a realistic 3d racing game', 'make a 3D game where you fly a plane through rings', 'can you make a racing game in 3D', 'build a realistic driving game in a city at night', 'make an open world game']) {
+    assert.deepEqual(coding(ask), { model: '4.5', level: 'medium', why: 'a realistic 3D game' }, ask);
+  }
+  // Not a 3D game, or not Coding mode: the usual picks.
+  assert.equal(coding('make a racing game'), null);
+  assert.equal(coding('what is 3d printing?'), null);
+  assert.equal(quickPick(pickInput([{ role: 'user', content: 'make a realistic 3d racing game' }], 'chat')), null);
+  // A change to a game made with Amboola's 3D kit goes to 4.5 too, which knows the kit.
+  const kitGame = [{ role: 'user', content: 'make a car game' }, { role: 'assistant', content: "Here it is.\n```html\n<script type=\"module\">import { Game } from 'amboola3d';</script>\n```" }];
+  assert.deepEqual(coding('make the car faster', kitGame), { model: '4.5', level: 'medium', why: 'a change to the 3D game' });
+  const plainGame = [{ role: 'user', content: 'make a car game' }, { role: 'assistant', content: '```html\n<canvas></canvas>\n```' }];
+  assert.equal(coding('make the car faster', plainGame), null);
+  // The quick AI never picks 4.5: only these words do (and the app picks 4.4 while 4.5 isn't on the device).
+  assert.ok(!AUTO_MODELS.includes('4.5'));
 });

@@ -1,6 +1,6 @@
-// What Amboola 2.1 and 4.4 read before they answer: who they are, who they're
+// What Amboola 2.1, 4.4 and 4.5 read before they answer: who they are, who they're
 // talking with, the time, and how long and how carefully to answer. They are small
-// models (0.8 and 2 billion parameters), so this is much shorter than the
+// models (0.8, 2 and 4 billion parameters), so this is much shorter than the
 // instructions Claude gets (brain.js): long instructions slow a small model down on
 // a phone and confuse it.
 //
@@ -13,7 +13,7 @@
 
 import { firstName, VOICE } from '../brain.js';
 
-const BASES = { '2.1': 'Qwen3.5 0.8B', '4.4': 'Qwen3.5 2B' };
+const BASES = { '2.1': 'Qwen3.5 0.8B', '4.4': 'Qwen3.5 2B', '4.5': 'Qwen3.5 4B' };
 
 // The last line of the instructions: how long to answer. Small models follow what
 // they read last best.
@@ -101,6 +101,38 @@ const CODING = `Coding mode:
 // block the app plays (program.js: parseTest), but on held-out tasks at Medium it wrote fewer
 // working programs that way (the numbers are in the README), so it has this lesson too.)
 
+// Amboola 4.5 makes realistic 3D games with Amboola's 3D kit (../kit3d/amboola3d.js), which
+// the app gives every program that imports it (../kit3d/imports.js). The example is a whole
+// game, because a small model copies a whole example best. Keep it in step with the kit.
+const KIT3D = `Realistic 3D games: for a 3D game, or a game that should look real (driving, racing, flying, walking or running around a world or a city), use Amboola's 3D kit. It makes the sky and sun, light and shadows, ground, roads, trees, rocks, buildings, cars, people and planes look real, and it has the start screen, score, timer, game over, sound and touch buttons. The app gives programs the kit (and Three.js), so it is the one outside file allowed. Write the whole game in one \`\`\`html block, like this:
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sunset Racer</title></head>
+<body><script type="module">
+import { Game, THREE } from 'amboola3d';
+const game = new Game({ title: 'Sunset Racer', help: 'Arrows or WASD to drive, Space to drift. Get 20 coins in 60 seconds!', sky: 'sunset', ground: 'grass' });
+game.road({ shape: 'loop', size: 600 });
+game.trees({ count: 200 });
+const car = game.car({ color: 'red' });
+game.drive(car, { top: 240 });
+const coins = game.coins({ count: 20 });
+game.collect(car, coins, () => { game.addScore(1); if (game.score === 20) game.win('You got them all!'); });
+game.timer(60, () => game.over('Time is up!'));
+</script></body></html>
+The kit (sizes in metres, times in seconds, and forward is -z):
+- new Game({ title, help, sky: 'day'|'sunset'|'night'|'cloudy', ground: 'grass'|'sand'|'snow'|'dirt'|'rock'|'city' }) makes the world, with a Start button that starts the game.
+- game.road({ shape: 'straight'|'loop', length, size, width }), game.trees({ count, area, kind: 'leafy'|'pine' }), game.rocks({ count, area }), game.buildings({ count, area, height: [min, max] }).
+- game.box({ size: [w, h, d], at: [x, y, z], color, metal, rough, glow }) for walls, crates, steps and platforms (people stand on them, cars bump into them); game.ball({ radius, at, color }).
+- game.car({ color, kind: 'sports'|'suv'|'police', at }), then game.drive(car, { top }) to drive it with the arrows or WASD (Space drifts).
+- game.player({ color, at }) makes a person, then game.walk(person, { speed, jump }): the arrows or WASD walk, Space jumps, Shift runs.
+- game.plane({ color, at }), then game.fly(plane, { speed }): up and down climb and dive, left and right turn.
+- The player moves only with game.drive, game.walk or game.fly, which also give the controls and the camera: always use one, and don't move the player yourself.
+- game.coins({ count, area, height }) and game.rings({ count, gap }) give lists of things to collect; game.collect(who, things, (thing) => { ... }) runs when who touches one, and it disappears.
+- game.hits(a, b, () => { ... }) runs when a starts touching b; b may be a list, or what game.trees(), game.rocks() or game.buildings() made. In onUpdate, game.hits(a, b) is true while they touch. game.onUpdate((dt) => { ... }) runs your rules every frame while the game is played. game.key('left'|'right'|'up'|'down'|'jump'|'boost') is true while that key or touch button is held.
+- game.addScore(n), game.score, game.timer(seconds, () => { ... }), game.message(text), game.setText('tr', text), game.over(text), game.win(text).
+- Every thing has .position (x, y, z) and .rotation.y. For anything more, game.scene, game.camera and THREE are plain Three.js.`;
+// 4.5's lessons: 4.4's, where "no outside files" leaves room for the kit, and the kit's.
+const withKit = (lesson) => `${lesson.replace('with no outside files or libraries,', "with no outside files or libraries (only Amboola's 3D kit, below),").replace('- A game draws on one <canvas>', '- A 2D game draws on one <canvas>')}\n\n${KIT3D}`;
+
 // Amboola 4.4's pro builds (High in Coding mode, and MEGAcode): it plans, writes, tests,
 // fixes and reviews, so it gets a fuller lesson in writing programs that work. It's in the
 // first part of the instructions, so it's read once, not with every step.
@@ -142,14 +174,14 @@ export const WRITE_ASK = 'Good plan. Now write the whole program in one ```html 
 // After a pro build passes its test: check it against the plan.
 export const REVIEW_ASK = `[Automatic review from the Amboola app, not typed by the person] The program passed its test. Now check it against your plan, feature by feature: is each one really in the code, and does it work? Look for missing features, buttons that do nothing, things that can't be reached on a phone, and text that says something the program doesn't do. Fix what you find with \`\`\`edit blocks whose SEARCH text is copied exactly from the program as it is now, and say in a sentence what you changed. If everything in the plan is there and works, reply with only: All done.`;
 
-// Is this a pro build? Amboola 4.4 at High in Coding mode, or at MEGAcode.
-export const openPro = (c = {}) => c.model === '4.4' && (c.level === 'megacode' || (c.level === 'high' && c.mode === 'coding'));
+// Is this a pro build? Amboola 4.4 or 4.5 at High in Coding mode, or at MEGAcode.
+export const openPro = (c = {}) => (c.model === '4.4' || c.model === '4.5') && (c.level === 'megacode' || (c.level === 'high' && c.mode === 'coding'));
 
 const APP = `About the Amboola AI app (only when they ask about it):
-- The model button under the message box picks the model: Amboola 2.1 (quick and light) and Amboola 4.4 (smarter) run on the device; Amboola 1.3 and 1.5 are small models the Amboola team trained from zero; Claude, by Anthropic, needs a Claude key; Auto picks 2.1 or 4.4 for each message. Double-click a model for its levels: Fast, Medium, High and MEGAcode (games and apps; it needs GitHub connected).
+- The model button under the message box picks the model: Amboola 2.1 (quick and light), Amboola 4.4 (smarter) and Amboola 4.5 (the strongest, for realistic 3D games; it needs a graphics chip) run on the device; Amboola 1.3 and 1.5 are small models the Amboola team trained from zero; Claude, by Anthropic, needs a Claude key; Auto picks the model for each message. Double-click a model for its levels: Fast, Medium, High and MEGAcode (games and apps; it needs GitHub connected).
 - The apps button in the bottom-left corner connects apps and finds devices. The settings button next to it shows the models on this device, usage limits (only Claude counts), the voice and the account.`;
 // Words that mean the message is about the app itself.
-const ABOUT_APP = /\b(amboola|models?|levels?|megacode|auto|settings?|limits?|usage|connect\w*|apps?|github|voice|claude|download\w*|offline|button|1\.[35]|2\.1|4\.4)\b/i;
+const ABOUT_APP = /\b(amboola|models?|levels?|megacode|auto|settings?|limits?|usage|connect\w*|apps?|github|voice|claude|download\w*|offline|button|1\.[35]|2\.1|4\.[45])\b/i;
 
 // Words that mean the message asks about the time of day (the date is always there).
 const ABOUT_TIME = /\b(time|clock|hours?|o'?clock|minutes?|morning|afternoon|evening|tonight|noon|midnight|[ap]\.?m\.?)\b/i;
@@ -169,7 +201,7 @@ const isCodingAsk = (opts) => opts.mode === 'coding' || opts.level === 'megacode
 // The first part of the instructions, the same from question to question: who it is, the
 // date, how to answer, and how to code (Coding mode) or talk (voice). opts as for openSystem.
 export function openFixed(profile = {}, opts = {}) {
-  const model = opts.model === '4.4' ? '4.4' : '2.1';
+  const model = Object.hasOwn(BASES, opts.model ?? '') ? opts.model : '2.1';
   const name = firstName(profile.name);
   const parts = [
     `You are Amboola ${model}, the AI assistant in the Amboola AI app. You are talking with ${name}.`,
@@ -182,7 +214,10 @@ export function openFixed(profile = {}, opts = {}) {
 - Keep it right for all ages. Kindly refuse anything that could seriously hurt someone (weapons, drugs, hacking, scams, self-harm). If someone may be in danger, gently tell them to talk to a trusted adult or call the emergency number (911 in the US, 999 in the UK, 112 in the EU; 988 in the US for crisis help).
 - Use simple Markdown: short paragraphs, **bold** for key words, lists for steps, and code in code blocks named after the language.`,
   ];
-  if (isCodingAsk(opts)) parts.push(openPro(opts) ? CODING_PRO : CODING);
+  if (isCodingAsk(opts)) {
+    const lesson = openPro(opts) ? CODING_PRO : CODING;
+    parts.push(model === '4.5' ? withKit(lesson) : lesson);
+  }
   if (opts.voice) parts.push(VOICE);
   return parts.join('\n\n');
 }
@@ -190,7 +225,7 @@ export function openFixed(profile = {}, opts = {}) {
 // What the worker keeps: the first part, as it starts the instructions.
 export const openPrefix = (profile = {}, opts = {}) => `${openFixed(profile, opts)}\n\n`;
 
-// The instructions. profile: { name }. opts: { model: '2.1'|'4.4', level, mode:
+// The instructions. profile: { name }. opts: { model: '2.1'|'4.4'|'4.5', level, mode:
 // 'chat'|'coding', voice, now: Date, timeZone, ask: the person's newest message, facts,
 // factsIn, timed: true when it answers on a clock (4.4 on Fast and Medium), fits: how many
 // tokens of answer fit in that time on this device (openWriting), factsMost: at most this
@@ -240,6 +275,7 @@ export function openAsk(profile = {}, history = [], opts = {}) {
 const MAX_TOKENS = {
   '2.1': { fast: 220, medium: 700, high: 2000, megacode: 6000 },
   '4.4': { fast: 300, medium: 1000, high: 3000, megacode: 6000 },
+  '4.5': { fast: 300, medium: 1200, high: 3500, megacode: 8000 },
 };
 // On the processor (no graphics chip the browser can use) a model writes only a few
 // words a second, so chat answers are kept shorter there. Code keeps its full length.
@@ -247,16 +283,20 @@ const MAX_TOKENS = {
 const CODE_TOKENS = {
   '2.1': { fast: 2000, medium: 3000, high: 4000, megacode: 6000 },
   '4.4': { fast: 2500, medium: 4000, high: 6000, megacode: 6000 },
+  '4.5': { fast: 3000, medium: 5000, high: 8000, megacode: 8000 },
 };
+// (4.5 runs only on a graphics chip; it has a row so a mistake never breaks an answer.)
 const CPU_TOKENS = {
   '2.1': { fast: 160, medium: 350, high: 700 },
   '4.4': { fast: 200, medium: 450, high: 900 },
+  '4.5': { fast: 200, medium: 450, high: 900 },
 };
-const THINK = { '2.1': 1200, '4.4': 2000 };
+const THINK = { '2.1': 1200, '4.4': 2000, '4.5': 2500 };
 // Close to Qwen's recommended settings. The smaller model wanders less a little cooler.
 const ANSWER = {
   '2.1': { temperature: 0.5, top_p: 0.8, top_k: 20, repetition_penalty: 1.08 },
   '4.4': { temperature: 0.6, top_p: 0.8, top_k: 20, repetition_penalty: 1.05 },
+  '4.5': { temperature: 0.6, top_p: 0.8, top_k: 20, repetition_penalty: 1.05 },
 };
 const THOUGHT = { temperature: 0.6, top_p: 0.95, top_k: 20, repetition_penalty: 1.0 };
 const CODE = { temperature: 0.3, top_p: 0.9, top_k: 20, repetition_penalty: 1.0 };
@@ -265,7 +305,8 @@ const CODE = { temperature: 0.3, top_p: 0.9, top_k: 20, repetition_penalty: 1.0 
 const FACT = { temperature: 0, repetition_penalty: 1.1 };
 
 // Amboola 4.4 answers on a clock on Fast and Medium: within 1 and 2 seconds of the
-// question, once it's ready on the device. These are the model's own ms; the page takes a
+// question, once it's ready on the device. (Not 4.5: it's the strong one, and takes the time
+// a good answer needs.) These are the model's own ms; the page takes a
 // few more to send the question and show the answer. Coding mode isn't on the clock (a
 // program can't be written in 2 seconds), and code or a picture in an answer is written
 // in full (../timed.js).
@@ -310,7 +351,7 @@ export function openShare(chars, { facts = null, question = '' } = {}) {
 // facts/facts.js found for the newest message. limitMs: the clock (0 for none).
 export function openSettings({ model = '2.1', level = 'medium', mode = 'chat', device = '', facts = null } = {}) {
   const coding = mode === 'coding' || level === 'megacode';
-  const id = model === '4.4' ? '4.4' : '2.1';
+  const id = Object.hasOwn(MAX_TOKENS, model) ? model : '2.1';
   let maxTokens = (coding ? CODE_TOKENS : MAX_TOKENS)[id][level] || MAX_TOKENS[id].medium;
   if (device === 'wasm' && !coding) maxTokens = Math.min(maxTokens, CPU_TOKENS[id][level] || CPU_TOKENS[id].medium);
   return {
@@ -349,9 +390,36 @@ export function openHistory(history, budget = 12000) {
 }
 
 // Small models sometimes call themselves by their base model's name: Amboola is who they are here.
-export function fixOpenSelf(text, model) {
-  return closeTests(String(text || '')
+// done: the answer is finished, so a program block it never closed is closed after </html>.
+export function fixOpenSelf(text, model, done = false) {
+  const fixed = closeTests(String(text || '')
     .replace(/\b(I am|I'm|my name is)\s+(Qwen[\w.-]*|Tongyi Qianwen|a large language model created by Alibaba Cloud)/gi, (all, lead) => `${lead} Amboola ${model}`));
+  return done ? closeProgram(fixed) : fixed;
+}
+
+// A finished answer whose ```html block never closed, with words after the program's
+// </html>: the block is closed there, so the program counts and the words show as words
+// (4.5 once went from </html> straight to "**What was wrong:**").
+export function closeProgram(text) {
+  const lines = String(text).split('\n');
+  let open = null;
+  let from = -1;
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^ {0,3}```[ \t]*([\w+#.-]*)[^`]*$/);
+    if (!m) continue;
+    if (open === null) { open = m[1].toLowerCase(); from = i; } else if (!m[1]) open = null;
+  }
+  if (open !== 'html' && open !== 'htm') return text;
+  for (let i = lines.length - 1; i > from; i--) {
+    const at = lines[i].search(/<\/html\s*>/i);
+    if (at < 0) continue;
+    const end = at + lines[i].slice(at).indexOf('>') + 1;
+    const rest = [lines[i].slice(end), ...lines.slice(i + 1)].join('\n').trim();
+    // Only words after it: not more of the program (a "</html>" in a string of the program).
+    if (!rest || !/^[\p{L}*#_>(-]/u.test(rest) || /<\/?(script|body|style|div|html)\b|[;{}]\s*$/im.test(rest)) return text;
+    return [...lines.slice(0, i), lines[i].slice(0, end), '```', '', rest].join('\n');
+  }
+  return text;
 }
 
 // A ```test block that the model didn't close before its program gets closed there, so the

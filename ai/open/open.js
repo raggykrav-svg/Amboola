@@ -1,7 +1,7 @@
-// Amboola 2.1 and 4.4 on this device: free open models (Qwen3.5, made by Alibaba's
+// Amboola 2.1, 4.4 and 4.5 on this device: free open models (Qwen3.5, made by Alibaba's
 // Qwen team, Apache 2.0) that run right in the browser, in a background thread
 // (worker.js). They need no Claude key and no server, cost nothing, don't count toward
-// the usage limits, and work offline once downloaded.
+// the usage limits, and work offline once downloaded. 4.5 runs only on a graphics chip.
 
 import CONFIG from '../config.js';
 
@@ -9,6 +9,10 @@ export const OPEN_MODELS = CONFIG.models.filter((m) => m.open);
 export const OPEN_IDS = OPEN_MODELS.map((m) => m.id);
 export const isOpen = (id) => OPEN_IDS.includes(id);
 const repoOf = (id) => OPEN_MODELS.find((m) => m.id === id)?.open.repo;
+// True for a model that runs only on a graphics chip (config.js: open.gpu).
+export const gpuOnly = (id) => Boolean(OPEN_MODELS.find((m) => m.id === id)?.open.gpu);
+// What every message to the worker about a model says about it.
+const about = (id) => ({ model: id, repo: repoOf(id), gpu: gpuOnly(id) });
 // Transformers.js keeps the downloaded files in this cache.
 export const CACHE = 'transformers-cache';
 
@@ -46,6 +50,11 @@ function getWorker() {
       changed(msg.model);
     } else if (msg.type === 'speed' && s) {
       s.speed = { read: msg.read, write: msg.write };
+    } else if (msg.type === 'gone' && s) {
+      // The worker let go of it to make room for a bigger one: it gets ready again when it's next asked.
+      Object.assign(s, { status: 'idle', info: null });
+      for (const k of warmed) if (k.startsWith(`${msg.model}\n`)) warmed.delete(k);
+      changed(msg.model);
     } else if (msg.type === 'gpu-failed') {
       gpuFailed();
     } else if (msg.type === 'text') {
@@ -94,7 +103,7 @@ function gpuFailed() {
   for (const [, j] of jobs) j.reject(err);
   jobs.clear();
   for (const [id, s] of state) {
-    if (s.status === 'loading') getWorker().postMessage({ type: 'load', model: id, repo: repoOf(id) });
+    if (s.status === 'loading') getWorker().postMessage({ type: 'load', ...about(id) });
     else if (s.status === 'ready') { Object.assign(s, { status: 'idle', info: null }); changed(id); }
   }
 }
@@ -116,7 +125,7 @@ export function loadOpen(id) {
     loading.set(id, p);
     Object.assign(s, { status: 'loading', loaded: 0, total: 0, error: '' });
     changed(id);
-    getWorker().postMessage({ type: 'load', model: id, repo: repoOf(id) });
+    getWorker().postMessage({ type: 'load', ...about(id) });
   }
   return loading.get(id);
 }
@@ -156,10 +165,10 @@ export function warmOpen(id, prefix) {
   const key = `${id}\n${prefix}`;
   if (warmed.has(key)) return;
   warmed.add(key);
-  getWorker().postMessage({ type: 'warm', model: id, repo: repoOf(id), prefix });
+  getWorker().postMessage({ type: 'warm', ...about(id), prefix });
 }
 
-// Asks Amboola 2.1 or 4.4. messages: [{ role: 'system'|'user'|'assistant', content }],
+// Asks Amboola 2.1, 4.4 or 4.5. messages: [{ role: 'system'|'user'|'assistant', content }],
 // the person's newest last. prefix: the start of the system message that stays the same
 // from question to question (the worker keeps what it read of it). limitMs: the answer
 // ends within this many ms, at the end of a sentence (0: no clock). onText(piece) hears
@@ -176,6 +185,6 @@ export async function askOpen({ model, messages, prefix = '', limitMs = 0, maxTo
   return new Promise((resolve, reject) => {
     jobs.set(job, { model, onText, onRewind, onThinking, resolve, reject });
     signal?.addEventListener('abort', () => w.postMessage({ type: 'stop', job }), { once: true });
-    w.postMessage({ type: 'ask', job, model, repo: repoOf(model), messages, prefix, limitMs, maxTokens, think, sampling, thinkSampling });
+    w.postMessage({ type: 'ask', job, ...about(model), messages, prefix, limitMs, maxTokens, think, sampling, thinkSampling });
   });
 }

@@ -7,7 +7,9 @@
 // engine that runs 2.1 and 4.4 (vendor/transformers/ with WebGPU, about 28 MB, or
 // vendor/onnxruntime/ without, about 14 MB) is saved the first time it's used, so only
 // people who use them download it, and so is Transformers.js, which comes from jsDelivr
-// at a pinned version (TRANSFORMERS_URL, the same as in open/worker.js).
+// at a pinned version (TRANSFORMERS_URL, the same as in open/worker.js). So are Amboola's
+// 3D kit and Three.js (kit3d/amboola3d.js and vendor/three/, about 0.9 MB), which the app reads
+// the first time a 3D game runs (kit3d/imports.js), so 3D games run offline after that.
 //
 // It also makes the app's pages cross-origin isolated, so 2.1 and 4.4 can use several of
 // the processor's cores at once (open/threads.js; almost 4 times as fast on four cores).
@@ -20,7 +22,7 @@
 // which works only when both are isolated or neither is. So that page notes which, just
 // before it opens the pop-up (auth.js), in the FLAGS cache, under redirect.html's address.
 // The first visit isn't isolated (the page came before this worker); the next ones are.
-const CACHE = 'amboola-v12';
+const CACHE = 'amboola-v13';
 const FLAGS = 'isolation'; // not 'amboola-…': a new version of this file keeps it
 const ISOLATION = ['Document-Isolation-Policy', 'isolate-and-credentialless'];
 const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
@@ -28,7 +30,7 @@ const SHELL = [
   './', 'index.html', 'app.css', 'app.js', 'apps.js', 'auth.js', 'auto.js', 'brain.js', 'config.js',
   'loopguard.js', 'markdown.js', 'program.js', 'usage.js', 'voice.js', 'keybrain.js', 'manifest.webmanifest',
   'own/own.js', 'own/files.js', 'own/worker.js', 'own/engine.js', 'own/kernel.js', 'own/answer.js', 'own/tokenizer.js', 'own/memory.js', 'own/prompt.js',
-  'timed.js', 'pictures.js', 'open/open.js', 'open/worker.js', 'open/threads.js', 'open/repeats.js', 'open/prompt.js', 'facts/facts.js', 'facts/general.txt', 'facts/world.txt',
+  'timed.js', 'pictures.js', 'kit3d/imports.js', 'open/open.js', 'open/worker.js', 'open/threads.js', 'open/repeats.js', 'open/prompt.js', 'facts/facts.js', 'facts/general.txt', 'facts/world.txt',
   'own/kit.js', 'own/kit/runtime.js', 'own/kit/draw.js', 'own/kit/racing.js', 'own/kit/side.js', 'own/kit/sky.js', 'own/kit/board.js',
   'icons/icon-64.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
 ];

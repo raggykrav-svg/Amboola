@@ -1,5 +1,6 @@
-// Checks Amboola 2.1 and 4.4, the free open models that run on the device, in a real
-// browser: the models menu and its groups, 2.1 downloading with progress and answering on
+// Checks Amboola 2.1, 4.4 and 4.5, the free open models that run on the device, in a real
+// browser: the models menu and its groups, 4.5 saying it needs a graphics chip where there's
+// none (and downloading nothing), 2.1 downloading with progress and answering on
 // the device (nothing sent to a server, nothing counted), fact checks (an answer from
 // Amboola's fact book, one from a Wikipedia article with a link to it, from a stand-in for
 // Wikipedia, and nothing sent to Wikipedia once Settings switch it off), Settings' "Models on
@@ -277,6 +278,27 @@ async function lastReply(page, timeout) {
     console.log('2.1 after a reload:', after);
     check(/On this device/.test(after), 'after a reload 2.1 is on this device');
 
+    // Amboola 4.5 runs only on a graphics chip: its tag says so, and without one (headless
+    // Chromium here, unless OPEN_WEBGPU=1) it says so at once and downloads nothing.
+    const tag45 = clean(await page.textContent('[data-own-tag="4.5"]'));
+    console.log('4.5 tag:', tag45);
+    check(/needs a graphics chip/.test(tag45) && /2\.9 GB/.test(tag45), 'the 4.5 tag says it needs a graphics chip, and how big it is');
+    const hub45 = hubAsked.length;
+    await page.click('#model-menu [data-model="4.5"]');
+    await page.waitForTimeout(400);
+    await page.click('#new-chat');
+    await page.fill('#input', 'hello');
+    await page.click('#send');
+    await page.waitForSelector('.msg.ai:last-child .error-box', { timeout: 30000 });
+    const no45 = clean(await page.textContent('.msg.ai:last-child .error-box'));
+    console.log('4.5 without a graphics chip:', no45);
+    check(/Amboola 4\.5 needs a graphics chip/.test(no45) && /Amboola 4\.4 works on this device/.test(no45), '4.5 says it needs a graphics chip, and that 4.4 works here');
+    check(hubAsked.slice(hub45).every((u) => !/4B/.test(u)), `nothing of 4.5 was downloaded (${hubAsked.slice(hub45).filter((u) => /4B/.test(u)).length} files)`);
+    await shot(page, 'open-07-no-gpu');
+    await page.click('#model-btn');
+    await page.waitForSelector('[data-own-tag="4.5"]');
+    console.log('4.5 tag after:', clean(await page.textContent('[data-own-tag="4.5"]')));
+
     // Claude, the extra choice: answers through the server and counts toward the limits.
     await page.click('#model-menu [data-model="claude"]');
     await page.waitForTimeout(400);
@@ -290,7 +312,7 @@ async function lastReply(page, timeout) {
     await page.waitForTimeout(500);
     const limit = clean(await page.textContent('#limit').catch(() => ''));
     console.log('usage:', limit);
-    await shot(page, 'open-07-claude');
+    await shot(page, 'open-08-claude');
     check(hubAsked.length - before <= 6, `the reload read the model from the device (${hubAsked.length - before} files asked for)`);
   } catch (e) { if (e !== GPU_DONE) errors.push(`script: ${e.message}`); } finally {
     await browser.close();

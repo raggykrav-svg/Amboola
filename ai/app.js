@@ -10,6 +10,7 @@ import { HOUR, getUsage, limitFor, addMessage, refundMessage, formatDuration, fo
 import { renderMarkdown, escapeHtml, plural, NOT_APPLIED } from './markdown.js';
 import { programHistory, failedChanges, programTitle, parseTest } from './program.js';
 import { guardLoops } from './loopguard.js';
+import { prepare3d, filesFor, wants3d, withImports, fileName } from './kit3d/imports.js';
 import { AUTO, pickInput, quickPick, guessPick, pickPrompt, readPick } from './auto.js';
 import { LANGUAGES, Feeder, browserEars, browserMouth, claudeEars, claudeMouth } from './voice.js';
 import { keySample, looksLikeKey, checkKey, maskKey } from './keybrain.js';
@@ -17,7 +18,7 @@ import { providerReady, preloadProviders, signInWith, PROVIDER_NAMES } from './a
 import { isOwn, askOwn, loadOwn, ownState, onOwnChange, isDownloaded, removeOwn } from './own/own.js';
 import { readPlan, planFor, planBlock, describePlan, changeSentence, gameFromWords, buildGame, howToPlay } from './own/kit.js';
 import { fixSelf } from './own/prompt.js';
-import { isOpen, askOpen, loadOpen, openState, onOpenChange, openDownloaded, removeOpen, warmOpen, OPEN_IDS } from './open/open.js';
+import { isOpen, askOpen, loadOpen, openState, onOpenChange, openDownloaded, removeOpen, warmOpen, gpuOnly, OPEN_IDS } from './open/open.js';
 import { openAsk, openPrefix, openSettings as openAskSettings, openLimit, openReading, openWriting, openShare, openPro, PLAN_ASK, WRITE_ASK, REVIEW_ASK, CHARS_PER_TOKEN, fixOpenSelf } from './open/prompt.js';
 import { loadBook, findFacts, kindOf } from './facts/facts.js';
 import { pictureAsk, findPictures, pictureNote, wikimediaUrl } from './pictures.js';
@@ -1279,13 +1280,14 @@ async function askOwnReply(chat, reply, signal, c) {
   if (result.cut) reply.cut = true;
 }
 
-// ---------- Amboola 2.1 and 4.4: free open models, on this device ----------
-// Auto picks Amboola 2.1 or 4.4 and the level from the words of each message (auto.js),
-// right here: no AI has to read the message first. It picks 4.4 only once 4.4 is on
-// this device, so Auto never starts a big download by itself.
+// ---------- Amboola 2.1, 4.4 and 4.5: free open models, on this device ----------
+// Auto picks Amboola 2.1, 4.4 or 4.5 and the level from the words of each message (auto.js),
+// right here: no AI has to read the message first. It picks 4.5 (realistic 3D games) and 4.4
+// only once they're on this device, so Auto never starts a big download by itself.
 function autoPick(chat, c) {
   const input = pickInput(historyFor(chat), c.mode, { voice: c.voice });
-  const pick = quickPick(input) || guessPick(input);
+  let pick = quickPick(input) || guessPick(input);
+  if (pick.model === '4.5' && !deviceHas('4.5')) pick = { ...pick, model: '4.4', why: `${pick.why}; Amboola 4.5 isn't on this device yet` };
   if (pick.model === '4.4' && !deviceHas('4.4')) {
     return { ...pick, model: '2.1', why: `${pick.why ? `${pick.why}; ` : ''}Amboola 4.4 isn't on this device yet` };
   }
@@ -1427,10 +1429,11 @@ const tidyPlan = (text) => String(text || '').replace(/```[\s\S]*?(```|$)/g, '')
 async function askOpenReply(chat, reply, signal, c) {
   const name = modelOf(c.model).name;
   // A game Amboola's game kit knows is built by the kit, in seconds: with MEGAcode, and
-  // on 4.4 in Coding mode at every level. Not over a program the model wrote itself.
+  // on 4.4 in Coding mode at every level. Not over a program the model wrote itself, and not
+  // on 4.5, which writes its games itself, in 3D, with Amboola's 3D kit (kit3d/).
   const { current, base } = programsOf(chat);
   const kitFits = !current || Boolean(chat.messages[base]?.kit);
-  if ((c.level === 'megacode' || (c.model === '4.4' && c.mode === 'coding')) && !reply.fix && kitFits && finishGame(chat, reply, '')) return;
+  if (c.model !== '4.5' && (c.level === 'megacode' || (c.model === '4.4' && c.mode === 'coding')) && !reply.fix && kitFits && finishGame(chat, reply, '')) return;
   // A pro build (4.4 at High in Coding mode, or MEGAcode): a new program is planned first,
   // then written from the plan, then tested, fixed and reviewed (see Tests).
   const pro = openPro(c) && !reply.fix;
@@ -1534,7 +1537,8 @@ async function askOpenReply(chat, reply, signal, c) {
     });
   } catch (e) {
     if (signal.aborted) throw e;
-    if (openState(c.model).status === 'error') {
+    // 4.5 says itself what it needs (a graphics chip), and which model works here.
+    if (openState(c.model).status === 'error' && !(gpuOnly(c.model) && /graphics chip/.test(String(e?.message)))) {
       throw new Error(/fetch|network|load failed|failed to load|404|403/i.test(String(e?.message))
         ? `Couldn't download ${name}. Check your internet connection and try again: it needs the internet only the first time.`
         : `${name} couldn't start on this device. ${e?.message || ''} Amboola 1.3 and 1.5 are much smaller and may work here.`.trim());
@@ -1544,7 +1548,7 @@ async function askOpenReply(chat, reply, signal, c) {
     off();
   }
   raw = result.text || raw;
-  reply.text = fixOpenSelf(raw.trim(), c.model);
+  reply.text = fixOpenSelf(raw.trim(), c.model, true);
   if (result.stopped || signal.aborted) { reply.status = 'stopped'; return; }
   const asked = chat.messages[chat.messages.indexOf(reply) - 1];
   if (asked?.source === 'review' && !/```/.test(reply.text) && /^\W*all done\b/i.test(reply.text)) {
@@ -1680,7 +1684,7 @@ function openSettings({ brain: toBrain = false } = {}) {
 }
 
 
-// Settings: the models on this device (Amboola 2.1, 4.4, 1.3 and 1.5), with Download and Remove.
+// Settings: the models on this device (Amboola 4.5, 4.4, 2.1, 1.3 and 1.5), with Download and Remove.
 async function renderOwnSettings() {
   const draw = () => {
     $('#own-list').innerHTML = DEVICE_MODELS.map((m) => {
@@ -1801,8 +1805,8 @@ function ownTagText(m) {
     if (m.open) return `On this device · ${m.open.base}${s.device === 'webgpu' ? ' · graphics chip' : s.device === 'wasm' ? ' · processor' : ''}`;
     return 'On this device';
   }
-  if (s.status === 'error') return "Couldn't download. Try again";
-  return `Downloads once · about ${sizeText(m.size)}`;
+  if (s.status === 'error') return m.open?.gpu && /graphics chip/.test(s.error) ? 'Needs a graphics chip this browser can use' : "Couldn't download. Try again";
+  return `Downloads once · about ${sizeText(m.size)}${m.open?.gpu ? ' · needs a graphics chip' : ''}`;
 }
 // Claude's row: whether it's switched on here, and that it counts toward the limits.
 const claudeTags = () => `<span class="tags">${brainKind === 'none'
@@ -1975,7 +1979,9 @@ function pickLevel(modelId, levelId) {
   if (onDevice(modelId)) {
     if (was !== modelId) preload(modelId);
     warmPicked();
-    if (openPro({ model: modelId, level: l.id, mode: 'coding' })) {
+    if (modelId === '4.5' && (l.id === 'megacode' || l.id === 'high')) {
+      toast(`${l.id === 'megacode' ? 'MEGAcode is on.' : 'High is on. In Coding mode'} ${modelOf(modelId).name} makes realistic 3D games with Amboola's 3D kit, and apps, as pro builds: planned, written, tested, fixed and reviewed, in about 15 minutes. It needs a graphics chip.`);
+    } else if (openPro({ model: modelId, level: l.id, mode: 'coding' })) {
       toast(l.id === 'megacode' ? `MEGAcode is on. ${modelOf(modelId).name} makes games Amboola's game kit knows in seconds, and builds other apps and games as a pro build: planned, written, tested, fixed and reviewed, in about 10 minutes.`
         : `High is on. In Coding mode ${modelOf(modelId).name} makes pro builds: planned, written, tested, fixed and reviewed, in about 10 minutes.`);
     } else if (l.id === 'megacode') {
@@ -2016,10 +2022,15 @@ const RUN_SHIM = '<script>(()=>{const mem=()=>{const m=new Map();return{get leng
 
 // The page to run: the program with its loops guarded (see loopguard.js) and the shim
 // (and the probe, see Tests) put in right after <head>, on the same line, so error
-// line numbers match the program's lines.
+// line numbers match the program's lines. A program that uses Amboola's 3D kit or
+// Three.js gets them there too, in an import map (kit3d/imports.js).
 function runDoc(program, probe = '') {
   const code = guardLoops(program);
-  const add = RUN_SHIM + probe;
+  const im = withImports(code);
+  return atHead(im ? im.code : code, RUN_SHIM + probe + (im?.tag || ''));
+}
+// The page with `add` right after its <head> (or its <html>, or at the start).
+function atHead(code, add) {
   const after = (re) => {
     const at = code.search(re);
     if (at < 0) return null;
@@ -2041,9 +2052,12 @@ function openRun(code, from = null) {
 function startRun() {
   const frame = $('#run-frame');
   frame.removeAttribute('srcdoc');
-  ui.run = { token: uid(), errors: [] };
+  const run = { token: uid(), errors: [] };
+  ui.run = run;
   renderRunErrors();
-  frame.srcdoc = runDoc(ui.runCode, probeScript(ui.run.token, false));
+  const reading = filesFor(ui.runCode); // a 3D game, the first time: the kit's files
+  if (reading) { reading.then(() => { if (ui.run === run) frame.srcdoc = runDoc(ui.runCode, probeScript(run.token, false)); }); return; }
+  frame.srcdoc = runDoc(ui.runCode, probeScript(run.token, false));
 }
 function stopRun() {
   $('#run-frame').removeAttribute('srcdoc');
@@ -2087,7 +2101,14 @@ async function downloadRun() {
     return;
   }
   try {
-    downloadBlob(new Blob([ui.runCode]), name);
+    // A 3D game is saved with the kit and Three.js in it, so the file works anywhere.
+    let code = ui.runCode;
+    if (wants3d(code)) {
+      await prepare3d();
+      const im = withImports(code);
+      if (im) code = atHead(im.code, im.tag);
+    }
+    downloadBlob(new Blob([code]), name);
     toast(`Saved ${name}`);
   } catch {
     toast("Couldn't download here. Copy the code instead.");
@@ -2136,7 +2157,7 @@ else if(t.tagName==='LINK'&&/stylesheet/i.test(t.rel||'')){say('load',{message:"
 return;
 }
 const L=lineOf(e.error);
-say('error',{message:String(e.message||str(e.error)||'Error'),line:L||e.lineno||0,col:L?0:e.colno||0,file:String(e.filename||'')});
+say('error',{message:String(e.message||str(e.error)||'Error'),line:L||e.lineno||0,col:L?0:e.colno||0,file:String(e.filename||'').replace(/^(data:[^,]{0,80}?;name=[^;,]+)[\s\S]*$/,'$1').slice(0,300)});
 },true);
 addEventListener('unhandledrejection',(e)=>{const L=lineOf(e.reason);say('error',Object.assign({message:'Uncaught (in promise) '+str(e.reason)},L?{line:L,file:'about:srcdoc'}:{}));});
 document.addEventListener('securitypolicyviolation',(e)=>{say('blocked',{message:String(e.blockedURI||e.violatedDirective||'')});});
@@ -2244,7 +2265,7 @@ function cleanErrors(raw, code) {
       message,
       line,
       at: line ? lines[line - 1].trim().slice(0, 160) : '',
-      file: e.file && !inPage ? String(e.file).slice(0, 200) : '',
+      file: e.file && !inPage ? fileName(e.file).slice(0, 200) : '',
       count: 1,
     });
   }
@@ -2290,6 +2311,9 @@ function nextTest() {
   const job = tests.queue.shift();
   if (!job) return;
   if (!chats.includes(job.chat) || !job.chat.messages.includes(job.reply)) { nextTest(); return; } // deleted meanwhile
+  // A 3D game waits for the kit's files (read the first time), so its seconds of play aren't spent loading.
+  const reading = filesFor(job.code);
+  if (reading) { tests.queue.unshift(job); reading.then(nextTest); return; }
   Object.assign(job, { token: uid(), raw: [], blocked: [], heard: 0, alive: 0, loaded: false, visible: null, started: Date.now(), pass: 1, found: [], blockedAll: [], heardAny: false, stepped: null });
   tests.current = job;
   store.set(testingKey(), { chat: job.chat.id, reply: job.reply.startedAt });
