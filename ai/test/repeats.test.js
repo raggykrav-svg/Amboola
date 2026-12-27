@@ -1,8 +1,8 @@
-// Amboola 2.1 and 4.4 going back when they write the same thing over and over
+// Amboola 2.1, 4.4 and 4.5 going back when they write the same thing over and over
 // (open/repeats.js), and not when a program rightly repeats a few lines.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { repeatAt, repeatWatch, noRepeats, rewindSampling, periodOf, openFence, pastProgram, testRunsOn, answerGuard, SPAN, SAME_LINES, RUN, RUN_TIMES, MOST_REWINDS, MOST_TEST_LINES } from '../open/repeats.js';
+import { repeatAt, repeatWatch, noRepeats, rewindSampling, periodOf, openFence, pastProgram, testRunsOn, answerGuard, SPAN, SAME_LINES, RUN, RUN_TIMES, WORDY_LINE, MOST_REWINDS, MOST_TEST_LINES } from '../open/repeats.js';
 
 const fn = (name, lines) => `        function ${name}() {\n${lines.map((l) => `            ${l};`).join('\n')}\n        }\n\n`;
 const CLICK = fn('handleCellClick', ['const cell = event.target', 'const index = Number(cell.dataset.index)', 'if (board[index] || !playing) return', 'board[index] = player', 'cell.textContent = player', 'checkWinner()', "player = player === 'X' ? 'O' : 'X'", 'status.textContent = `Player ${player}`']);
@@ -90,6 +90,32 @@ test('a line that never ends, the same few letters over and over, goes back to t
   assert.equal(repeatAt(`${START}<div class="board">${square.repeat(24)}`), -1, '24 squares on one line');
   assert.ok(repeatAt(`${START}<div class="board">${square.repeat(RUN_TIMES)}`) >= 0, `${RUN_TIMES} of them is a line that never ends`);
   assert.equal(repeatAt(`${START}        const path = '${Array.from({ length: 200 }, (_, k) => `L${k} ${k % 7}`).join(' ')}`), -1);
+});
+
+test('a long line of a few words over and over in any order goes back to the line before', () => {
+  // 4.5 filled a typing test's list of words with "cereb", "cereb", "cerebr", "cerebri"… and
+  // "crust", "crust", "crystal"… for 20 minutes: never the same letters twice in a row.
+  let k = 7;
+  const dice = () => { k = (k * 1103515245 + 12345) % 2147483648; return k / 2147483648; };
+  const head = `${START}        const words = [\n`;
+  const stems = ['cere', 'cereb', 'cerebr', 'cerebri', 'crust', 'crusty', 'crush', 'crash', 'crass', 'crystal'];
+  const list = Array.from({ length: 400 }, () => `"${stems[Math.floor(dice() * stems.length)]}"`).join(', ');
+  const stuck = `${head}            "algorithm", "beautiful", ${list}`;
+  const found = firstBack(stuck);
+  assert.ok(found, 'it notices');
+  assert.ok(found.at - head.length <= WORDY_LINE + 100, `soon after ${WORDY_LINE} letters (${found.at - head.length} in)`);
+  assert.equal(stuck.slice(0, found.back), head.trimEnd(), 'back to the end of the line before');
+  // Fine: a long list of different words, a long sentence, the same stuck list but shorter,
+  // and a board's 64 squares on one line, each the same but for its number.
+  const syll = ['ba', 'ce', 'di', 'fo', 'gu', 'ha', 'ji', 'ko', 'lu', 'me', 'no', 'pa', 'ri', 'su', 'te', 'vo'];
+  const bank = Array.from({ length: 400 }, (_, n) => `"${syll[n % 16]}${syll[Math.floor(n / 16) % 16]}${syll[(n * 7) % 16]}"`).join(', ');
+  assert.equal(repeatAt(`${head}            ${bank}`), -1, 'different words');
+  const nouns = Array.from({ length: 300 }, (_, n) => `${syll[n % 16]}${syll[(n * 5 + 3) % 16]}${syll[Math.floor(n / 16) % 16]}`);
+  const sentence = nouns.map((w, n) => (n % 3 ? w : `the ${w} of`)).join(' and ');
+  assert.equal(repeatAt(`Here it is. ${sentence}`), -1, 'a long sentence');
+  assert.equal(repeatAt(`${head}            ${list.slice(0, WORDY_LINE - 100)}`), -1, 'shorter than WORDY_LINE');
+  const board = Array.from({ length: 64 }, (_, n) => `<div class="cell" id="c${n}" data-row="${Math.floor(n / 8)}"></div>`).join('');
+  assert.equal(repeatAt(`${START}<div class="board">${board}`), -1, '64 squares on one line');
 });
 
 test('after going back it writes on with more chance, and it can\'t copy what it wrote in this answer', () => {

@@ -1,4 +1,4 @@
-// Stops Amboola 2.1 and 4.4 writing the same thing over and over.
+// Stops Amboola 2.1, 4.4 and 4.5 writing the same thing over and over.
 //
 // Small models sometimes get stuck: halfway through a program, 4.4 starts writing a
 // function it already wrote, then the ones after it, again and again, until it runs out of
@@ -17,7 +17,12 @@
 // "10. Click Add again"… is copying too: 4.4 wrote 90 of those after a to-do app). So a
 // line that never ends, the same few letters over and over (4.4 once wrote a typing test's
 // time as 0.000… with over 3,000 zeros, for 13 minutes), is looked for as it was written:
-// past RUN letters and RUN_TIMES times, it goes back to the end of the line before.
+// past RUN letters and RUN_TIMES times, it goes back to the end of the line before. So does a
+// long line of a few words over and over in any order (4.5 once filled a typing test's list of
+// words with "cereb", "cereb", "cerebr", "cerebri"… and then "crust", "crust", "crystal",
+// "crush"… for 20 minutes, never the same letters twice in a row, so nothing else saw it):
+// past WORDY_LINE letters, when the newest WORDY_SPAN letters have at least WORDY_WORDS words
+// and at most WORDY_KINDS of them are different (wordRunAt).
 // Copying after a finished program, in the words around it, just ends the answer there:
 // the program is what counts.
 //
@@ -42,6 +47,10 @@ export const LINES = 6;
 export const SAME_LINES = 4000;
 export const RUN = 400;
 export const RUN_TIMES = 40;
+export const WORDY_LINE = 1800;
+export const WORDY_SPAN = 1200;
+export const WORDY_WORDS = 100;
+export const WORDY_KINDS = 0.2;
 export const NO_REPEAT = 24;
 export const MOST_REWINDS = 2;
 export const MOST_TEST_LINES = 12; // as many steps as the app plays (MOST_STEPS)
@@ -122,11 +131,32 @@ function runAt(text, run = RUN) {
   return line < 0 ? 0 : text.slice(0, line).trimEnd().length;
 }
 
+// When the text ends in a long line of a few words over and over in any order, the end of
+// the line before it (0 when there's none), else -1. The same few letters over and over (a
+// board's squares on one line: the same words, the same way each time) are runAt's to judge.
+// In the answers from the tests (468 different ones: chats and programs from 2.1, 4.4 and
+// 4.5), only one has such a line, the typing test above; only 2 have a line of 1,200 letters
+// at all.
+function wordRunAt(text) {
+  const line = text.lastIndexOf('\n');
+  if (text.length - line - 1 < WORDY_LINE) return -1;
+  const tail = text.slice(-WORDY_SPAN);
+  const words = tail.match(/[A-Za-z]{2,}/g) || [];
+  if (words.length < WORDY_WORDS) return -1;
+  if (new Set(words.map((w) => w.toLowerCase())).size > words.length * WORDY_KINDS) return -1;
+  const { flat } = flatten(tail);
+  if (periodOf(flat) <= flat.length / 4) return -1;
+  return line < 0 ? 0 : text.slice(0, line).trimEnd().length;
+}
+
 // Where to go back to when the end of `text` is a copy of something earlier in it, or a line
-// that never ends (runAt): the length to keep, at the end of a line. -1 when it isn't copying.
+// that never ends (runAt, wordRunAt): the length to keep, at the end of a line. -1 when it
+// isn't copying.
 export function repeatAt(text, span = SPAN) {
   const run = runAt(String(text));
   if (run >= 0) return run;
+  const words = wordRunAt(String(text));
+  if (words >= 0) return words;
   const { flat, from } = flatten(String(text));
   if (flat.length < span * 2) return -1;
   const tail = flat.slice(-span);

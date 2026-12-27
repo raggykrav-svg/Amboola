@@ -400,11 +400,16 @@ export const TASKS = [
     id: 'notes', set: 'held', ask: 'make a notes app that saves my notes',
     check: async () => {
       const H = window.__H;
-      const box = H.fields().find((el) => el.tagName === 'TEXTAREA') || H.fields()[0];
+      const boxOf = () => H.fields().find((el) => el.tagName === 'TEXTAREA') || H.fields()[0];
+      // The box can be behind a "+ New note" button, as a person would find it.
+      let box = boxOf();
+      if (!box && (await H.click(H.ADD))) { await H.sleep(300); box = boxOf(); }
       if (!box) return H.no('no box to write a note in');
       for (const f of H.fields()) if (f !== box && f.type !== 'search') await H.type(f, 'Grandma');
       await H.type(box, 'Call grandma');
-      if (!(await H.click(H.ADD)) && box.tagName !== 'TEXTAREA') await H.key('Enter', 60, box);
+      // Save (or Add) before the button that opened the box, which would only open it again.
+      const saved = (await H.click(/^\s*(save|add|create|submit|ok|done|post)\b/i)) || (await H.click(H.ADD));
+      if (!saved && box.tagName !== 'TEXTAREA') await H.key('Enter', 60, box);
       await H.sleep(200);
       return /call grandma/i.test(H.page()) ? H.yes() : H.no('writing a note and saving it didn\'t show it');
     },
@@ -415,15 +420,30 @@ export const TASKS = [
       const H = window.__H;
       const rock = /rock|🪨|✊/i;
       const said = (before) => H.page() !== before && /\b(win|won|wins|lose|lost|loses|tie|tied|draw|beats)\b/i.test(H.page());
+      // Some games show the computer's hand after a moment: wait up to 2 s, as a person would.
+      const waits = async (before) => { for (let k = 0; k < 20; k += 1) { await H.sleep(100); if (said(before)) return true; } return false; };
       if (!H.find(rock)) await H.begin();
       let before = H.page();
       if (!(await H.click(rock))) return H.no('no Rock button');
-      await H.sleep(400);
-      if (said(before)) return H.yes();
-      // A round that needs its Start, Play or Shoot button too.
-      before = H.page();
-      if ((await H.begin()) || (await H.click(/\b(shoot|go|throw|fight)\b/i))) { await H.click(rock); await H.sleep(400); }
-      return said(before) ? H.yes() : H.no('picking Rock didn\'t say who won');
+      if (!(await waits(before))) {
+        // A round that needs its Start, Play or Shoot button too.
+        before = H.page();
+        if (!((await H.begin()) || (await H.click(/\b(shoot|go|throw|fight)\b/i)))) return H.no('picking Rock didn\'t say who won');
+        await H.click(rock);
+        if (!(await waits(before))) return H.no('picking Rock didn\'t say who won');
+      }
+      // A person plays more than one round: Paper (or else Scissors) plays the next one, after
+      // the game's Play Again or Next button when it has one.
+      const next = async () => {
+        for (const pick of [/paper|✋|📄/i, /scissors|✌|✂/i]) {
+          const b4 = H.page();
+          if ((await H.click(pick)) && (await waits(b4))) return true;
+        }
+        return false;
+      };
+      if (await next()) return H.yes();
+      if ((await H.click(/\b(again|next|new round|replay|restart|reset|continue)\b/i)) && (await next())) return H.yes();
+      return H.no('it played one round, but not another');
     },
   },
   {
