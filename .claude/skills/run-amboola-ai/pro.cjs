@@ -20,7 +20,10 @@
 //   gets it played: a calculator that shows 78 for 7 + 8 passes the usual test, but its steps
 //   catch it (the strip and the report say which step failed and what the page showed), the
 //   auto-fix mends it and its steps then pass; and when the worker goes back (it was copying
-//   itself, open/repeats.js), the reply drops what it threw away at once.
+//   itself, open/repeats.js), the reply drops what it threw away at once;
+// - 4.5 at Medium in Coding mode: "make a realistic 3d racing game" goes to 4.5 (not to the
+//   game kit), with the 3D kit's lesson; the app tests the game with the kit and Three.js in
+//   the page, and Run plays it (Start, then the car drives).
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -64,6 +67,8 @@ const fence = (lang, code) => '\x60\x60\x60' + lang + '\n' + code + '\n\x60\x60\
 // A calculator whose + joins the numbers as text (7 + 8 = 78) until it's fixed.
 const CALC = (fixed) => '<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>Calculator</title>\n<style>button{font-size:24px;width:60px}</style></head>\n<body><div id="screen">0</div>\n<button>7</button><button>8</button><button>+</button><button>=</button>\n<script>\nlet a = \'\', cur = \'\';\nconst screen = document.getElementById(\'screen\');\nfor (const b of document.querySelectorAll(\'button\')) b.onclick = () => {\n  const k = b.textContent;\n  if (k === \'+\') { a = cur; cur = \'\'; } else if (k === \'=\') { cur = String(' + (fixed ? 'Number(a) + Number(cur)' : 'a + cur') + '); } else { cur += k; }\n  screen.textContent = cur || \'0\';\n};\n</' + 'script></body></html>';
 const CALC_TEST = 'click "7"\nclick "+"\nclick "8"\nclick "="\nsee "15"';
+// Amboola 4.5's realistic racing game, made with Amboola's 3D kit (the lesson's own example).
+const RACE = '<!DOCTYPE html>\n<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sunset Racer</title></head>\n<body><script type="module">\nimport { Game, THREE } from \'amboola3d\';\nconst game = new Game({ title: \'Sunset Racer\', help: \'Arrows or WASD to drive. Get 20 coins in 60 seconds!\', sky: \'sunset\', ground: \'grass\' });\ngame.road({ shape: \'loop\', size: 600 });\ngame.trees({ count: 200 });\nconst car = game.car({ color: \'red\' });\ngame.drive(car, { top: 240 });\nconst coins = game.coins({ count: 20 });\ngame.collect(car, coins, () => { game.addScore(1); if (game.score === 20) game.win(\'You got them all!\'); });\ngame.hits(car, game.rocks, () => game.over(\'You crashed!\'));\ngame.timer(60, () => game.over(\'Time is up!\'));\n</script></body></html>';
 const edit = (from, to) => fence('edit', '<<<<<<< SEARCH\n' + from + '\n=======\n' + to + '\n>>>>>>> REPLACE');
 const log = (entry) => fetch('/__open-log', { method: 'POST', body: JSON.stringify(entry) }).catch(() => {});
 // The newest program the model can see: the last html block in what it reads.
@@ -83,6 +88,7 @@ function answer(messages) {
   if (/\[Automatic review from the Amboola app/.test(last)) {
     return breaks ? 'I added a check.\n\n' + edit('// step 0', '// step 1\nbroken();') : 'All done.';
   }
+  if (/realistic 3d racing game/.test(last)) return 'A realistic racing game, at sunset.\n\n' + fence('html', RACE) + '\n\n- Arrows or WASD to drive.';
   if (/make a calculator/.test(last)) return 'A calculator.\n\n' + fence('html', CALC(false)) + '\n\n' + fence('test', CALC_TEST) + '\n\n- Tap the buttons.';
   if (/\[Automatic test report from the Amboola app/.test(last) && /<title>Calculator/.test(newestProgram(messages))) {
     return 'The + button joined the numbers as text, so now it adds them as numbers.\n\n' + fence('html', CALC(true));
@@ -141,7 +147,8 @@ self.onmessage = async (e) => {
 
 (async () => {
   const { child, url } = await startServer();
-  const browser = await chromium.launch();
+  // WebGL in software (SwiftShader), for 4.5's 3D game.
+  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const log = [];
   try {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
@@ -321,6 +328,45 @@ self.onmessage = async (e) => {
     const labels = await page.$$eval('.msg.ai .code-bar > span:first-child', (els) => els.map((e) => e.textContent.trim()));
     check(labels.includes('Test steps'), `the test block is labelled Test steps (${labels.join(', ')})`);
     await shot('pro-05-steps');
+
+    // ---- 4.5 at Medium: a realistic 3D game with Amboola's 3D kit ----
+    // It goes to 4.5 (not to the game kit, which makes 2D games), the app tests it with the kit
+    // and Three.js in the page, and Run plays it.
+    await page.click('#new-chat');
+    await pick('4.5', 'medium');
+    const before6 = asks().length;
+    await page.fill('#input', 'make a realistic 3d racing game');
+    await page.click('#send');
+    await page.waitForSelector('.msg.ai:last-child .test-strip.ok, .msg.ai:last-child .test-strip.bad', { timeout: 120000 });
+    const race = asks().slice(before6);
+    const lesson45 = String(race[0]?.messages[0].content || '');
+    check(race.length === 1 && race[0].model === '4.5', `the racing game was written by 4.5, once (${race.map((x) => x.model).join(', ')})`);
+    check(/use Amboola's 3D kit/.test(lesson45) && /import \{ Game, THREE \} from 'amboola3d'/.test(lesson45), "4.5's lesson has Amboola's 3D kit");
+    const strip45 = clean(await page.textContent('.msg.ai:last-child .test-strip'));
+    console.log('4.5 strip:', strip45);
+    check(/Sunset Racer/.test(strip45) && /no errors/.test(strip45), 'the 3D game passed the app\'s test, with the kit and Three.js in the page');
+    await page.click('.msg.ai:last-child .run-code');
+    const game3d = page.frameLocator('#run-frame');
+    await game3d.locator('.a3d-screen button').waitFor({ timeout: 60000 });
+    await page.waitForTimeout(1500);
+    await shot('pro-06-3d-start');
+    await game3d.locator('.a3d-screen button').click();
+    await page.waitForTimeout(800);
+    const run3d = page.frame('run-frame');
+    const played = await run3d.evaluate(async () => {
+      const g = window.amboolaGame;
+      const z0 = g.target.position.z;
+      dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp', bubbles: true }));
+      const t0 = g.time;
+      const end = Date.now() + 20000;
+      while (g.time - t0 < 1.5 && Date.now() < end) await new Promise((r) => setTimeout(r, 30));
+      dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowUp', code: 'ArrowUp', bubbles: true }));
+      return { state: g.state, moved: Math.abs(g.target.position.z - z0), webgl: Boolean(document.querySelector('canvas')?.getContext('webgl2')) };
+    });
+    console.log('4.5 game in Run:', JSON.stringify(played));
+    check(played.state === 'playing' && played.moved > 2, `Run plays the 3D game: Start, and the car drives (${played.moved.toFixed(1)} m)`);
+    await shot('pro-07-3d-driving');
+    await page.click('#run-modal [data-close]');
   } catch (e) {
     console.log('FAIL', e.message);
     failed++;

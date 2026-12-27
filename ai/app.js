@@ -1937,11 +1937,11 @@ function setModel(id) {
   savePrefs();
   renderModelButton();
   renderUsage();
-  if (id === AUTO && was !== AUTO) toast('Auto is on. For each message it picks Amboola 2.1 or 4.4, and how hard it thinks. It runs on your device and is free.');
+  if (id === AUTO && was !== AUTO) toast('Auto is on. For each message it picks Amboola 2.1, 4.4 or 4.5, and how hard it thinks. It runs on your device and is free.');
   if (onDevice(id) && id !== was) {
     const m = modelOf(id);
     toast(deviceHas(id) ? `${m.name} is on. It runs on this device: free, no limits, and it works offline.`
-      : `${m.name} is on. It downloads once (about ${sizeText(m.size)})${isOpen(id) ? ' with your first message' : ''}, then runs on this device: free, no limits, and it works offline.`);
+      : `${m.name} is on. ${m.open?.gpu ? 'It needs a graphics chip this browser can use. ' : ''}It downloads once (about ${sizeText(m.size)})${isOpen(id) ? ' with your first message' : ''}, then runs on this device: free, no limits, and it works offline.`);
     preload(id);
   }
   warmPicked();
@@ -2434,15 +2434,17 @@ function fixChoice(reply) {
   return { model, level, mode: 'coding' };
 }
 
-// Pro builds (Amboola 4.4 at High in Coding mode, or MEGAcode). The reply that started
+// Pro builds (Amboola 4.4 or 4.5 at High in Coding mode, or MEGAcode). The reply that started
 // one keeps its record in reply.pro: { started, plan, reviews, fixes, tests, bestAt, done }.
 // After its tests it gets up to PRO_FIXES fixes on its own, and once the program passes,
-// up to PRO_REVIEWS reviews against the plan (each tested again). New steps start only in
-// the first PRO_STEPS_MS, so a build takes about 10 minutes at most. If later changes
-// break a program that passed, the build ends with the last version that passed.
+// up to PRO_REVIEWS reviews against the plan (each tested again). A new step starts only if
+// it can end within PRO_MS of the start, so a build takes about 10 minutes at most (15 for
+// 4.5, a bigger model that writes more slowly). If later changes break a program that
+// passed, the build ends with the last version that passed.
 const PRO_FIXES = 6;
 const PRO_REVIEWS = 1;
 const PRO_MS = 10 * 60 * 1000;
+const proMs = (model) => (model === '4.5' ? 15 * 60 * 1000 : PRO_MS);
 // The pro build a reply belongs to: the reply itself, or the one before its run of fixes
 // and reviews (and a kept copy of the last version that passed).
 function proOf(chat, reply) {
@@ -2458,13 +2460,13 @@ function proOf(chat, reply) {
   return null;
 }
 // Is there time for another step? It reads the program and writes its changes; at the speed
-// measured on this device, it must end within PRO_MS of the start (a minute a step, before
+// measured on this device, it must end within proMs of the start (a minute a step, before
 // the speed is known).
 function proTime(chat, reply, build) {
   const speed = openState(reply.model)?.speed;
   const tokens = (programsOf(chat).current || '').length / CHARS_PER_TOKEN + 600;
   const step = speed?.read > 0 ? tokens * speed.read + 800 * (speed.write > 0 ? speed.write : speed.read * 4) : 60 * 1000;
-  return Date.now() - build.started + step < PRO_MS;
+  return Date.now() - build.started + step < proMs(reply.model);
 }
 // How a finished pro build went, under its last reply.
 function proNote(build) {
