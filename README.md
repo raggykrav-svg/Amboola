@@ -88,15 +88,16 @@ A separate game in this repo (the racing game is unchanged): a mountain bike gam
 
 ## 🏡 New: Villa Oliva, a house to walk through
 
-A separate game in this repo (the racing game is unchanged): walk through a white Mediterranean villa and its olive garden.
+A separate game in this repo (the racing game is unchanged): the white house on Tasoulas Alkiviadou street in Agios Athanasios, Limassol, built from the June 2026 landscape plan, with the street and the neighbourhood around it.
 
 **▶ Play: [raggykrav-svg.github.io/Amboola/villa/](https://raggykrav-svg.github.io/Amboola/villa/)** · the whole game is [`villa/index.html`](villa/index.html)
 
-![Villa Oliva living room](media/villa-living.jpg)
-![Aerial by day, plunge pool at dusk, lap pool at night, aerial at night](media/villa-views.jpg)
+![From Tasoulas Alkiviadou street, and the living room](media/villa-living.jpg)
+![The plot from above, with the lower street in front](media/villa-views.jpg)
 
-- **The house:** round entrance atrium under a glass dome, living room with folding glass doors, dining room, kitchen with island, study, floating oak stairs, master bedroom with balcony, bathroom with a freestanding tub, children's room and a roof terrace.
-- **The garden:** lap pool, plunge pool, swimming pond with a pool house, citrus walk, tennis court, giant chess, greenhouse, swing, sandbox, play tower with slide, fire pit, dining deck with string lights, guest house, gym and garage, parking with four cars, olive trees, cypresses, lavender and 3D grass.
+- **The site:** the plot (about 76 × 48 m) in terraces from the lower street (▽ 196.50) up to the upper road (▽ 204.31), with retaining walls and steps. The streets and houses around it come from OpenStreetMap; roof colours from an aerial photo.
+- **The buildings:** the main house with living and dining room, kitchen round an open courtyard, covered veranda and roof terrace; the round stair tower with its curved stair down to the street; the carport; the master bedroom pavilion; the long building on the upper road with the entrance lounge, gym with table tennis and two garages.
+- **The garden:** lap pool and rill, citrus walk, swimming pond with a timber sauna and a tea pavilion with a cold plunge, natural playground with a tree house and zipline, fire pit, round table for ten by the barbecue, pickleball court, outdoor gym, giant chess, play lawn with swings, greenhouse; olives, stone pines, cypresses, lemons and oranges, lavender, agaves and grasses.
 - **Controls:** W A S D walk, mouse looks (click to lock), Shift runs, Space jumps, E sits (sofas, benches, the swing), N changes the time of day, M opens the map (tap a place to go there), V flies the drone. On phones: left thumb walks, right thumb looks.
 - **Graphics:** Low, Medium, High and Ultra in ⚙ Settings. At dusk the lamps, pool lights, path lights, string lights and the fire come on.
 

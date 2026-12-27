@@ -16,12 +16,12 @@ Default flow: title, living room, covered terrace, aerial by day and at night. I
 Custom steps (JSON, 3rd argument), each processed in the order place → time → look → drone → eval → frames → shot:
 
 ```bash
-VILLA_Q=ultra node .claude/skills/run-villa/driver.mjs /tmp/villa-shots '[{"place":0,"shot":"living"},{"place":7,"time":22.3,"shot":"lap-night"},{"drone":{"yaw":0.55,"pitch":0.6,"dist":118},"shot":"aerial"}]'
+VILLA_Q=ultra node .claude/skills/run-villa/driver.mjs /tmp/villa-shots '[{"place":0,"shot":"living"},{"place":8,"time":22.3,"shot":"lap-night"},{"drone":{"yaw":0.55,"pitch":0.6,"dist":118},"shot":"aerial"}]'
 ```
 
 | step | effect |
 |---|---|
-| `place: i` | teleport to `PLACES[i]` in walk mode: 0 living room, 1 kitchen, 2 atrium, 3 master bedroom, 4 bathroom, 5 roof terrace, 6 covered terrace, 7 lap pool, 8 citrus walk, 9 pond, 10 play garden, 11 dining deck, 12 guest house, 13 parking, 14 tennis and chess, 15 greenhouse and swing, 16 main gate |
+| `place: i` | teleport to `PLACES[i]` in walk mode: 0 living and dining, 1 kitchen and courtyard, 2 veranda, 3 roof terrace, 4 round stair and street gate, 5 Tasoulas Alkiviadou street, 6 carport, 7 pickleball and outdoor gym, 8 lap pool, 9 play lawn and greenhouse, 10 citrus walk, 11 pond and pavilions, 12 natural playground, 13 fire pit and barbecue, 14 master bedroom, 15 entrance lounge, 16 gym and garages, 17 upper road |
 | `time: h` | time of day (5–24); refreshes sky light, shadows and the indoor probe |
 | `look: [yaw, pitch]` | point the camera (yaw 0 looks north, π south) |
 | `drone: {yaw, pitch, dist}` | aerial orbit around the estate |
@@ -70,3 +70,9 @@ P.yaw = -Math.PI / 2; V.keys.add('KeyW'); V.step(1/30, 135); V.keys.delete('KeyW
 - **Walls built with `wall()`**: the left side of a→b gets `matL`. Exterior walls have two half-thickness skins so the inside can use the probe-lit interior plaster.
 - **Stairs need a way on**: the balustrade starts at the fifth tread because the bottom step is against the study wall.
 - Tree lists hold `[x, y, z, scale]`; cypress lists hold a height in the 4th slot (`sy`/`sxz` in `instanced()`).
+
+## Site layout (since the landscape-plan rebuild)
+
+- Coordinates come from the 1:200 landscape plan: `PX(px)`, `PZ(py)` turn plan pixels into metres; `EL(e)` turns a plan elevation into height above the lower street (196.50). x runs from Tasoulas Alkiviadou (x ≈ -42) to the upper road (x ≈ 40); true north is about +x, 19° towards +z (`sunDirAt` already rotates the sun).
+- `siteH(x, z)` gives the terrace heights (retaining walls sit on the 0.5 m bands where it steps); `outH` is the neighbourhood slope outside `PLOT`. Grass reads its height from `heightTex`.
+- `NBH` holds the neighbourhood (roads with widths, buildings with red/white roof and levels) already in game metres; `buildNeighbourhood()` extrudes it.
