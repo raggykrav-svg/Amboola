@@ -219,9 +219,10 @@ function cleanMessages(list) {
   return msgs;
 }
 
-// A fix answers a test report the app wrote (see app.js, Tests). It counts as 1 message.
+// A fix answers a test report the app wrote (see app.js, Tests). It counts as 1 message, and so
+// does carrying on with an answer the app was closed in the middle of (app.js, resumeOne).
 const REPORT_RE = /^\[Automatic (test report|message) from the Amboola app\b/;
-const kindOf = (body, messages) => (body.kind === 'fix' && REPORT_RE.test(messages[messages.length - 1].content) ? 'fix' : 'chat');
+const kindOf = (body, messages) => ((body.kind === 'fix' || body.kind === 'resume') && REPORT_RE.test(messages[messages.length - 1].content) ? body.kind : 'chat');
 
 function friendlyError(err) {
   if (err instanceof Anthropic.CredentialsError) {
@@ -586,6 +587,14 @@ ${game}
 
 async function fakeReply(messages, user, out, send, signal, choice) {
   const last = String(messages[messages.length - 1].content);
+  // Carrying on with an answer the app was closed in the middle of: the end of the demo answer,
+  // or the whole of it when the app closed before it started.
+  if (choice.kind === 'resume') {
+    if (/closed before you answered/.test(last)) return fakeReply(messages.slice(0, -1), user, out, send, signal, { ...choice, kind: 'chat' });
+    await sleep(300, signal);
+    out(' (The demo answer carries on here, after the app was closed and opened again.)');
+    return { stopReason: 'end_turn' };
+  }
   const asked = last.replace(/\[A note from the Amboola app:[\s\S]*\]\s*$/, '').replace(/\s+/g, ' ').trim().slice(0, 120);
   const coding = choice.mode === 'coding' || choice.level === 'megacode';
   // The app found real pictures on the web for this message and shows them (pictures.js).
@@ -730,8 +739,8 @@ async function handleChat(req, res) {
       message: `${level.name} needs GitHub. Connect GitHub with the apps button in the bottom-left corner, then try again.`,
     });
   }
-  // A fix counts as 1 message, and so does every Auto message: Auto never picks MEGAcode.
-  const cost = choice.kind === 'fix' || choice.auto ? 1 : Math.max(1, Math.round(Number(level.cost) || 1));
+  // A fix counts as 1 message, and so does carrying on, and every Auto message: Auto never picks MEGAcode.
+  const cost = choice.kind === 'fix' || choice.kind === 'resume' || choice.auto ? 1 : Math.max(1, Math.round(Number(level.cost) || 1));
   const coding = choice.mode === 'coding' || choice.level === 'megacode';
 
   const userKey = `u:${user.id}`;

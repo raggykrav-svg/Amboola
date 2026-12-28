@@ -1,0 +1,30 @@
+{
+  "versions": [
+    {
+      "version": 14,
+      "date": "2026-12-28",
+      "title": "Updates, and chats that carry on",
+      "models": [],
+      "notes": [
+        "Updates: when there's a new version of Amboola AI, it gets ready in the background and the app tells you what's new. Press Update to get it, with any new models. Until then you keep the version you have.",
+        "Close Amboola AI while it's answering or building, and it carries on from where it stopped when you open it again. What you were typing is kept too.",
+        "Settings shows which version you have, with Check for updates."
+      ]
+    },
+    {
+      "version": 13,
+      "date": "2026-12-27",
+      "title": "Amboola 4.5",
+      "models": [
+        {
+          "id": "4.5",
+          "name": "Amboola 4.5",
+          "blurb": "The strongest on your device. Makes realistic 3D games with Amboola's 3D kit. Needs a computer with a graphics chip."
+        }
+      ],
+      "notes": [
+        "Amboola 4.5, a new model: the strongest one that runs on your device. It makes realistic 3D games, like racing, flying and walking around a world, with Amboola's 3D kit. It needs a computer with a graphics chip, and downloads about 2.9 GB the first time you use it."
+      ]
+    }
+  ]
+}

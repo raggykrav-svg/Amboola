@@ -28,7 +28,7 @@
 // go of it.
 //
 // Messages in: load {model, repo, gpu}, warm {model, repo, prefix, gpu}, ask {job, model,
-// messages, prefix, limitMs, maxTokens, think, sampling, gpu}, stop {job}, forget {model}.
+// messages, prefix, limitMs, maxTokens, think, sampling, start, gpu}, stop {job}, forget {model}.
 // Messages out: device, progress, ready, speed {model, read, write}, thinking, text, rewind
 // {job, text} (the answer so far is now just text: it went back, or the guard changed its
 // end), done, error, gone {model} (let go of, to make room), and gpu-failed {model} (the page
@@ -300,11 +300,12 @@ const END = /<\|im_end\|>|<\|endoftext\|>/g;
 // most that many tokens, which the person doesn't see, then answers. prefix: the start of
 // the instructions, the same from question to question, so it's read once and kept.
 // limitMs: the answer ends within this many ms of the start, at the end of a sentence
-// (Fast and Medium on 4.4); 0 for no limit.
-async function answer({ job, model: id, repo, messages, prefix = '', limitMs = 0, maxTokens = 1024, think = 0, sampling = {}, thinkSampling = sampling }) {
+// (Fast and Medium on 4.4); 0 for no limit. start: what the answer already has (the app
+// closed while it was written): it writes on from there, without thinking first.
+async function answer({ job, model: id, repo, messages, prefix = '', limitMs = 0, maxTokens = 1024, think = 0, sampling = {}, thinkSampling = sampling, start = '' }) {
   makeRoom(id);
   const m = await load(id, repo);
-  if (m.device !== 'webgpu' || limitMs) think = 0; // on the processor, thinking would take minutes
+  if (m.device !== 'webgpu' || limitMs || start) think = 0; // on the processor, thinking would take minutes
   const { InterruptableStoppingCriteria } = await tools();
   const stop = new InterruptableStoppingCriteria(); // the Stop button
   stops.set(job, stop);
@@ -340,8 +341,13 @@ async function answer({ job, model: id, repo, messages, prefix = '', limitMs = 0
       prompt = `${prompt}${kept}\n</think>\n\n`;
       try { input = await inputsFor(m, id, prompt, prefix); } catch (e) { input = plain(prompt, e); }
     }
-    // The answer, on the clock when it has one (../timed.js).
-    let text = '';
+    // The answer, on the clock when it has one (../timed.js), on from its start when it has one.
+    const answerFrom = input.inputs.input_ids.dims[1]; // where the answer starts in input_ids
+    let text = start;
+    if (start) {
+      const from = `${prompt}${start}`;
+      try { input = await inputsFor(m, id, from, prefix); } catch (e) { input = plain(from, e); }
+    }
     const said = []; // its token ids, for the clock
     let readFrom = performance.now();
     let firstAt = 0;
@@ -377,9 +383,8 @@ async function answer({ job, model: id, repo, messages, prefix = '', limitMs = 0
       postMessage({ type: 'text', job, text: clean });
       if (guard?.see(text, clean)) copying.interrupt();
     };
-    const answerFrom = input.inputs.input_ids.dims[1]; // where the answer starts in input_ids
     let room = maxTokens;
-    let partPrompt = prompt;
+    let partPrompt = `${prompt}${start}`;
     const eos = [].concat(m.model.generation_config?.eos_token_id ?? tok.eos_token_id).map(Number);
     let a;
     let ended = false;

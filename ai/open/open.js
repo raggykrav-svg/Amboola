@@ -174,9 +174,11 @@ export function warmOpen(id, prefix) {
 // ends within this many ms, at the end of a sentence (0: no clock). onText(piece) hears
 // the answer as it's written; onRewind(text), that the answer so far is now just text (it
 // was writing the same thing over and over, so it went back: repeats.js); and
-// onThinking(chars), how far its thinking got (High). Resolves with { text, tokens, ms,
-// cut, late, stopped, device, readTokens, cachedTokens, rewinds }.
-export async function askOpen({ model, messages, prefix = '', limitMs = 0, maxTokens, think = 0, sampling, thinkSampling, onText = () => {}, onRewind = () => {}, onThinking = () => {}, signal }) {
+// onThinking(chars), how far its thinking got (High). start: what the answer already has (the
+// app closed while it was written): the model writes on from there, and onText hears only
+// what it adds. Resolves with { text, tokens, ms, cut, late, stopped, device, readTokens,
+// cachedTokens, rewinds }, the text with the start in it.
+export async function askOpen({ model, messages, prefix = '', limitMs = 0, maxTokens, think = 0, sampling, thinkSampling, start = '', onText = () => {}, onRewind = () => {}, onThinking = () => {}, signal }) {
   await loadOpen(model);
   if (signal?.aborted) throw new DOMException('Stopped', 'AbortError');
   const job = nextJob++;
@@ -185,6 +187,6 @@ export async function askOpen({ model, messages, prefix = '', limitMs = 0, maxTo
   return new Promise((resolve, reject) => {
     jobs.set(job, { model, onText, onRewind, onThinking, resolve, reject });
     signal?.addEventListener('abort', () => w.postMessage({ type: 'stop', job }), { once: true });
-    w.postMessage({ type: 'ask', job, ...about(model), messages, prefix, limitMs, maxTokens, think, sampling, thinkSampling });
+    w.postMessage({ type: 'ask', job, ...about(model), messages, prefix, limitMs, maxTokens, think, sampling, thinkSampling, start });
   });
 }

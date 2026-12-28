@@ -22,6 +22,8 @@ import { isOpen, askOpen, loadOpen, openState, onOpenChange, openDownloaded, rem
 import { openAsk, openPrefix, openSettings as openAskSettings, openLimit, openReading, openWriting, openShare, openPro, PLAN_ASK, WRITE_ASK, REVIEW_ASK, CHARS_PER_TOKEN, fixOpenSelf } from './open/prompt.js';
 import { loadBook, findFacts, kindOf } from './facts/facts.js';
 import { pictureAsk, findPictures, pictureNote, wikimediaUrl } from './pictures.js';
+import { updates, startUpdates, checkUpdates, installUpdate, versionHistory } from './updates.js';
+import { RESUME_NOTE, RESUME_EMPTY, joinOn, markUnfinished, unfinished, chatToOpen } from './resume.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -126,22 +128,58 @@ function unpackChats(list) {
 function loadUserData() {
   chats = unpackChats(store.get(`chats:${profile.id}`, []));
   localUsage = store.get(`usage:${profile.id}`, {});
+  closedFor = Math.max(0, Date.now() - (Number(store.get(`alive:${profile.id}`, 0)) || Date.now()));
   const froze = frozenTest();
-  // A reply that was still arriving when the page closed counts as stopped.
-  for (const c of chats) {
-    for (const m of c.messages) {
-      if (m.status === 'thinking' || m.status === 'streaming') m.status = 'stopped';
-      if (m.test && (m.test.state === 'waiting' || m.test.state === 'running')) delete m.test; // never finished
-    }
-  }
+  // A reply that was still being written when the app closed carries on when it opens again
+  // (resumeAll), and so does a test that hadn't finished, and with it the build. One the
+  // person stopped stays stopped.
+  markUnfinished(chats);
   if (froze) saveChats();
   loadPrefs();
 }
+let closedFor = 0; // how long the app was closed before it opened now, in ms
 function saveChats() {
   chats.sort((a, b) => b.updatedAt - a.updatedAt);
   if (chats.length > 60) chats.length = 60;
   store.set(`chats:${profile.id}`, chats, packChats);
+  store.set(`alive:${profile.id}`, Date.now()); // when the app last saved: how long it was closed
 }
+// While Amboola writes, what it wrote so far is saved every couple of seconds, so a closed app
+// (or one the phone stopped) has it when it opens again. Everything is saved when it's hidden.
+let saveTimer = 0;
+function saveSoon() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = 0;
+    if (profile) saveChats();
+  }, 2000);
+}
+function saveNow() {
+  clearTimeout(saveTimer);
+  saveTimer = 0;
+  if (!profile) return;
+  saveChats();
+  saveDraft();
+}
+addEventListener('pagehide', saveNow);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+
+// What the person was typing, for each chat ('' for a new one), kept when the app closes.
+const draftKey = () => `drafts:${profile.id}`;
+let draftTimer = 0;
+function saveDraft() {
+  clearTimeout(draftTimer);
+  if (!profile) return;
+  const drafts = store.get(draftKey(), {});
+  const text = $('#input').value;
+  const at = ui.currentId || '';
+  if (text.trim()) drafts[at] = text.slice(0, 20000);
+  else delete drafts[at];
+  for (const id of Object.keys(drafts)) if (id && !chats.some((c) => c.id === id)) delete drafts[id];
+  store.set(draftKey(), drafts);
+}
+const saveDraftSoon = () => { clearTimeout(draftTimer); draftTimer = setTimeout(saveDraft, 400); };
+const draftFor = (id) => (profile ? store.get(draftKey(), {})[id || ''] || '' : '');
 function saveLocalUsage() { store.set(`usage:${profile.id}`, localUsage); }
 
 // Inside Claude (as an artifact), Claude answers for free with the person's own plan, and
@@ -247,6 +285,7 @@ const ui = {
   run: null, // { token, errors }: what the probe in the Run preview reported
   lastFocus: null,
   greeting: '', // the last new-chat greeting, so the next one is different
+  news: null, // what the What's new window shows: { ready, updated, list }
 };
 const currentChat = () => chats.find((c) => c.id === ui.currentId) || null;
 
@@ -424,8 +463,14 @@ function enterApp() {
   $('#me').innerHTML = `${avatarHtml()}<span>${escapeHtml(firstName(profile.name))}</span>`;
   renderMode();
   renderModelButton();
-  openChat(null);
+  // The chat that was still answering or building when the app closed, or the one that was
+  // open if it closed less than an hour ago, opens again; otherwise a new chat.
+  const away = closedFor;
+  closedFor = 0;
+  openChat(chatToOpen(chats, { was: store.get(`open:${profile.id}`, ''), away }));
   refreshServerUsage();
+  renderUpdates();
+  resumeAll(away);
 }
 
 function makeTitle(text) {
@@ -447,7 +492,13 @@ function starters() {
 
 function openChat(id) {
   if (reader.chat && reader.chat.id !== id && !talk.open) stopReading();
+  if (profile && ui.currentId !== id) saveDraft();
   ui.currentId = id;
+  if (profile) {
+    store.set(`open:${profile.id}`, id || '');
+    $('#input').value = draftFor(id);
+    autoGrow();
+  }
   const chat = currentChat();
   $('#chat-title').textContent = chat ? chat.title : '';
   closeMenu(false);
@@ -536,7 +587,7 @@ function aiInner(chat, m, i) {
     `<button class="primary brain-go" type="button" data-brain-setup>${icon('i-bolt')}<span>Add a Claude key</span></button></div>`;
   const mega = m.level === 'megacode';
   const own = onDevice(m.model); // a model on this device: no 10-minute MEGAcode builds there
-  const since = Number(m.startedAt) || Date.now();
+  const since = (Number(m.startedAt) || Date.now()) + (m.paused || 0);
   // A pro build's plan (4.4): open while it's written, then folded away above the program.
   const plan = m.pro?.plan ? `<details class="plan"${live && !m.text ? ' open' : ''}><summary>${icon('i-think')}<span>The plan</span></summary>` +
     `<div class="md">${renderMarkdown(m.pro.plan, MD)}</div></details>` : '';
@@ -553,6 +604,8 @@ function aiInner(chat, m, i) {
   const edits = /```|~~~/.test(m.text || '') ? programsOf(chat).steps.get(i)?.edits || [] : [];
   let html = plan + picturesHtml(m) + (m.text ? `<div class="md">${renderMarkdown(m.text, { ...MD, edits })}</div>` : '');
   if (live && m.pro && !mega) html += `<div class="thinking building">${DOTS}<span>Building · ${elapsedHtml(since)}</span></div>`;
+  // Carrying on after the app was closed: until the rest starts coming (the model loads again first).
+  else if (live && m.resumed && m.status === 'thinking' && !mega) html += `<div class="thinking building">${DOTS}<span>Carrying on from where it stopped</span></div>`;
   if (live && mega) {
     html += isOwn(m.model) ? `<div class="thinking building">${DOTS}<span>Planning your game</span></div>`
       : own ? `<div class="thinking building">${DOTS}<span>Building · ${elapsedHtml(since)}</span></div>`
@@ -563,6 +616,10 @@ function aiInner(chat, m, i) {
   if (m.refused) html += '<p class="note">Amboola can\'t help with that one. Try asking another way.</p>';
   if (m.cut) html += '<p class="note">This reply was cut off. Ask Amboola to keep going.</p>';
   if (m.status === 'stopped') html += '<p class="note">Stopped.</p>';
+  if (m.status === 'interrupted' && !live) {
+    html += last ? `<p class="note">The app closed while Amboola was writing this. <button type="button" class="link-btn" data-resume="${i}">Carry on</button></p>`
+      : '<p class="note">Stopped when the app closed.</p>';
+  }
   if (m.status === 'error') {
     const connect = m.errorCode === 'needs_github' && !hasGitHub()
       ? ' <button type="button" class="link-btn" data-connect="github">Connect GitHub</button>' : '';
@@ -651,6 +708,7 @@ function paintLast(chat) {
 // Repaints the open chat's reply once per frame. Replies in other chats keep
 // arriving in the background and show when their chat is opened.
 function paintSoon(chat) {
+  saveSoon();
   if (chat.id !== ui.currentId || paintFrame) return;
   paintFrame = requestAnimationFrame(() => {
     paintFrame = 0;
@@ -728,6 +786,11 @@ function send(text, { voice = false, onReply = null } = {}) {
     return null;
   }
   if (!canStart() || !canAfford()) return null;
+  if (!voice) {
+    $('#input').value = '';
+    autoGrow();
+    saveDraft(); // sent: no longer a draft
+  }
   let chat = currentChat();
   if (!chat) {
     const hadFocus = document.activeElement === $('#input');
@@ -741,10 +804,6 @@ function send(text, { voice = false, onReply = null } = {}) {
   chat.messages.push(msg);
   // (Amboola 1.3 and 1.5 read a game as its plan, so they don't need the copy.)
   if (isCoding(choice()) && isClaude(choice().model) && needsProgramCopy(chat)) msg.program = programsOf(chat).current;
-  if (!voice) {
-    $('#input').value = '';
-    autoGrow();
-  }
   return ask(chat, { voice, onReply });
 }
 
@@ -767,7 +826,7 @@ function canStart(c = choice(), quiet = false) {
 // What one message costs from the usage limits. Only Claude's messages count: MEGAcode
 // as 5, and a fix (Claude fixing the problems a test found) as 1. The models on this
 // device cost nothing, and so does Auto, which picks one of them.
-const costOf = (c, kind = 'chat') => (onDevice(c.model) || c.auto ? 0 : kind === 'fix' ? 1 : levelOf(c.level).cost);
+const costOf = (c, kind = 'chat') => (onDevice(c.model) || c.auto ? 0 : kind === 'fix' || kind === 'resume' ? 1 : levelOf(c.level).cost);
 
 // True when the usage limits leave room for one message that costs this much.
 // Otherwise says why (unless quiet) and returns false.
@@ -789,13 +848,22 @@ function canAfford(cost = costOf(choice()), quiet = false) {
 // kind 'fix': Amboola answers a test report (see Tests), with the model and level
 // that wrote the program, and it counts as 1 message. voice: the message was spoken,
 // so Amboola answers in a few plain sentences to be read aloud.
-async function ask(chat, { kind = 'chat', choice: c = choice(), voice = false, onReply = null } = {}) {
+// resume: a reply that was still being written when the app closed, which carries on from
+// what it has (see resumeAll).
+async function ask(chat, { kind = 'chat', choice: c = choice(), voice = false, onReply = null, resume = null } = {}) {
   const owner = profile;
   if (voice) c = { ...c, voice: true };
-  const reply = { role: 'assistant', text: '', status: 'thinking', ...c, startedAt: Date.now() };
-  if (kind === 'fix') reply.fix = true;
-  if (c.auto) reply.activity = 'Auto is picking a model';
-  chat.messages.push(reply);
+  const reply = resume || { role: 'assistant', text: '', status: 'thinking', ...c, startedAt: Date.now() };
+  if (resume) {
+    reply.status = 'thinking';
+    reply.resumed = (reply.resumed || 0) + 1;
+    reply.activity = 'Carrying on from where it stopped';
+    delete reply.error;
+  } else {
+    if (kind === 'fix') reply.fix = true;
+    if (c.auto) reply.activity = 'Auto is picking a model';
+    chat.messages.push(reply);
+  }
   chat.updatedAt = Date.now();
   // Running first, so the new reply is drawn as "Thinking", never as a finished reply.
   const controller = new AbortController();
@@ -807,9 +875,10 @@ async function ask(chat, { kind = 'chat', choice: c = choice(), voice = false, o
   syncComposer();
   onReply?.(chat, reply);
   // "Read every reply aloud" (Settings, Voice) reads it as it arrives.
-  if (!voice && kind === 'chat' && prefs.voice.readAll && canSpeak() && chat.id === ui.currentId) readReply(chat, reply, { live: true });
-  // "Show me a picture of a tiger": real pictures from the web, found while the model answers.
-  if (kind === 'chat') lookForPictures(chat, reply, c);
+  if (!voice && !resume && kind === 'chat' && prefs.voice.readAll && canSpeak() && chat.id === ui.currentId) readReply(chat, reply, { live: true });
+  // "Show me a picture of a tiger": real pictures from the web, found while the model answers
+  // (again, for a reply that carries on, if they hadn't been found yet).
+  if (resume) { if (reply.web?.status === 'looking') searchPictures(chat, reply); } else if (kind === 'chat') lookForPictures(chat, reply, c);
   try {
     if (c.auto) {
       c = { ...c, ...autoPick(chat, c) };
@@ -823,6 +892,13 @@ async function ask(chat, { kind = 'chat', choice: c = choice(), voice = false, o
       const history = historyFor(chat);
       const note = pictureNote(await picturesIn(reply, 4000));
       if (note && history.at(-1)?.role === 'user') history.at(-1).content += `\n\n[A note from the Amboola app: ${note}]`;
+      // Carrying on: Claude reads what it wrote so far and writes the rest, or answers now when
+      // the app closed before it wrote anything. Either way it counts as 1 message.
+      const from = resume ? reply.text : '';
+      if (resume) {
+        history.push(...(from ? [{ role: 'assistant', content: from }, { role: 'user', content: RESUME_NOTE }] : [{ role: 'user', content: RESUME_EMPTY }]));
+        kind = 'resume';
+      }
       // A server on a free plan sleeps when nobody uses it: say so while it wakes.
       let b = await Promise.race([brain, delay(2500).then(() => null)]);
       if (!b) {
@@ -831,8 +907,8 @@ async function ask(chat, { kind = 'chat', choice: c = choice(), voice = false, o
         b = await brain;
         if (reply.activity?.startsWith('Waking')) delete reply.activity;
       }
-      if (b.kind === 'server') await askServer(history, chat, reply, controller.signal, c, kind);
-      else if (b.kind === 'artifact' || b.kind === 'key') await askArtifact(b.sample, history, chat, reply, controller.signal, c, kind);
+      if (b.kind === 'server') await askServer(history, chat, reply, controller.signal, c, kind, from);
+      else if (b.kind === 'artifact' || b.kind === 'key') await askArtifact(b.sample, history, chat, reply, controller.signal, c, kind, from);
       else { reply.status = 'notice'; reply.text = NO_BRAIN; }
     }
     if (reply.status === 'thinking' || reply.status === 'streaming') reply.status = 'done';
@@ -845,7 +921,8 @@ async function ask(chat, { kind = 'chat', choice: c = choice(), voice = false, o
     }
   } finally {
     delete reply.activity;
-    reply.tookMs = Date.now() - reply.startedAt;
+    delete reply.raw;
+    reply.tookMs = Date.now() - reply.startedAt - (reply.paused || 0);
     if (ui.running.get(chat.id)?.controller === controller) ui.running.delete(chat.id);
     if (profile === owner) { // not signed out meanwhile
       chat.updatedAt = Date.now();
@@ -860,6 +937,36 @@ async function ask(chat, { kind = 'chat', choice: c = choice(), voice = false, o
     }
     replyChanged(reply);
   }
+}
+
+// ---------- Carrying on after the app was closed (resume.js) ----------
+// When the app opens again, each of them carries on: the reply from where it stopped, or the
+// test (and the build after it). away: how long the app was closed, which a build's time doesn't count.
+function resumeAll(away = 0) {
+  for (const chat of chats.filter(unfinished).sort((a, b) => b.updatedAt - a.updatedAt)) resumeOne(chat, chat.messages.length - 1, false, away);
+}
+function resumeOne(chat, i, asked = false, away = 0) {
+  const m = chat?.messages[i];
+  if (!m || i !== chat.messages.length - 1 || ui.running.has(chat.id) || !profile) return;
+  if (away > 0) {
+    m.paused = (m.paused || 0) + away;
+    const build = proOf(chat, m);
+    if (build && !build.done) build.paused = (build.paused || 0) + away;
+  }
+  if (m.test?.state === 'interrupted') {
+    delete m.test;
+    if (!testReply(chat, m)) endBuild(chat, m);
+    saveChats();
+    paintMessage(chat, m);
+    return;
+  }
+  if (m.status !== 'interrupted') return;
+  const c = { model: isModel(m.model) ? m.model : CONFIG.defaultModel, level: LEVELS.some((l) => l.id === m.level) ? m.level : CONFIG.defaultLevel, mode: m.mode === 'coding' ? 'coding' : 'chat' };
+  if (m.auto && !isModel(m.model)) c.auto = true;
+  if (m.voice) c.voice = true;
+  // Claude counts 1 message for carrying on.
+  if (!canStart(c, !asked) || !canAfford(costOf(c, 'resume'), !asked)) return;
+  ask(chat, { kind: m.fix ? 'fix' : 'chat', choice: c, resume: m });
 }
 
 // A chat you're not looking at finished: say so, and mark the tab if it's hidden.
@@ -981,7 +1088,7 @@ function serverError(status, info) {
 }
 
 // The Amboola server streams events: text, status, sources, usage, refusal, done, error.
-async function askServer(history, chat, reply, signal, c, kind) {
+async function askServer(history, chat, reply, signal, c, kind, from = '') {
   const body = {
     messages: history,
     model: c.model,
@@ -1002,9 +1109,10 @@ async function askServer(history, chat, reply, signal, c, kind) {
     let settle;
     const finished = new Promise((resolve, reject) => { settle = { resolve, reject }; });
     finished.catch(() => {}); // awaited below; this only keeps an early failure from being reported twice
+    const onEvent = carryOn(from, reply, onServerEvent);
     live.jobs.set(job, (evt) => {
       if (evt.type === 'lost') { settle.reject(new Error(evt.message)); return; }
-      try { onServerEvent(evt, chat, reply); } catch (e) { settle.reject(e); return; }
+      try { onEvent(evt, chat, reply); } catch (e) { settle.reject(e); return; }
       if (evt.type === 'done') settle.resolve();
     });
     try {
@@ -1030,7 +1138,27 @@ async function askServer(history, chat, reply, signal, c, kind) {
   }
   const res = await post({}, { signal });
   if (!res.ok || !res.body) throw serverError(res.status, await res.json().catch(() => ({})));
-  await readEvents(res.body, (evt) => onServerEvent(evt, chat, reply));
+  const onEvent = carryOn(from, reply, onServerEvent);
+  await readEvents(res.body, (evt) => onEvent(evt, chat, reply));
+}
+
+// Carrying on with a reply the app closed in the middle of: Claude reads what it wrote so far
+// (as its own last answer, then RESUME_NOTE) and writes the rest, which goes after it. carryOn
+// wraps the server's events so the text that comes in is what follows; when Claude starts by
+// writing the end of what was there again, that part shows once (joinOn).
+function carryOn(from, reply, onEvent) {
+  if (!from) return onEvent;
+  let more = '';
+  return (evt, chat) => {
+    if (evt.type !== 'text') return onEvent(evt, chat, reply);
+    more += evt.text;
+    delete reply.activity;
+    reply.text = joinOn(from, more);
+    reply.status = 'streaming';
+    paintSoon(chat);
+    replyChanged(reply);
+    return undefined;
+  };
 }
 
 function onServerEvent(evt, chat, reply) {
@@ -1096,7 +1224,7 @@ async function artifactPick(sample, history, c, signal) {
 }
 
 // Inside Claude (as an artifact), the page asks Claude directly with `sample`.
-async function askArtifact(sample, history, chat, reply, signal, c, kind) {
+async function askArtifact(sample, history, chat, reply, signal, c, kind, from = '') {
   const cost = costOf(c, kind);
   localUsage = addMessage(localUsage, CONFIG.limits, Date.now(), cost);
   saveLocalUsage();
@@ -1121,13 +1249,13 @@ async function askArtifact(sample, history, chat, reply, signal, c, kind) {
       effort: ARTIFACT_EFFORT[c.level] || 'medium',
       onText: ({ text }) => {
         if (!text || /^thinking(\.\.\.|…)?$/i.test(text.trim())) return;
-        reply.text = text;
+        reply.text = from ? joinOn(from, text) : text;
         reply.status = 'streaming';
         paintSoon(chat);
         replyChanged(reply);
       },
     });
-    if (result?.text) reply.text = result.text;
+    if (result?.text) reply.text = from ? joinOn(from, result.text) : result.text;
     if (result?.truncated) reply.cut = true;
   } catch (e) {
     if (!signal.aborted && !reply.text) { localUsage = refundMessage(localUsage, cost); saveLocalUsage(); }
@@ -1228,6 +1356,7 @@ function finishGame(chat, reply, raw) {
 // model downloads (then it stays on the device), and the reply shows how far that got.
 async function askOwnReply(chat, reply, signal, c) {
   const name = modelOf(c.model).name;
+  reply.text = ''; // carrying on: they answer in seconds, so they answer again
   const mega = c.level === 'megacode';
   const thinking = mega ? `${name} is planning your game` : 'Thinking';
   const off = onOwnChange((id, s) => {
@@ -1437,8 +1566,12 @@ async function askOpenReply(chat, reply, signal, c) {
   // A pro build (4.4 at High in Coding mode, or MEGAcode): a new program is planned first,
   // then written from the plan, then tested, fixed and reviewed (see Tests).
   const pro = openPro(c) && !reply.fix;
-  const planFirst = pro && !current;
-  if (pro) reply.pro = { started: reply.startedAt, plan: '', reviews: 0, fixes: 0, tests: 0 };
+  // Carrying on (the app closed while it wrote): a plan that was done is kept, and the program
+  // goes on from what it has. A plan that wasn't done is made again.
+  // (planned: the plan is done, or the build changes a program and needs none.)
+  if (pro && reply.pro && !reply.pro.planned) { reply.pro.plan = ''; reply.text = ''; delete reply.raw; }
+  const planFirst = pro && !current && !reply.pro?.planned;
+  if (pro && !reply.pro) reply.pro = { started: reply.startedAt, plan: '', reviews: 0, fixes: 0, tests: 0, planned: !planFirst };
   const working = planFirst ? 'Planning the build' : pro ? `${name} is building` : c.level === 'megacode' ? `${name} is building` : 'Thinking';
   // Questions of fact and sums are looked up while the model gets ready.
   let checking = true;
@@ -1502,15 +1635,21 @@ async function askOpenReply(chat, reply, signal, c) {
       });
       if (plan.stopped || signal.aborted) { reply.status = 'stopped'; return; }
       reply.pro.plan = tidyPlan(plan.text || reply.pro.plan);
+      reply.pro.planned = true;
       reply.activity = `${name} is writing the program`;
       paintSoon(chat);
-      messages = [...messages, { role: 'assistant', content: reply.pro.plan }, { role: 'user', content: WRITE_ASK }];
     }
+    if (pro && reply.pro.planned && (planFirst || reply.pro.plan)) messages = [...messages, { role: 'assistant', content: reply.pro.plan }, { role: 'user', content: WRITE_ASK }];
+    // On from what it wrote before the app closed (not on the clock, where answers take a second or two).
+    const start = settings.limitMs ? '' : reply.raw ?? reply.text ?? '';
+    raw = start;
+    if (!start) reply.text = '';
     result = await askOpen({
       model: c.model,
       messages,
       prefix,
       ...settings,
+      start,
       signal,
       onThinking: () => {
         if (reply.text || reply.activity === `${name} is thinking`) return;
@@ -1522,6 +1661,7 @@ async function askOpenReply(chat, reply, signal, c) {
         const text = fixOpenSelf(raw.replace(/^\s+/, ''), c.model);
         if (!text) return;
         delete reply.activity;
+        reply.raw = raw; // what the model wrote, kept until it's done in case it has to carry on
         reply.text = text;
         reply.status = 'streaming';
         paintSoon(chat);
@@ -1530,6 +1670,7 @@ async function askOpenReply(chat, reply, signal, c) {
       // It was writing the same thing over and over: it went back, and writes on from text.
       onRewind: (text) => {
         raw = text;
+        reply.raw = raw;
         reply.text = fixOpenSelf(raw.replace(/^\s+/, ''), c.model);
         paintSoon(chat);
         replyChanged(reply);
@@ -1854,6 +1995,11 @@ function levelRow(m, l, current) {
     `${on ? `<span class="menu-check">${icon('i-check')}</span>` : ''}</button>`;
 }
 
+// A model that comes with the update that's ready: pressing it shows the update.
+const soonRow = (m) => `<div class="menu-item"><button type="button" class="menu-row soon" data-soon="${escapeHtml(m.id)}">` +
+  `<span class="model-badge">${escapeHtml(m.id)}</span><span class="menu-text"><strong>${escapeHtml(m.name)}</strong><small>${escapeHtml(m.blurb || '')}</small>` +
+  `<span class="tags"><span class="tag new">New</span><span class="tag">${icon('i-download')}Update to get it</span></span></span></button></div>`;
+
 function renderModelMenu() {
   const menu = $('#model-menu');
   if (ui.menu.view === 'levels') {
@@ -1863,7 +2009,9 @@ function renderModelMenu() {
       `<div class="menu-list">${LEVELS.map((l) => levelRow(m, l, levelFor(m.id))).join('')}</div>`;
   } else {
     const c = choice();
-    menu.innerHTML = `<p class="menu-title">Amboola · on your device</p><div class="menu-list">${OPEN_LIST.map((m) => modelRow(m, c)).join('')}${autoRow(c)}</div>` +
+    const coming = comingModels();
+    const soon = coming.length ? '<p class="menu-title">New · comes with the update</p><div class="menu-list">' + coming.map((m) => soonRow(m)).join('') + '</div>' : '';
+    menu.innerHTML = `${soon}<p class="menu-title">Amboola · on your device</p><div class="menu-list">${OPEN_LIST.map((m) => modelRow(m, c)).join('')}${autoRow(c)}</div>` +
       `<p class="menu-title">Trained from zero by Amboola · on your device</p><div class="menu-list">${OWN_MODELS.map((m) => modelRow(m, c)).join('')}</div>` +
       `<p class="menu-title">Extra · needs a Claude key or server</p><div class="menu-list">${CLAUDE_LIST.map((m) => modelRow(m, c)).join('')}</div>` +
       '<p class="menu-tip">Double-click a model to see its levels.</p>';
@@ -2466,7 +2614,7 @@ function proTime(chat, reply, build) {
   const speed = openState(reply.model)?.speed;
   const tokens = (programsOf(chat).current || '').length / CHARS_PER_TOKEN + 600;
   const step = speed?.read > 0 ? tokens * speed.read + 800 * (speed.write > 0 ? speed.write : speed.read * 4) : 60 * 1000;
-  return Date.now() - build.started + step < proMs(reply.model);
+  return Date.now() - build.started - (build.paused || 0) + step < proMs(reply.model);
 }
 // How a finished pro build went, under its last reply.
 function proNote(build) {
@@ -2474,7 +2622,7 @@ function proNote(build) {
   if (build.fixes) parts.push(`fixed ${plural(build.fixes, 'time')}`);
   if (build.reviews) parts.push('reviewed against its plan');
   if (build.kept) parts.push('kept the last version that passed');
-  return `Pro build: ${parts.filter(Boolean).join(', ')} · ${clock(Date.now() - build.started)} in all`;
+  return `Pro build: ${parts.filter(Boolean).join(', ')} · ${clock(Date.now() - build.started - (build.paused || 0))} in all`;
 }
 // A reply in a pro build that has no program to test (a review that found nothing to
 // change, or a stop): the build ends there.
@@ -2601,6 +2749,10 @@ function testHtml(chat, m, i) {
   const t = m.test;
   const name = `“${escapeHtml(t.title || 'the program')}”`;
   if (t.state === 'waiting') return `<div class="test-strip wait">${DOTS}<span>Testing ${name} next</span></div>`;
+  if (t.state === 'interrupted') {
+    const now = i === chat.messages.length - 1 ? ` <button type="button" class="link-btn" data-resume="${i}">Test it now</button>` : '';
+    return `<div class="test-strip wait"><span>The app closed before ${name} was tested.</span>${now}</div>`;
+  }
   if (t.state === 'running') return `<div class="test-strip run">${DOTS}<span>Testing ${name}: playing it for a few seconds</span></div>`;
   const errors = t.errors || [];
   const failed = t.failed || [];
@@ -3507,10 +3659,114 @@ function openInstall() {
   openModal('install-modal');
 }
 
-// The saved copy that lets the installed app open offline. Not inside Claude, not from a file.
-function registerWorker() {
-  if (!('serviceWorker' in navigator) || window.claude?.use || !window.isSecureContext || !/^https?:$/.test(location.protocol)) return;
-  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* still works, just not offline */ }));
+// ---------- Updates ----------
+// A new version of the app gets ready in the background (sw.js, updates.js): the bar above the
+// message box says so, with what's new, and Update installs it. Until then the app keeps the
+// version it has, so a new model comes with the update: the model menu shows it as "New".
+// After an update, What's new shows once.
+const LATER = 'amboola-ai:update-later'; // the update the person put off, for this visit (sessionStorage)
+const SEEN = 'seen-version'; // the newest version whose What's new this device has shown
+const RETURNING = (() => { try { return localStorage.getItem(PREFIX + 'accounts') !== null; } catch { return false; } })();
+let newsShown = false;
+
+function later() { try { return Number(sessionStorage.getItem(LATER)) || 0; } catch { return 0; } }
+const dateText = (iso) => {
+  const d = new Date(`${iso}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+};
+// The models that come with the update and aren't in this version.
+const comingModels = () => (updates.ready ? updates.news.flatMap((v) => v.models || []).filter((m) => m?.id && !isModel(m.id)) : []);
+// Another window updated the app: this one still runs the version it opened with.
+const updatedElsewhere = () => updates.mode === 'release' && updates.page > 0 && updates.version > updates.page;
+
+function renderUpdates() {
+  // The bar above the message box.
+  const bar = $('#update-bar');
+  const elsewhere = updatedElsewhere();
+  const show = Boolean(profile) && (elsewhere || (updates.ready && later() < updates.latest));
+  bar.hidden = !show;
+  if (show) {
+    const newest = updates.news[0];
+    const models = comingModels();
+    const what = models.length ? `New: ${models.map((m) => m.name).join(', ')}` : newest?.title || "See what's new";
+    $('#update-text').innerHTML = elsewhere
+      ? `Amboola AI was updated to version ${updates.version} in another window.<small>Open it again here to use it.</small>`
+      : `Version ${updates.latest} is ready to install.<small>${escapeHtml(what)}</small>`;
+    $('#update-news').hidden = elsewhere;
+    $('#update-go').textContent = updates.busy === 'updating' ? 'Updating…' : elsewhere ? 'Open again' : 'Update';
+    $('#update-go').disabled = updates.busy === 'updating';
+  }
+  // Settings, The app: Updates.
+  const v = updates.page || updates.version;
+  const about = [];
+  if (updates.mode === 'dev') about.push(`Version ${v}. This copy runs from your own computer, so it always has the newest files: there's nothing to update.`);
+  else if (updates.mode === 'none') about.push(v ? `Version ${v}. Here it updates itself each time it opens.` : 'It updates itself each time it opens.');
+  else if (elsewhere) about.push(`Version ${updates.version} is installed. This window still runs version ${updates.page}: open the app again to use the new one.`);
+  else if (updates.busy === 'checking') about.push(`Version ${v}. Checking for updates…`);
+  else if (updates.busy === 'downloading') about.push(`Version ${v}. Downloading the newest version…`);
+  else if (updates.ready) about.push(`Version ${v}. Version ${updates.latest} is ready: press Update now to get it.`);
+  else if (v) about.push(`Version ${v}. You have the newest version.`);
+  else about.push('Getting the app ready on this device…');
+  if (updates.mode === 'release' && !updates.ready && !elsewhere) about.push('New versions download by themselves, and Amboola tells you when one is ready.');
+  $('#update-about').textContent = about.join(' ');
+  $('#update-problem').textContent = updates.problem;
+  $('#update-problem').hidden = !updates.problem;
+  $('#update-now').hidden = !updates.ready;
+  $('#update-now').disabled = updates.busy === 'updating';
+  $('#update-now').textContent = updates.busy === 'updating' ? 'Updating…' : `Update now to version ${updates.latest}`;
+  const check = $('#update-check');
+  check.hidden = updates.mode !== 'release';
+  check.disabled = Boolean(updates.busy);
+  check.classList.toggle('spin', updates.busy === 'checking' || updates.busy === 'downloading');
+  check.querySelector('span').textContent = updates.busy === 'checking' ? 'Checking…' : updates.busy === 'downloading' ? 'Downloading…' : 'Check for updates';
+  if (!$('#model-menu').hidden && ui.menu.view === 'models') renderModelMenu();
+  if (!$('#news-modal').hidden && ui.news?.ready) renderNews(ui.news);
+  maybeShowNews();
+}
+
+// After an update (or the first time someone who had the app before sees this version): What's new, once.
+async function maybeShowNews() {
+  const v = updates.page;
+  if (newsShown || !profile || !v || $('#app').hidden || updatedElsewhere()) return;
+  newsShown = true;
+  const seen = store.get(SEEN, null);
+  store.set(SEEN, Math.max(v, Number(seen) || 0));
+  const since = seen === null ? (RETURNING ? v - 1 : v) : Number(seen);
+  if (since >= v) return;
+  const list = (await versionHistory()).filter((x) => x.version > since && x.version <= v);
+  if (list.length && $$('.modal').every((m) => m.hidden)) openNews({ list, updated: true });
+}
+
+// What's new: { ready: true } for the update that's ready, or a list of versions this device has had.
+async function openNews(opts = {}) {
+  const list = opts.ready ? updates.news : opts.list || (await versionHistory()).filter((x) => x.version <= (updates.page || Infinity));
+  ui.news = { ...opts, list };
+  renderNews(ui.news);
+  openModal('news-modal');
+}
+
+function renderNews(news) {
+  const list = news.ready ? updates.news : news.list;
+  $('#news-heading').textContent = news.ready ? `Version ${updates.latest} is ready` : news.updated ? `What's new in version ${updates.page}` : "What's new";
+  const modelHtml = (m) => {
+    const here = isModel(m.id);
+    return `<div class="news-model"><span class="model-badge">${escapeHtml(m.id)}</span><span class="menu-text"><strong>${escapeHtml(m.name)}</strong><small>${escapeHtml(m.blurb || '')}</small></span>` +
+      (here ? `<button class="ghost small" type="button" data-try="${escapeHtml(m.id)}">Try it</button>` : '<span class="tag new">Comes with the update</span>') + '</div>';
+  };
+  $('#news-body').innerHTML = list.length ? list.map((x) => `<section class="news-version"><h3>Version ${x.version}${x.title ? `: ${escapeHtml(x.title)}` : ''}</h3>` +
+    `<p class="news-date">${escapeHtml(dateText(x.date))}</p><ul>${(x.notes || []).map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>` +
+    `${(x.models || []).map(modelHtml).join('')}</section>`).join('') : '<p class="muted">Nothing to show yet.</p>';
+  const foot = $('#news-foot');
+  foot.hidden = !news.ready;
+  foot.innerHTML = news.ready
+    ? `<button class="ghost small" type="button" data-close>Later</button><button class="primary small" type="button" data-update${updates.busy === 'updating' ? ' disabled' : ''}>${updates.busy === 'updating' ? 'Updating…' : 'Update now'}</button>` : '';
+}
+
+function updateNow() {
+  if (updatedElsewhere()) { saveChats(); location.reload(); return; }
+  if (!updates.ready) return;
+  saveChats();
+  installUpdate();
 }
 
 // ---------- Navigation (phones) ----------
@@ -3536,7 +3792,7 @@ function bindApp() {
     if (run) run.controller.abort();
     else send($('#input').value);
   });
-  $('#input').addEventListener('input', autoGrow);
+  $('#input').addEventListener('input', () => { autoGrow(); saveDraftSoon(); });
   $('#input').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
@@ -3555,6 +3811,7 @@ function bindApp() {
       focusMenu();
       return;
     }
+    if (e.target.closest('[data-soon]')) { closeMenu(false); openNews({ ready: true }); return; }
     const pill = e.target.closest('[data-levels]');
     if (pill) { showLevels(pill.dataset.levels); return; }
     const row = e.target.closest('[data-model]');
@@ -3688,6 +3945,8 @@ function bindApp() {
       if (m) paintMessage(chat, m);
       return;
     }
+    const carry = e.target.closest('[data-resume]');
+    if (carry) { resumeOne(currentChat(), Number(carry.dataset.resume), true); return; }
     if (e.target.closest('[data-retry]')) retry();
   });
   $('#nav-open').addEventListener('click', openNav);
@@ -3700,6 +3959,24 @@ function bindApp() {
   $('#brain-remove').addEventListener('click', removeBrainKey);
   $('#settings-install')?.addEventListener('click', () => { closeModal($('#settings-modal')); openInstall(); });
   $('#limit-more').addEventListener('click', openSettings);
+  $('#update-go').addEventListener('click', updateNow);
+  $('#update-now').addEventListener('click', updateNow);
+  $('#update-news').addEventListener('click', () => openNews({ ready: true }));
+  $('#update-later').addEventListener('click', () => {
+    try { sessionStorage.setItem(LATER, String(updates.latest)); } catch { /* blocked */ }
+    renderUpdates();
+  });
+  $('#update-check').addEventListener('click', () => checkUpdates());
+  $('#update-history').addEventListener('click', () => openNews());
+  $('#news-modal').addEventListener('click', (e) => {
+    if (e.target.closest('[data-update]')) { updateNow(); return; }
+    const tryIt = e.target.closest('[data-try]');
+    if (tryIt && isModel(tryIt.dataset.try)) {
+      closeModal($('#news-modal'));
+      setModel(tryIt.dataset.try);
+      $('#input').focus();
+    }
+  });
 
   for (const m of $$('.modal')) {
     m.addEventListener('click', (e) => {
@@ -3766,7 +4043,7 @@ function boot() {
   bindApp();
   preloadProviders();
   loadSpeech();
-  registerWorker();
+  startUpdates(renderUpdates);
   $('#open-install').hidden = standalone();
   const id = store.get('session', null);
   profile = id ? store.get('accounts', {})[id] || null : null;

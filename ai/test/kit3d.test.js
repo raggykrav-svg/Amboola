@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { readBlock } from '../tools/release.mjs';
 import { wants3d, prepare3d, withImports, importMap, fileName, filesFor, ADDONS, THREE_VERSION } from '../kit3d/imports.js';
 import { openFixed } from '../open/prompt.js';
 
@@ -106,10 +107,11 @@ test('the lesson that teaches 4.5 the kit only uses what the kit has', () => {
   assert.match(kit, /window\.amboolaGame = this/);
 });
 
-test('the offline list keeps the code that reads the kit, and the kit is saved the first time it is used', () => {
-  const sw = fs.readFileSync(new URL('sw.js', AI), 'utf8');
-  assert.ok(sw.includes("'kit3d/imports.js'"), 'sw.js keeps kit3d/imports.js');
+test('each version saves the code that reads the kit, and the kit is saved the first time it is used', () => {
+  const { files, lazy } = readBlock(fs.readFileSync(new URL('sw.js', AI), 'utf8'));
+  assert.ok(files['kit3d/imports.js'], 'sw.js saves kit3d/imports.js with each version');
   // The big files (Three.js, about 0.7 MB) aren't downloaded by everyone: the app reads them from
-  // this site the first time a 3D game runs, and the service worker keeps what this site sends.
-  assert.ok(!sw.includes("'vendor/three/three.module.min.js'"));
+  // this site the first time a 3D game runs, and the service worker keeps them (sw.js, LAZY).
+  assert.ok(!files['vendor/three/three.module.min.js'] && lazy['vendor/three/three.module.min.js']);
+  assert.ok(lazy['kit3d/amboola3d.js']);
 });

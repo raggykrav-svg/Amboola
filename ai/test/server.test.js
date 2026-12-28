@@ -1,6 +1,7 @@
 // Starts the server with demo replies (no AI is called) and checks its API.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readBlock } from '../tools/release.mjs';
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -86,9 +87,10 @@ test('the app can be installed: its manifest and the offline worker are served',
   assert.equal(sw.status, 200);
   assert.match(sw.headers.get('content-type'), /javascript/);
   const code = await sw.text();
-  // Every file the worker saves for offline use exists, or installing it would fail.
-  const shell = JSON.parse(code.match(/const SHELL = (\[[\s\S]*?\]);/)[1].replace(/'/g, '"').replace(/,\s*\]/, ']'));
-  for (const f of shell) assert.equal((await fetch(`${base}/${f.replace(/^\.\//, '')}`)).status, 200, f);
+  // Every file the worker saves for offline use is served, or installing it would fail.
+  const { files, lazy } = readBlock(code);
+  assert.ok(Object.keys(files).length > 40);
+  for (const f of Object.keys({ ...files, ...lazy })) assert.equal((await fetch(`${base}/${f}`)).status, 200, f);
   assert.match(code, /\/api\//); // answers are never saved
 });
 
@@ -209,6 +211,29 @@ test('a fix counts as 1 message, but only when it answers a test report', async 
   const fake = await chat('demo.fix001', { mode: 'coding', level: 'megacode', kind: 'fix', messages: [{ role: 'user', content: 'Fix it' }] }, ['github']);
   assert.equal(fake.status, 200);
   assert.equal(events(await fake.text())[0].usage.record.session.count, 6);
+});
+
+test('carrying on with an answer the app was closed in the middle of counts as 1 message, but only after the app\'s note', async () => {
+  const { RESUME_NOTE } = await import('../resume.js');
+  const messages = [{ role: 'user', content: 'Make a game' }, { role: 'assistant', content: 'Here it is: ```html\n<!DOCTYPE html>' }, { role: 'user', content: RESUME_NOTE }];
+  const more = await chat('demo.resume1', { mode: 'coding', level: 'megacode', kind: 'resume', messages }, ['github']);
+  assert.equal(more.status, 200);
+  const evts = events(await more.text());
+  assert.equal(evts[0].usage.record.session.count, 1);
+  assert.match(evts.filter((e) => e.type === 'text').map((e) => e.text).join(''), /carries on/);
+  // Calling something that doesn't make it so: without the note it costs what its level costs.
+  const fake = await chat('demo.resume1', { mode: 'coding', level: 'megacode', kind: 'resume', messages: [{ role: 'user', content: 'Go on' }] }, ['github']);
+  assert.equal(fake.status, 200);
+  assert.equal(events(await fake.text())[0].usage.record.session.count, 6);
+});
+
+test('when the app closed before Claude wrote anything, it answers now, for 1 message', async () => {
+  const { RESUME_EMPTY } = await import('../resume.js');
+  const res = await chat('demo.resume2', { mode: 'coding', level: 'megacode', kind: 'resume', messages: [{ role: 'user', content: 'Make a game' }, { role: 'user', content: RESUME_EMPTY }] }, ['github']);
+  assert.equal(res.status, 200);
+  const evts = events(await res.text());
+  assert.equal(evts[0].usage.record.session.count, 1);
+  assert.match(evts.filter((e) => e.type === 'text').map((e) => e.text).join(''), /```html/, 'the whole demo game');
 });
 
 test('demo: a buggy game is fixed and changed with edits that apply', async () => {

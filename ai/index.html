@@ -217,6 +217,15 @@
     </div>
 
     <div class="dock" id="dock">
+      <div class="update-bar" id="update-bar" role="status" hidden>
+        <span class="update-icon"><svg><use href="#i-download"/></svg></span>
+        <p id="update-text"></p>
+        <div class="update-buttons">
+          <button class="ghost small" type="button" id="update-news">What's new</button>
+          <button class="primary small" type="button" id="update-go">Update</button>
+          <button class="icon-btn" type="button" id="update-later" aria-label="Later"><svg><use href="#i-close"/></svg></button>
+        </div>
+      </div>
       <div id="composer-wrap">
         <div class="limit" id="limit" hidden>
           <p id="limit-text"></p>
@@ -344,8 +353,29 @@
       <h3 class="sheet-h">The app</h3>
       <p class="muted">Put Amboola on your phone or computer, with its own icon. It opens even without internet.</p>
       <button class="ghost small" type="button" id="settings-install"><svg><use href="#i-download"/></svg><span>Download the app</span></button>
+      <h3 class="sheet-h">Updates</h3>
+      <p class="muted update-about" id="update-about"></p>
+      <p class="brain-error" id="update-problem" role="alert" hidden></p>
+      <div class="update-actions">
+        <button class="primary small" type="button" id="update-now" hidden>Update now</button>
+        <button class="ghost small" type="button" id="update-check"><svg><use href="#i-retry"/></svg><span>Check for updates</span></button>
+        <button class="ghost small" type="button" id="update-history">What's new</button>
+      </div>
     </div>
     <div class="sheet-foot" id="account"></div>
+  </div>
+</div>
+
+<!-- What's new: an update that's ready, or what came with the versions this device has had -->
+<div class="modal" id="news-modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="news-heading">
+    <div class="sheet-head">
+      <span class="sheet-icon"><svg><use href="#i-download"/></svg></span>
+      <h2 id="news-heading">What's new</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="sheet-body news-body" id="news-body"></div>
+    <div class="sheet-foot news-foot" id="news-foot"></div>
   </div>
 </div>
 
