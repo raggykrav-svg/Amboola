@@ -586,13 +586,22 @@ ${game}
 }
 
 async function fakeReply(messages, user, out, send, signal, choice) {
+  const wait = (ms) => (choice.quick ? Promise.resolve() : sleep(ms, signal)); // quick: no waits
   const last = String(messages[messages.length - 1].content);
-  // Carrying on with an answer the app was closed in the middle of: the end of the demo answer,
-  // or the whole of it when the app closed before it started.
+  // Carrying on with an answer the app was closed in the middle of: the rest of the canned answer
+  // to the message before, from where the app's copy stops (all of it when nothing was written).
   if (choice.kind === 'resume') {
-    if (/closed before you answered/.test(last)) return fakeReply(messages.slice(0, -1), user, out, send, signal, { ...choice, kind: 'chat' });
-    await sleep(300, signal);
-    out(' (The demo answer carries on here, after the app was closed and opened again.)');
+    const empty = /closed before you answered/.test(last);
+    const so = empty ? '' : String(messages[messages.length - 2]?.content || '');
+    let whole = '';
+    await fakeReply(messages.slice(0, empty ? -1 : -2), user, (t) => { whole += t; }, () => {}, signal, { ...choice, kind: 'chat', quick: true });
+    const rest = whole.startsWith(so) ? whole.slice(so.length) : `${so ? '\n\n' : ''}${whole}`;
+    await wait(300);
+    for (const chunk of rest.match(/[\s\S]{1,24}/g) || []) {
+      if (signal.aborted) throw new Error('aborted');
+      out(chunk);
+      await wait(14);
+    }
     return { stopReason: 'end_turn' };
   }
   const asked = last.replace(/\[A note from the Amboola app:[\s\S]*\]\s*$/, '').replace(/\s+/g, ' ').trim().slice(0, 120);
@@ -600,18 +609,18 @@ async function fakeReply(messages, user, out, send, signal, choice) {
   // The app found real pictures on the web for this message and shows them (pictures.js).
   const webPictures = !coding && /\[A note from the Amboola app: [^\]]*found (?:a real picture|\d+ real pictures)/.test(last);
   if (webPictures) {
-    await sleep(500, signal);
+    await wait(500);
     const reply = `${DEMO_NOTE}\n\nThe app found real pictures on the web for "${asked}" and shows them above this reply. A real reply says what it is and what it looks like.`;
     for (const chunk of reply.match(/[\s\S]{1,40}/g)) {
       if (signal.aborted) throw new Error('aborted');
       out(chunk);
-      await sleep(8, signal);
+      await wait(8);
     }
     return { stopReason: 'end_turn' };
   }
   const picture = !coding && /\b(draw|drawing|picture|image|logo|poster|wallpaper|sticker|illustrat\w*|paint|sketch)\b/i.test(asked);
   if (picture) {
-    await sleep(700, signal);
+    await wait(700);
     const reply = `**Demo reply.** The server is running with \`AMBOOLA_FAKE_BRAIN=1\`, so this answer is canned and no AI was asked. A real reply draws what you asked for.
 
 Here's a picture for you, ${firstName(user.name)}:
@@ -624,36 +633,36 @@ A red sunset over the mountains, with the sun shining on a lake. Want it at nigh
     for (const chunk of reply.match(/[\s\S]{1,40}/g)) {
       if (signal.aborted) throw new Error('aborted');
       out(chunk);
-      await sleep(8, signal);
+      await wait(8);
     }
     return { stopReason: 'end_turn' };
   }
   if (coding) {
-    await sleep(choice.level === 'megacode' ? 1500 : 500, signal);
+    await wait(choice.level === 'megacode' ? 1500 : 500);
     for (const chunk of demoCoding(messages, user, choice).match(/[\s\S]{1,24}/g)) {
       if (signal.aborted) throw new Error('aborted');
       out(chunk);
-      await sleep(8, signal);
+      await wait(8);
     }
     return { stopReason: 'end_turn' };
   }
   if (choice.voice) {
     // Spoken with the voice assistant: a short reply in plain words, as Amboola would say it.
-    await sleep(500, signal);
+    await wait(500);
     const reply = `Demo reply. This copy of Amboola is running in demo mode, so this answer is canned and no AI was asked. You said: ${asked.replace(/[.!?]+$/, '')}. Start the server without the demo setting, and I'll answer you for real, ${firstName(user.name)}.`;
     for (const chunk of reply.match(/[\s\S]{1,8}/g)) {
       if (signal.aborted) throw new Error('aborted');
       out(chunk);
-      await sleep(14, signal);
+      await wait(14);
     }
     return { stopReason: 'end_turn' };
   }
   const searching = /search|news|today|latest|weather/i.test(asked);
   if (searching) {
     send({ type: 'status', status: 'searching', query: asked.slice(0, 60) });
-    await sleep(900, signal);
+    await wait(900);
   }
-  await sleep(600, signal);
+  await wait(600);
   const reply = `**Demo reply.** The server is running with \`AMBOOLA_FAKE_BRAIN=1\`, so this answer is canned and no AI was asked.
 
 Hi ${firstName(user.name)}! You asked: "${asked}"
@@ -677,7 +686,7 @@ Start the server without \`AMBOOLA_FAKE_BRAIN\` to talk to the real Amboola.`;
   for (const chunk of reply.match(/[\s\S]{1,8}/g)) {
     if (signal.aborted) throw new Error('aborted');
     out(chunk);
-    await sleep(14, signal);
+    await wait(14);
   }
   if (searching) send({ type: 'sources', sources: [{ url: 'https://en.wikipedia.org/wiki/Black_hole', title: 'Black hole - Wikipedia' }] });
   return { stopReason: 'end_turn' };

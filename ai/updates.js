@@ -57,6 +57,9 @@ async function refresh() {
     latest: s.latest,
     ready: Boolean(s.ready),
     news: Array.isArray(s.news) ? [...s.news].sort((a, b) => b.version - a.version) : [],
+    // Ready means its files are all saved: done downloading, though the browser can take a few
+    // more seconds to finish switching workers.
+    ...(s.ready && updates.busy === 'downloading' ? { busy: '' } : {}),
   });
 }
 

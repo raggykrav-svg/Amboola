@@ -20,6 +20,8 @@ A chat app with a red and black look. You sign in, pick what you're interested i
 - **Pictures from the web:** ask to see something real, like *show me a picture of a tiger*, *send me photos of the Eiffel Tower* or *what does a narwhal look like?*, and Amboola shows real, free pictures of it from Wikipedia above its answer, with who made each one and its license. It works with every model. See [Pictures from the web](#pictures-from-the-web).
 - **Download the app:** the download button in the bottom-left corner (or Settings, *Download the app*). It installs Amboola on a phone, tablet or computer with its own icon and window, and it opens even without internet. See [Download the app](#download-the-app).
 - **Voice assistant:** the sound-wave button next to Send. Talk, and Amboola answers out loud. The big red circle shows when it's listening, thinking and talking. Stop talking and it sends what you said; tap the circle to send sooner or to interrupt Amboola, and after it answers it listens again by itself. The whole conversation stays in the chat, where spoken messages have a small microphone. Every finished reply also has a **Listen** button. See [The voice assistant](#the-voice-assistant).
+- **Updates you choose to get:** a new version downloads by itself, and a notice says when it's ready and what's new, such as a new model (new models show in the models menu as *New · comes with the update*). Press **Update** to get it; until then you keep the version you have, even after closing the app. See [Updates](#updates).
+- **Chats that carry on:** close the app while Amboola is answering or building, and when you open it again the chat is there and the reply, the test or the build carries on from where it stopped. What you typed and didn't send is kept too. See [Chats that carry on](#chats-that-carry-on).
 - **10 chats at once:** start a new chat while others are still answering. Up to 10 chats can answer at the same time, and 5 of them can be coding (Coding mode or MEGAcode). A red dot in the chat list shows which ones are working, and a message pops up when an answer is ready in a chat you're not looking at.
 - Chat history, web search with sources, copy buttons, and a layout that works on phones. It can be added to a phone's home screen like an app.
 
@@ -188,9 +190,39 @@ Amboola installs like an app, without an app store (it's a *progressive web app*
 - **Firefox on computers** can't install apps, so the sheet suggests Chrome or Edge.
 - **Inside Claude,** Claude can install the page as an app for Mac, Windows or Linux from its own menu. There the Claude choice thinks with Claude itself, with no key.
 
-`sw.js` keeps a copy of the app's files, so the installed app opens even without internet. It always asks the network first, so updates show up straight away, and it never saves answers (`/api/`). Once installed, the download button hides.
+`sw.js` keeps a copy of the app's files, so the installed app opens even without internet, and it never saves answers (`/api/`). New versions come as [updates](#updates) you choose to get. Once installed, the download button hides.
 
 **The installed app answers with no key and no internet** with Amboola 2.1, 4.4, 1.3 and 1.5, once they're downloaded: they run on the device. Only the Claude choice needs a brain: on the GitHub Pages site, a Claude API key (see [Switch on Claude with a key](#switch-on-claude-with-a-key)); installed from a page that runs the Amboola server (your computer or [your own server](#put-it-online)), no key.
+
+## Updates
+
+Amboola gets updates like an app: each version has a number (this one is 14), and you choose when to get a new one.
+
+- **A new version downloads by itself** in the background while you use the app. When it's ready, a notice above the message box says *Version 15 is ready to install*, with what's new in it (for example *New: Amboola 4.6*). **Update** opens the app again with the new version, and *What's new* shows once. The ✕ hides the notice until the app opens again.
+- **You keep the version you have until you press Update,** even when the app is closed and opened again, and offline. A version's files are saved together and checked one by one (a file that isn't the one the version lists isn't saved), so a new version that's still arriving on the site can't get mixed into the one you have.
+- **New models come with updates.** A model from a version you don't have yet shows at the top of the models menu, under *New · comes with the update*; tapping it shows what the update brings, with **Update now**.
+- **Settings, The app** says which version you have, and has **Check for updates** and **What's new** (every version).
+- **Fixes** (changed files, with the same version number) arrive by themselves the next time the app opens.
+- On your own computer (`localhost`) the app always runs the newest files, so there's nothing to update. Inside Claude, and opened from a file, it updates itself each time it opens.
+
+**Making a release** (for whoever runs the site): change the app, then in `ai/`:
+
+```bash
+npm run release -- --new "Amboola 4.6" --note "Amboola 4.6, the strongest model yet." --model 4.6
+```
+
+It adds the next version to [`versions.json`](versions.json) (what's new; `--model` takes the model's name and blurb from `config.js`) and writes the version's files and their fingerprints into `sw.js` ([`tools/release.mjs`](tools/release.mjs)). Without `--new` it only updates the list of files, and people get the change as a fix. New files must be added to git first (`git add`), because the list counts the files in git. `npm test` fails while `sw.js`'s list doesn't match the files (`test/updates.test.js`). `MIN_VERSION` in `sw.js` moves everyone onto at least that version the next time they open the app: only for a version that's broken.
+
+## Chats that carry on
+
+Close Amboola while it's answering or building, and when you open it again the chat is still there and carries on:
+
+- While Amboola writes, the chat is saved every couple of seconds, and whenever the app is hidden or closed.
+- When the app opens again, the chat that was still answering opens, and the reply carries on from where it stopped (*Carrying on from where it stopped*), with nothing written twice. Amboola 2.1, 4.4 and 4.5 write on from what they had; a pro build keeps its plan, and its time doesn't count the time the app was closed. Amboola 1.3 and 1.5 answer again (they take seconds). Claude reads what it wrote so far and writes the rest, and carrying on counts as 1 message, like a fix.
+- A program whose test hadn't run yet is tested, and its build goes on (fixes and the review).
+- A reply you stopped stays stopped. When carrying on can't start (too many chats at once, or no messages left), the reply says *The app closed while Amboola was writing this*, with **Carry on**.
+- What you typed and didn't send is kept, for each chat. The chat that was open opens again if the app was closed less than an hour ago; after that, a new chat.
+- The models run inside the app, so they can't keep writing while it's fully closed: they pick up again when you open it.
 
 ## Switch on Claude with a key
 
@@ -343,5 +375,8 @@ Nobody can promise an app goes viral, but these steps give it the best chance:
 | `vendor/transformers/` | ONNX Runtime Web, the engine that runs Amboola 2.1, 4.4 and 4.5 in the browser on a graphics chip (WebGPU), and the licenses. Transformers.js itself comes from jsDelivr at a pinned version (see its README) |
 | `vendor/onnxruntime/` | ONNX Runtime Web's processor build, for devices without WebGPU (downloaded only there), with its license |
 | `own/` | Amboola's own models, Amboola 1.3 and 1.5: the trained models, their memory, the engine that runs them in the browser, the game kit for MEGAcode, and how they were trained (`own/train/`). See [`own/README.md`](own/README.md) |
-| `sw.js` | Keeps a copy of the app's files so the installed app opens without internet (the 3D kit and Three.js once a 3D game has run), and makes the app's pages cross-origin isolated, so 2.1 and 4.4 use several cores on the processor |
+| `sw.js` | Keeps each version of the app on the device, so the installed app opens without internet and keeps its version until you press Update (the engines, the 3D kit and Three.js are saved the first time they're used), and makes the app's pages cross-origin isolated, so 2.1 and 4.4 use several cores on the processor. See [Updates](#updates) |
+| `updates.js`, `versions.json` | Updates as the page sees them (which version it runs, whether a newer one is ready, Update), and every version with what's new in it |
+| `tools/release.mjs` | `npm run release`: a new version in `versions.json`, and the list of its files in `sw.js` |
+| `resume.js` | Carrying on after the app was closed: which replies and tests were unfinished, which chat opens, and how the rest of Claude's answer joins on. See [Chats that carry on](#chats-that-carry-on) |
 | `test/` | Tests (`npm test`) |

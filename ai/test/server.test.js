@@ -215,12 +215,16 @@ test('a fix counts as 1 message, but only when it answers a test report', async 
 
 test('carrying on with an answer the app was closed in the middle of counts as 1 message, but only after the app\'s note', async () => {
   const { RESUME_NOTE } = await import('../resume.js');
-  const messages = [{ role: 'user', content: 'Make a game' }, { role: 'assistant', content: 'Here it is: ```html\n<!DOCTYPE html>' }, { role: 'user', content: RESUME_NOTE }];
-  const more = await chat('demo.resume1', { mode: 'coding', level: 'megacode', kind: 'resume', messages }, ['github']);
+  const ask = [{ role: 'user', content: 'Make a game' }];
+  const first = await chat('demo.resume0', { mode: 'coding', level: 'megacode', messages: ask }, ['github']);
+  const whole = events(await first.text()).filter((e) => e.type === 'text').map((e) => e.text).join(''); // the demo's answer, all of it
+  assert.match(whole, /```html/);
+  const so = whole.slice(0, Math.floor(whole.length / 2));
+  const more = await chat('demo.resume1', { mode: 'coding', level: 'megacode', kind: 'resume', messages: [...ask, { role: 'assistant', content: so }, { role: 'user', content: RESUME_NOTE }] }, ['github']);
   assert.equal(more.status, 200);
   const evts = events(await more.text());
   assert.equal(evts[0].usage.record.session.count, 1);
-  assert.match(evts.filter((e) => e.type === 'text').map((e) => e.text).join(''), /carries on/);
+  assert.equal(so + evts.filter((e) => e.type === 'text').map((e) => e.text).join(''), whole, 'the demo carries on from exactly where it stopped');
   // Calling something that doesn't make it so: without the note it costs what its level costs.
   const fake = await chat('demo.resume1', { mode: 'coding', level: 'megacode', kind: 'resume', messages: [{ role: 'user', content: 'Go on' }] }, ['github']);
   assert.equal(fake.status, 200);

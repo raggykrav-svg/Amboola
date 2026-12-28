@@ -40,7 +40,7 @@
 
 // ---- Written by `npm run release` (tools/release.mjs): don't change it by hand. ----
 const VERSION = 14;
-const BUILD = '87025cc342';
+const BUILD = 'bd434accf1';
 const FILES = {
   'app.css': 'd7c630f8e9401fb8',
   'app.js': 'c417516b6b44b8cf',
@@ -89,7 +89,7 @@ const FILES = {
   'redirect.html': '2e86bb4f28477188',
   'resume.js': '9e35c0e64f0004b3',
   'timed.js': 'c8ce787c2ec1d883',
-  'updates.js': 'ad36e53bb2e256df',
+  'updates.js': 'a8b88292a5f04c35',
   'usage.js': 'e252d686ea26ee28',
   'versions.json': '4ca9efc8efc479d5',
   'voice.js': '06d830edbb9c00da',
