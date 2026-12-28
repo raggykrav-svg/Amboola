@@ -10,6 +10,7 @@ import {
 } from '../bots/bots.js';
 import { openLimit, clockOf, openSettings, openAsk } from '../open/prompt.js';
 import { buildSystemPrompt } from '../brain.js';
+import { codeProblems, scriptsOf } from '../bots/check.js';
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -138,4 +139,56 @@ test("a bot answers on its 10-second clock, as itself; a job's build has no cloc
   assert.doesNotMatch(coding, /## Amboola Bot/);
   assert.equal(botPrompt(botOf('medicv'), { short: true }).includes('Medic-V'), true);
   assert.match(botOf('medicv').persona, /doctor/);
+});
+
+// With the screen off, a job's games get their code checked without running (bots/check.js).
+const page = (body, attrs = '') => `<!DOCTYPE html>\n<html>\n<body>\n<canvas id="c"></canvas>\n<script${attrs}>\n${body}\n</script>\n</body>\n</html>`;
+
+test('with the screen off: a game that reads fine has no mistakes', async () => {
+  assert.deepEqual(await codeProblems(page('const c = document.getElementById("c");\nfunction loop() { requestAnimationFrame(loop); }\nloop();')), []);
+  // A module, with imports over several lines, exports, import.meta and await at the top.
+  const module = "import * as THREE from 'three';\nimport {\n  world,\n  car\n} from 'amboola3d';\nimport './extra.js';\nconst w = await world(import.meta.url);\nexport const speed = 1;\nexport function go() { return car; }\nexport default w;\nexport { w as scene };";
+  assert.deepEqual(await codeProblems(page(module, ' type="module"')), []);
+  assert.deepEqual(await codeProblems(page("export * from './parts.js';", ' type="module"')), []);
+});
+
+test('with the screen off: a mistake is found, with its line', async () => {
+  const [p, more] = await codeProblems(page('let x = 1;\nfunction go( {\n  x++;\n}\ngo();'));
+  assert.equal(more, undefined);
+  assert.equal(p.kind, 'syntax');
+  assert.match(p.message, /^SyntaxError: /);
+  assert.equal(p.line, 8);
+  assert.equal(p.at, 'x++;');
+  const [m] = await codeProblems(page("import * as THREE from 'three';\nconst s = new THREE.Scene();\ns.add(;", ' type="module"'));
+  assert.equal(m.line, 8);
+  assert.equal(m.at, 's.add(;');
+  // Two scripts, each checked; the second one's line counts from the top of the page.
+  const two = `${page('let a = 1;')}\n<script>\nlet 5x = 1;\n</script>`;
+  const found = await codeProblems(two);
+  assert.equal(found.length, 1);
+  assert.equal(two.split('\n')[found[0].line - 1], 'let 5x = 1;');
+});
+
+test("with the screen off: the code is only read, never run", async () => {
+  globalThis.ranIt = 0;
+  const found = await codeProblems(page('}); globalThis.ranIt = 1; (function () {'));
+  assert.equal(found.length, 1);
+  assert.equal(globalThis.ranIt, 0);
+  assert.deepEqual(await codeProblems(page('globalThis.ranIt = 2;')), []);
+  assert.equal(globalThis.ranIt, 0);
+  delete globalThis.ranIt;
+});
+
+test('with the screen off: only the page\'s own scripts are read', async () => {
+  const html = '<script type="importmap">{"imports": {"three": "./three.js"}}</script>\n<script src="game.js"></script>\n' +
+    '<script type="x-shader/x-vertex">void main() { gl_Position = vec4(1.0); }</script>\n<script type="application/json">{"a": 1}</script>\n<script type="text/javascript">let ok = 1;</script>';
+  assert.deepEqual(scriptsOf(html).map((s) => s.code), ['let ok = 1;']);
+  assert.deepEqual(await codeProblems(html), []);
+  assert.deepEqual(await codeProblems('no scripts at all'), []);
+  // Where code can't be compiled at all (a page's security rules), nothing is reported.
+  const real = globalThis.Function;
+  globalThis.Function = function () { throw new EvalError('Code generation from strings disallowed for this context'); };
+  let checking;
+  try { checking = codeProblems(page('let x = 1;')); } finally { globalThis.Function = real; }
+  assert.equal(await checking, null);
 });

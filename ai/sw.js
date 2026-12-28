@@ -39,17 +39,18 @@
 // The first visit isn't isolated (the page came before this worker); the next ones are.
 
 // ---- Written by `npm run release` (tools/release.mjs): don't change it by hand. ----
-const VERSION = 15;
-const BUILD = 'afa6e92319';
+const VERSION = 16;
+const BUILD = 'b1d3a77267';
 const FILES = {
   'app.css': 'd7c630f8e9401fb8',
-  'app.js': '5cc0e3bf3f1944af',
+  'app.js': '7de8631ffbd7e4db',
   'apps.js': 'f54603c100417104',
   'auth.js': '4860a6910c07bf6a',
   'auto.js': '87426354cac9ea24',
   'bot.webmanifest': '52f3ac94d87ac216',
-  'bots/bots.css': '5f8d5d4524dcf9aa',
+  'bots/bots.css': 'ab6ee09074d4d8ad',
   'bots/bots.js': 'ac0db55d40ba2764',
+  'bots/check.js': '0f53a2f25ca28718',
   'bots/faces/aerox.webp': 'a6901ec5701b06e2',
   'bots/faces/core1.webp': '28bdc463de866012',
   'bots/faces/dash.webp': 'ef1db1e30b18de82',
@@ -104,7 +105,7 @@ const FILES = {
   'timed.js': 'c8ce787c2ec1d883',
   'updates.js': 'a8b88292a5f04c35',
   'usage.js': 'e252d686ea26ee28',
-  'versions.json': '0bb6a4d0bca7d6a8',
+  'versions.json': 'cadf1397d7e898f3',
   'voice.js': '06d830edbb9c00da',
 };
 const LAZY = {
@@ -124,6 +125,7 @@ const LAZY = {
   'bots/sprites/scout4x.webp': 'b8d675a8295faacf',
   'bots/sprites/titanr.webp': '9cfc18ba54010ec1',
   'kit3d/amboola3d.js': '266432ebb71459e8',
+  'vendor/acorn/acorn.mjs': '953573b8fdab7159',
   'vendor/onnxruntime/ort-wasm-simd-threaded.mjs': 'c57ca56328877353',
   'vendor/onnxruntime/ort-wasm-simd-threaded.wasm': '06ba057753da3847',
   'vendor/onnxruntime/ort.wasm.min.mjs': '1617c813ada08592',

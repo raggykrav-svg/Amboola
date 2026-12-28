@@ -43,9 +43,15 @@ function answer(messages) {
   if (/Before writing any code, plan the program/.test(last)) return PLAN;
   if (/^Good plan\. Now write/.test(last)) return 'Here is a racing game.\n\n' + fence('html', GAME) + '\n\nUse the arrow keys to drive.';
   if (/\[Automatic review from the Amboola app/.test(last)) return 'All done.';
+  const space = /space game/i.test(String(messages.find((x) => x.role === 'user')?.content || ''));
+  if (/The screen was off, so the app couldn't play/.test(last) && /let 5x = 1;/.test(last)) {
+    return fence('edit', '<<<<<<< SEARCH\nlet 5x = 1;\n=======\nlet x5 = 1;\n>>>>>>> REPLACE') + '\n\nA variable name started with a number. Fixed.';
+  }
   if ((m = /Round (\d+) of your job/.exec(last))) {
     const n = Number(m[1]);
-    return fence('edit', '<<<<<<< SEARCH\n// round ' + (n - 1) + '\n=======\n// round ' + n + '\n>>>>>>> REPLACE') + '\n\nI made the road better.';
+    // The space game's round 2 has a mistake (a name can't start with a number).
+    const add = space && n === 2 ? '\nlet 5x = 1;' : '';
+    return fence('edit', '<<<<<<< SEARCH\n// round ' + (n - 1) + '\n=======\n// round ' + n + add + '\n>>>>>>> REPLACE') + '\n\nI made the road better.';
   }
   if (/ghana food/i.test(last)) return GHANA;
   return 'Hello! How can I help?';
@@ -64,7 +70,8 @@ self.onmessage = async (e) => {
   } else if (m.type === 'ask') {
     const text = answer(m.messages);
     const system = m.messages.filter((x) => x.role === 'system').map((x) => String(x.content)).join('\n') + '\n' + String(m.prefix || '');
-    log({ type: 'ask', model: m.model, last: String(m.messages.at(-1).content).slice(0, 80), limitMs: m.limitMs || 0, maxTokens: m.maxTokens || 0, bot: /an AMBOOLA bot in Amboola Bot/.test(system) ? (/You are (\S+), an AMBOOLA bot/.exec(system) || [])[1] : '' });
+    const said = String(m.messages.at(-1).content);
+    log({ type: 'ask', model: m.model, last: said.slice(0, 80), quick: /The screen was off/.test(said) ? (said.match(/\d+\. .*$/m) || [''])[0] : '', limitMs: m.limitMs || 0, maxTokens: m.maxTokens || 0, bot: /an AMBOOLA bot in Amboola Bot/.test(system) ? (/You are (\S+), an AMBOOLA bot/.exec(system) || [])[1] : '' });
     for (const piece of text.match(/[\s\S]{1,60}/g) || []) {
       if (stopped.has(m.job)) break;
       postMessage({ type: 'text', job: m.job, text: piece });
@@ -96,6 +103,19 @@ const fileInfo = (name) => ({
   let ctx, page;
   const open = async (tag, { awayMs = 0, size = { width: 1280, height: 860 } } = {}) => {
     ctx = await chromium.launchPersistentContext(profile, { viewport: size, deviceScaleFactor: 1 });
+    // The screen wake lock, recorded: 'screen' when it's asked for, 'release' when it's let go.
+    await ctx.addInitScript(() => {
+      window.__wake = [];
+      const wakeLock = { request: async (type) => {
+        const lock = new EventTarget();
+        lock.type = type;
+        lock.released = false;
+        lock.release = async () => { if (!lock.released) { lock.released = true; window.__wake.push('release'); lock.dispatchEvent(new Event('release')); } };
+        window.__wake.push(type);
+        return lock;
+      } };
+      Object.defineProperty(Navigator.prototype, 'wakeLock', { configurable: true, get: () => wakeLock });
+    });
     // Away for a while: the app last saved that long ago.
     if (awayMs) {
       await ctx.addInitScript((ms) => {
@@ -263,6 +283,77 @@ const fileInfo = (name) => ({
     await page.waitForTimeout(4000);
     check(asks.filter((a) => a.type === 'ask').length === asksAtStop, 'the stopped job stays stopped after reopening');
     check(await page.isHidden('#test-bay'), 'and nothing is tested on its monitor');
+
+    // ---- With the screen off (the lid closed): the job goes on, with quick checks of its code ----
+    // The page says it's hidden, as with the screen off (the app reads document.hidden).
+    const setHidden = (on) => page.evaluate((hide) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => hide });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hide ? 'hidden' : 'visible') });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, on);
+    // The job as the app saved it: its rounds, and how each version was tested.
+    const space = () => page.evaluate(() => {
+      const id = JSON.parse(localStorage.getItem('amboola-ai:session'));
+      const job = (JSON.parse(localStorage.getItem(`amboola-ai:chats:${id}`)) || []).find((c) => c.work && /space/i.test(c.title));
+      if (!job) return null;
+      const tests = job.messages.filter((m) => m.test).map((m) => ({ state: m.test.state, quick: Boolean(m.test.quick), errors: (m.test.errors || []).map((e) => `${e.message} @${e.line}`) }));
+      return { state: job.work.state, rounds: job.work.rounds, tests, last: tests.at(-1) || null };
+    });
+    const until = async (test, ms) => { const end = Date.now() + ms; let v; while (Date.now() < end) { v = await space(); if (v && test(v)) return v; await page.waitForTimeout(1000); } return v; };
+    await page.fill('#input', 'Make a space game. You have 5 minutes');
+    await page.click('#send');
+    await page.waitForTimeout(600);
+    if (await page.$('.msg.ai:last-child [data-get-builder]')) await page.click('.msg.ai:last-child [data-get-builder]');
+    const asksBefore = asks.filter((a) => a.type === 'ask').length;
+    await setHidden(true);
+    let sp = await until((v) => v.tests.some((t) => t.state === 'later'), 60000);
+    check(sp?.tests.some((t) => t.quick && t.state === 'later'), `with the screen off, the new game's code is checked, not played (${JSON.stringify(sp?.tests)})`);
+    check(!(await page.getAttribute('#test-frame', 'srcdoc')), 'and nothing plays in the test window');
+    sp = await until((v) => v.rounds >= 3, 150000);
+    const mistake = asks.find((a) => a.quick);
+    check(Boolean(mistake) && /SyntaxError/.test(mistake.quick) && /line 7: let 5x = 1;/.test(mistake.quick), `a mistake in round 2 is found without a screen, with its line (${mistake?.quick || 'no report'})`);
+    check(sp?.tests.some((t) => t.quick && t.state === 'failed') && sp.rounds >= 3, `it's fixed, and the job goes on with the screen off (round ${sp?.rounds})`);
+    check(asks.filter((a) => a.type === 'ask').length > asksBefore + 3, 'the bot kept asking its brain while the screen was off');
+    // (The stand-in logs an ask's first 80 characters: "…] The screen is o".)
+    check(asks.slice(asksBefore).some((a) => /^\[Automatic review from the Amboola app[^\]]*\] The screen is o/.test(a.last || '')), "its review says the code was checked, not that the game passed a test");
+    const wakeHidden = await page.evaluate(() => window.__wake.slice());
+    await setHidden(false);
+    sp = await until((v) => v.last && !v.last.quick && v.last.state === 'passed', 60000);
+    check(sp?.last?.state === 'passed' && !sp.last.quick, `back on screen, the newest version is played and tested (${JSON.stringify(sp?.last)})`);
+    await page.waitForTimeout(6000);
+    const wake = await page.evaluate(() => window.__wake.slice());
+    check(wake.includes('screen'), `while the bot works and you can see it, the computer stays awake (${wake.join(', ')}; hidden: ${wakeHidden.join(', ')})`);
+    await page.click('.msg.ai:last-child [data-job-stop]').catch(() => {});
+    await page.waitForTimeout(6500);
+    check((await page.evaluate(() => window.__wake.slice())).at(-1) === 'release', 'when the job stops, the computer may sleep again');
+    await shot('b7b-screen-off-job');
+    // See the work: the versions checked with the screen off say so.
+    await page.click('.msg.ai:last-child [data-job-open]');
+    await page.waitForTimeout(600);
+    const strips = await page.$$eval('#thread .test-strip', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+    console.log('strips:', JSON.stringify(strips));
+    check(strips.some((t) => /^Checked the code of .*: no mistakes\. It gets played and tested when the screen is on again/.test(t)), 'See the work says which versions had their code checked with the screen off');
+    check(strips.some((t) => /^Checked the code of .*: 1 mistake ?SyntaxError: .*line 7$/.test(t)), 'and the mistake it found, with its line');
+    check(strips.some((t) => /^Tested .*: no errors/.test(t)), 'and the version played when the screen was on again');
+    const broken = await page.$('#thread .test-strip.bad');
+    if (broken) await broken.scrollIntoViewIfNeeded();
+    await shot('b7c-screen-off-work');
+    await page.click('[data-back-talk]');
+    await page.waitForTimeout(400);
+    // Settings: the switch, and how to keep a laptop working with its lid closed.
+    await page.click('#open-settings');
+    await page.waitForSelector('#bot-settings-modal:not([hidden])');
+    check(await page.isChecked('#bot-awake'), 'Settings has Keep the computer awake, on');
+    const lid = clean(await page.textContent('#bot-settings-body'));
+    check(/Working with the lid closed/.test(lid) && /Windows/.test(lid) && /Chromebook/.test(lid) && /Mac/.test(lid), 'and how to keep working with the lid closed, for Windows, Chromebooks and Macs');
+    await page.$eval('.bot-steps', (el) => el.scrollIntoView({ block: 'center' }));
+    await shot('b7d-settings-lid');
+    await page.click('#bot-awake');
+    const awakeSaved = () => page.evaluate(() => JSON.parse(localStorage.getItem(`amboola-ai:prefs:${JSON.parse(localStorage.getItem('amboola-ai:session'))}`) || '{}').botAwake);
+    check(await awakeSaved() === false, 'the switch turns off and is saved');
+    await page.click('#bot-awake');
+    check(await awakeSaved() === true, 'and back on');
+    await page.click('#bot-settings-modal [data-close]');
     await close();
 
     // ---- On a phone ----

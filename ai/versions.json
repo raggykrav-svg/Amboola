@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": 16,
+      "date": "2026-12-28",
+      "title": "Bots that work with the screen off",
+      "models": [],
+      "notes": [
+        "Your bots keep working on a job with the screen off or the laptop lid closed, as long as the computer stays awake. With the screen off, a bot checks the code of each new version it makes, and plays it when you look again.",
+        "Settings: Keep the computer awake, so it doesn't fall asleep by itself while a bot works, and how to keep a laptop working with its lid closed on Windows, Chromebooks and Macs."
+      ]
+    },
+    {
       "version": 15,
       "date": "2026-12-28",
       "title": "Amboola Bot",

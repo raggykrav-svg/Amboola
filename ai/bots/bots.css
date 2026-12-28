@@ -244,3 +244,8 @@ html.bot-face .welcome-mark { display: none; }
 .bot-brain { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
 .bot-brain small { display: block; font-size: 13px; color: var(--muted); }
 .bot-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+
+/* Settings: keeping the computer awake with the lid closed */
+.bot-steps { margin: 4px 0 10px; padding-left: 18px; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.bot-steps li { margin: 4px 0; }
+.bot-steps b { color: var(--ink); }

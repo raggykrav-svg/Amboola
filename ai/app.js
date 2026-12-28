@@ -26,6 +26,7 @@ import { updates, startUpdates, checkUpdates, installUpdate, versionHistory } fr
 import { RESUME_NOTE, RESUME_EMPTY, joinOn, markUnfinished, unfinished, chatToOpen } from './resume.js';
 import { BOTS, DEFAULT_BOT, isBot, botOf, faceUrl, spriteUrl, timeAsk, withoutTime, onlyTime, spanLabel, leftLabel, buildAsk, wants3d as wants3dGame, jobTitle, improveAsk, wantsItemPictures, itemNames, appActions, MOST_MS } from './bots/bots.js';
 import { createRoom } from './bots/room.js';
+import { codeProblems } from './bots/check.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -224,6 +225,7 @@ function loadPrefs() {
     bot: isBot(saved.bot) ? saved.bot : DEFAULT_BOT,
     botSound: saved.botSound !== false,
     botNaps: saved.botNaps !== false,
+    botAwake: saved.botAwake !== false,
     // The voice assistant (Settings, Voice): the voice that reads ('' picks the best one),
     // its speed, the language you speak ('' automatic), whether it keeps listening after
     // Amboola talks, and whether every reply is read aloud.
@@ -1046,7 +1048,9 @@ function finishedElsewhere(chat, reply) {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && unseen) { unseen = 0; document.title = PAGE_TITLE; }
   // A hidden tab pauses the test window, so a test that was running starts again later.
-  if (document.hidden) { if (tests.current) endTest(tests.current, true); } else nextTest();
+  // (A bot's job doesn't wait: its new versions get a quick check of their code: checkHidden.)
+  if (document.hidden) { if (tests.current) endTest(tests.current, true); nextTest(); }
+  else { testLater(); nextTest(); }
 });
 
 // Asks again. An answer to a test report is asked again as a fix.
@@ -2522,7 +2526,8 @@ function frozenTest() {
 addEventListener('pagehide', () => { if (tests.current && profile) store.remove(testingKey()); });
 
 function nextTest() {
-  if (tests.current || document.hidden || !profile) return;
+  if (tests.current || !profile) return;
+  if (document.hidden) { checkHidden(); return; }
   const job = tests.queue.shift();
   if (!job) return;
   if (!chats.includes(job.chat) || !job.chat.messages.includes(job.reply)) { nextTest(); return; } // deleted meanwhile
@@ -2621,6 +2626,7 @@ function endTest(job, again = false) {
 // One chat's tests only (a job that was stopped): the other chats' tests go on.
 function dropTests(chat) {
   const dropped = tests.queue.filter((j) => j.chat === chat).map((j) => j.reply);
+  for (const m of chat.messages) if (m.test?.quick && m.test.state === 'running') dropped.push(m); // a quick check (checkHidden)
   tests.queue = tests.queue.filter((j) => j.chat !== chat);
   if (tests.current?.chat === chat) {
     dropped.push(tests.current.reply);
@@ -2726,7 +2732,7 @@ function keepBest(chat, reply, build) {
   build.kept = true;
   const kept = {
     role: 'assistant', model: reply.model, level: reply.level, mode: 'coding', status: 'done', startedAt: Date.now(), tookMs: 0, keptBest: true,
-    text: `The newest changes broke the program, so here is the last version that passed its test.\n\n\`\`\`html\n${code}\n\`\`\``,
+    text: `The newest changes broke the program, so here is the last version that ${chat.messages[build.bestAt]?.test?.quick ? 'read fine when its code was checked' : 'passed its test'}.\n\n\`\`\`html\n${code}\n\`\`\``,
   };
   chat.messages.push(kept);
   programCache.delete(chat);
@@ -2794,10 +2800,15 @@ function afterTest(chat, reply) {
 
 // The test report, as Amboola reads it.
 function reportText(r) {
-  if (r.source === 'review') return `${REVIEW_ASK}${r.program ? '\n\nThe program as it is now is below.' : ''}`;
+  if (r.source === 'review') {
+    const ask = r.quick ? REVIEW_ASK.replace('The program passed its test.', "The screen is off, so the app couldn't play the program, but its code reads fine.") : REVIEW_ASK;
+    return `${ask}${r.program ? '\n\nThe program as it is now is below.' : ''}`;
+  }
   const name = r.title ? `“${r.title}”` : 'your program';
   const out = [r.source === 'run'
     ? `[Automatic message from the Amboola app, not typed by the person] The person ran ${name} with the Run button, and these problems happened while they used it:`
+    : r.quick
+    ? `[Automatic test report from the Amboola app, not typed by the person] The screen was off, so the app couldn't play ${name}: it checked its code without running it instead.${r.errors.length ? ` It found ${plural(r.errors.length, 'mistake')}:` : ''}`
     : `[Automatic test report from the Amboola app, not typed by the person] The app ran ${name} in a test window for a few seconds: it loaded the page, typed into the first text box, clicked anything that looked like a Start or Play button, pressed Enter, Space, the arrow keys and W A S D, and tapped and dragged on the screen.${r.steps ? ` Then it played your ${plural(r.steps, 'test step')} on a fresh copy of the page.` : ''}${r.errors.length ? ` It found ${plural(r.errors.length, 'problem')}:` : ''}`];
   if (r.errors.length) {
     out.push(r.errors.map((e, k) => `${k + 1}. ${e.message}${e.line ? ` (line ${e.line}: ${e.at})` : e.file ? ` (in ${e.file})` : ''}${e.count > 1 ? `, ${e.count} times` : ''}`).join('\n'));
@@ -2812,6 +2823,7 @@ function reportText(r) {
 // Sends Amboola a test report and asks it to fix the program (counts as 1 message).
 function sendFix(chat, reply, { auto, round, of, source = 'test', errors = reply.test?.errors || [], failed = reply.test?.failed || [] }) {
   const report = { role: 'user', kind: 'test', auto, round, of, source, title: programTitle(programsOf(chat).current), errors, failed, steps: source === 'test' ? reply.test?.steps || 0 : 0, text: '' };
+  if (reply.test?.quick && (source === 'test' || source === 'review')) { report.quick = true; report.steps = 0; }
   chat.messages.push(report);
   if (source === 'review' || needsProgramCopy(chat)) report.program = programsOf(chat).current;
   report.text = reportText(report);
@@ -2841,12 +2853,15 @@ function testHtml(chat, m, i) {
     const now = i === chat.messages.length - 1 ? ` <button type="button" class="link-btn" data-resume="${i}">Test it now</button>` : '';
     return `<div class="test-strip wait"><span>The app closed before ${name} was tested.</span>${now}</div>`;
   }
-  if (t.state === 'running') return `<div class="test-strip run">${DOTS}<span>Testing ${name}: playing it for a few seconds</span></div>`;
+  if (t.state === 'running') return `<div class="test-strip run">${DOTS}<span>${t.quick ? `Checking the code of ${name}` : `Testing ${name}: playing it for a few seconds`}</span></div>`;
   const errors = t.errors || [];
   const failed = t.failed || [];
   const fixable = (errors.length || failed.length) && i === chat.messages.length - 1 && !ui.running.has(chat.id);
   let head;
   if (t.state === 'skipped') head = failed.length ? '' : `${icon('i-alert')}<span>Couldn't test ${name} here</span>`;
+  else if (t.state === 'later') head = t.unchecked ? `${icon('i-alert')}<span>Couldn't check the code of ${name} here. It gets played and tested when the screen is on again</span>`
+    : `${icon('i-check')}<span>Checked the code of ${name}: no mistakes. It gets played and tested when the screen is on again</span>`;
+  else if (t.quick) head = `${icon('i-alert')}<span>Checked the code of ${name}: ${plural(errors.length, 'mistake')}</span>`;
   else if (t.state === 'passed') head = `${icon('i-check')}<span>Tested ${name}: no errors${t.stepsPassed ? `, and its ${plural(t.steps, 'test step')} passed` : ''}</span>`;
   else if (t.state === 'limited') head = `${icon('i-alert')}<span>Tested ${name}, but this preview blocked files from ${escapeHtml((t.blocked || []).join(', '))}, so the test couldn't check everything</span>`;
   else head = `${icon('i-alert')}<span>Tested ${name}: ${plural(errors.length, 'problem')}</span>`;
@@ -2867,7 +2882,8 @@ function testHtml(chat, m, i) {
     html += `<div class="test-foot">${why ? `<span>${why}</span>` : ''}<button type="button" class="fix-btn" data-fix="${i}">${icon('i-wrench')}<span>${fixLabel}</span></button>${cost}</div>`;
   }
   if (!html) return '';
-  return `<div class="test-strip ${t.state === 'passed' && !failed.length ? 'ok' : 'bad'}">${html}</div>`;
+  const look = t.state === 'later' && !failed.length ? 'wait' : t.state === 'passed' && !failed.length ? 'ok' : 'bad';
+  return `<div class="test-strip ${look}">${html}</div>`;
 }
 
 // A test report in the chat: a small card instead of a message bubble.
@@ -2875,11 +2891,11 @@ function reportHtml(chat, m) {
   const fixer = chat.messages[chat.messages.indexOf(m) + 1];
   const free = Boolean(fixer && isModel(fixer.model) && onDevice(fixer.model));
   const parts = [];
-  if (m.errors?.length) parts.push(`${plural(m.errors.length, 'problem')} ${m.source === 'run' ? 'from your Run' : 'the test found'}`);
+  if (m.errors?.length) parts.push(`${plural(m.errors.length, 'problem')} ${m.source === 'run' ? 'from your Run' : m.quick ? 'the code check found' : 'the test found'}`);
   if (m.failed?.length) parts.push(`${plural(m.failed.length, 'change')} that didn't fit`);
   if (m.source === 'review') {
     return `<div class="report-card">${icon('i-check')}<div class="report-text"><strong>Review</strong>` +
-      `<span>The program passed its test, so Amboola checks it against its plan and adds anything missing.</span></div></div>`;
+      `<span>${m.quick ? "The program's code reads fine" : 'The program passed its test'}, so Amboola checks it against its plan and adds anything missing.</span></div></div>`;
   }
   const head = m.auto ? `Auto-fix ${m.round} of ${m.of || CONFIG.coding.autoFixRounds}` : 'Fix';
   return `<div class="report-card">${icon('i-wrench')}<div class="report-text"><strong>${head}</strong>` +
@@ -4162,7 +4178,7 @@ const botChoice = (id) => (inClaude()
 // making it better.
 const jobChoice = (chat) => ({ model: inClaude() ? 'claude' : chat.work.model || '4.4', level: 'high', mode: 'coding', bot: chat.bot, job: true });
 const needsBuilder = (chat) => !inClaude() && !deviceHas(jobChoice(chat).model);
-const passed = (m) => m?.role === 'assistant' && (m.keptBest || m.test?.state === 'passed' || m.test?.state === 'limited');
+const passed = (m) => m?.role === 'assistant' && (m.keptBest || ['passed', 'limited', 'later'].includes(m.test?.state));
 const testsBusy = (chat) => tests.current?.chat === chat || tests.queue.some((j) => j.chat === chat) ||
   ['waiting', 'running'].includes(chat.messages.at(-1)?.test?.state);
 
@@ -4254,7 +4270,7 @@ function startJob(bot, text) {
   };
   chats.unshift(job);
   const line = time
-    ? `On it! I'll make ${jobName(job)} and keep making it better for ${time.label}${time.capped ? ' (a week is the longest job I take)' : ''}. Keep me open and I work the whole time; if you close me, I take a nap and carry on when you open me again.`
+    ? `On it! I'll make ${jobName(job)} and keep making it better for ${time.label}${time.capped ? ' (a week is the longest job I take)' : ''}. Keep me open and I work the whole time, even with the screen off. If your computer goes to sleep, I nap too and carry on when it wakes up.`
     : `On it! I'll build ${jobName(job)}: it takes about 10 minutes. Want me to keep making it better after that? Tell me how long, like “you have 1 day”.`;
   botSays(talk, line);
   jobCard(talk, job);
@@ -4401,6 +4417,8 @@ const workSoon = () => { clearTimeout(workTimer); workTimer = setTimeout(workTic
 function workTick() {
   // Jobs work in Amboola Bot only: in Amboola AI a job's chat waits for Amboola Bot to open.
   if (!profile || !BOT_FACE) return;
+  testLater();
+  keepAwake();
   const now = Date.now();
   for (const job of jobsOf()) {
     const w = job.work;
@@ -4452,12 +4470,14 @@ function endStep(job) {
 }
 function startRound(job, c) {
   const w = job.work;
-  const last = job.messages.at(-1);
+  const steps = programsOf(job).steps;
+  const newest = job.messages[job.messages.findLastIndex((m, k) => m.role === 'assistant' && steps.has(k))];
   w.rounds += 1;
   w.phase = 'build';
-  // Still broken, with no version that passed to go back to: this round fixes it.
-  if (last?.test && !passed(last) && (last.test.errors?.length || last.test.failed?.length)) {
-    sendFix(job, last, { auto: true, round: 1 });
+  // Still broken, with no version that passed to go back to: this round fixes it. (That's also
+  // a version whose code was checked with the screen off, and that broke when it was played.)
+  if (newest?.test && !passed(newest) && (newest.test.errors?.length || newest.test.failed?.length)) {
+    sendFix(job, newest, { auto: true, round: 1 });
     return;
   }
   const msg = { role: 'user', auto: 'improve', round: w.rounds, text: improveAsk({ left: leftLabel(w.until - Date.now()), round: w.rounds }) };
@@ -4466,6 +4486,67 @@ function startRound(job, c) {
   ask(job, { choice: c });
 }
 setInterval(workTick, 5000);
+
+// ---- With the screen off ----
+// A hidden page (the screen off with the lid closed, or another tab or app in front) can't play
+// a game: browsers don't draw it. So the test window waits for the page to show again, and a
+// bot's job doesn't wait: each new version gets a quick check of its code instead
+// (bots/check.js: every script compiled, never run). A mistake goes back to be fixed, like a
+// test's, and the newest version is played for real when the page shows again (testLater).
+function checkHidden() {
+  if (!BOT_FACE || !profile) return;
+  const mine = tests.queue.filter((j) => j.chat.work);
+  if (!mine.length) return;
+  tests.queue = tests.queue.filter((j) => !j.chat.work);
+  for (const { chat, reply, code } of mine) {
+    if (!chats.includes(chat) || !chat.messages.includes(reply) || !reply.test) continue;
+    const t = reply.test;
+    t.state = 'running';
+    t.quick = true;
+    paintMessage(chat, reply);
+    const done = (problems) => {
+      if (reply.test !== t || t.state !== 'running') return; // stopped meanwhile (dropTests)
+      t.errors = problems || [];
+      t.state = problems?.length ? 'failed' : 'later';
+      if (!problems) t.unchecked = true; // this page may not compile code (inside Claude, say)
+      afterTest(chat, reply);
+    };
+    codeProblems(code).then(done, () => done(null));
+  }
+}
+// Back on screen: a job's newest version that only had its code checked is played now.
+function testLater() {
+  if (!BOT_FACE || !profile || document.hidden) return;
+  for (const job of jobsOf()) {
+    if (ui.running.has(job.id) || testsBusy(job)) continue;
+    const steps = programsOf(job).steps;
+    const m = job.messages[job.messages.findLastIndex((x, k) => x.role === 'assistant' && steps.has(k))];
+    if (m?.test?.state === 'later') testReply(job, m);
+  }
+}
+// While a bot works on a job and the page shows, the computer doesn't fall asleep by itself (a
+// screen wake lock, which the browser lets go of when the page is hidden: then the computer's own
+// settings decide, as when its lid is closed).
+let wakeLock = null;
+function keepAwake() {
+  const want = BOT_FACE && profile && prefs.botAwake !== false && !document.hidden && jobsOf().some((j) => j.work.state === 'working');
+  if (want && !wakeLock && navigator.wakeLock) {
+    wakeLock = 'asking';
+    navigator.wakeLock.request('screen').then((lock) => {
+      wakeLock = lock;
+      lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; });
+      keepAwake(); // still wanted? (the job may have ended meanwhile)
+    }, () => { wakeLock = 'no'; }); // not allowed here (or the battery is low): asked again next time the page shows
+  } else if (!want && wakeLock && wakeLock !== 'asking' && wakeLock !== 'no') {
+    const lock = wakeLock;
+    wakeLock = null;
+    lock.release().catch(() => {});
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (wakeLock === 'no') wakeLock = null;
+  if (!document.hidden) keepAwake();
+});
 
 // The builder brain (Amboola 4.4, or 4.5), downloaded once when a job needs it. A job waits
 // for it, and its time starts once it's here, so the download doesn't use it up.
@@ -4812,11 +4893,20 @@ function openBotSettings() {
     <div class="set-rows">
       <label class="set-row check"><span class="set-name">Sounds<small>Snoring, beeps and stomps. Your browser plays them after your first tap.</small></span><input type="checkbox" class="switch" id="bot-sound"${prefs.botSound !== false ? ' checked' : ''}></label>
       <label class="set-row check"><span class="set-name">Naps<small>When you're away for a few minutes, your bot goes to bed. Tap it to wake it up.</small></span><input type="checkbox" class="switch" id="bot-naps"${prefs.botNaps !== false ? ' checked' : ''}></label>
+      <label class="set-row check"><span class="set-name">Keep the computer awake<small>While a bot works on a job and Amboola Bot is on the screen, the computer doesn't go to sleep by itself.</small></span><input type="checkbox" class="switch" id="bot-awake"${prefs.botAwake !== false ? ' checked' : ''}></label>
       <label class="set-row check"><span class="set-name">Pictures from the web<small>When an answer lists things you can see, like foods or animals, your bot finds a free picture of each one on Wikipedia. Only their names go to Wikipedia.</small></span><input type="checkbox" class="switch" id="bot-pictures"${prefs.webPictures ? ' checked' : ''}></label>
       <label class="set-row check"><span class="set-name">Check facts on Wikipedia<small>For a question of fact, your bot can read the start of a Wikipedia article. Only your question goes there.</small></span><input type="checkbox" class="switch" id="bot-facts"${prefs.factsOnline ? ' checked' : ''}></label>
     </div>
     <h3 class="sheet-h">Jobs</h3>
-    <p class="muted">Tell a bot what to build and how long it has, like “make a racing game, you have 1 day”. It builds it, tests it, then keeps making it better until the time is up. It works while Amboola Bot is open (it can be in the background). When you close it, your bot takes a nap and carries on when you open it again.</p>
+    <p class="muted">Tell a bot what to build and how long it has, like “make a racing game, you have 1 day”. It builds it, tests it, then keeps making it better until the time is up. It works while Amboola Bot is open, also behind other windows and with the screen off. When your computer sleeps, your bot naps too and carries on when it wakes up.</p>
+    <h3 class="sheet-h">Working with the lid closed</h3>
+    <p class="muted">Your bots work on this computer, so it has to stay awake. Leave Amboola Bot open, plug the computer in, and then:</p>
+    <ul class="bot-steps">
+      <li><b>Windows:</b> in Settings, search for <i>lid</i> and set closing the lid to <i>Do nothing</i> when plugged in. Then search for <i>sleep</i> and set sleep to <i>Never</i> when plugged in.</li>
+      <li><b>Chromebook:</b> in Settings, open Device, then Power. Turn off <i>Sleep when cover is closed</i>, and when idle while charging, pick <i>Turn off display</i> instead of <i>Sleep</i>.</li>
+      <li><b>Mac:</b> a Mac sleeps when its lid closes (unless a screen is plugged in), so leave the lid open: Amboola Bot keeps it awake while a bot works. To let the screen go dark too, open System Settings, then Battery, then Options, turn on <i>Prevent automatic sleeping on power adapter when the display is off</i>, and turn off Keep the computer awake above.</li>
+    </ul>
+    <p class="muted">Some laptops sleep with the lid closed whatever their settings say. If yours does, leave the lid open. A computer that's asleep or turned off can't work: for that, your bots would need a server that stays on.</p>
     <h3 class="sheet-h">Amboola Bot</h3>
     <p class="muted">${v ? `Version ${escapeHtml(String(v))}. ` : ''}${updates.ready ? 'A new version is ready.' : ''}</p>
     <div class="bot-links">
@@ -4880,6 +4970,7 @@ function bindBots() {
     const t = e.target;
     if (t.id === 'bot-sound') { prefs.botSound = t.checked; if (bots.room) bots.room.sound.on = t.checked; }
     else if (t.id === 'bot-naps') prefs.botNaps = t.checked;
+    else if (t.id === 'bot-awake') { prefs.botAwake = t.checked; keepAwake(); }
     else if (t.id === 'bot-pictures') prefs.webPictures = t.checked;
     else if (t.id === 'bot-facts') prefs.factsOnline = t.checked;
     else return;
