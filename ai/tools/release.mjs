@@ -33,8 +33,12 @@ const FILE_RULES = [
   /^(index|redirect)\.html$/, /^manifest\.webmanifest$/, /^app\.css$/, /^versions\.json$/,
   /^(?!server\.js$|sw\.js$)[\w-]+\.js$/,
   /^icons\/[\w-]+\.png$/, /^facts\/[\w-]+\.(js|txt)$/, /^open\/[\w-]+\.js$/, /^kit3d\/imports\.js$/, /^own\/(kit\/)?[\w-]+\.js$/,
+  // Amboola Bot (./?bot): its manifest, code, styles and the bots' faces.
+  /^bot\.webmanifest$/, /^bots\/[\w-]+\.(js|css)$/, /^bots\/faces\/[\w-]+\.webp$/,
 ];
-const LAZY_RULES = [/^vendor\/(onnxruntime|transformers)\/[\w.-]+\.(mjs|wasm)$/, /^kit3d\/amboola3d\.js$/, /^vendor\/three\/[\w/.-]+\.js$/];
+// Saved the first time they're used: the bots' pictures in the room, its icons and the sign-in picture.
+const LAZY_RULES = [/^vendor\/(onnxruntime|transformers)\/[\w.-]+\.(mjs|wasm)$/, /^kit3d\/amboola3d\.js$/, /^vendor\/three\/[\w/.-]+\.js$/,
+  /^bots\/sprites\/[\w-]+\.webp$/, /^bots\/icons\/[\w-]+\.png$/, /^bots\/group\.webp$/];
 
 export const fingerprint = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 16);
 

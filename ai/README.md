@@ -22,6 +22,7 @@ A chat app with a red and black look. You sign in, pick what you're interested i
 - **Voice assistant:** the sound-wave button next to Send. Talk, and Amboola answers out loud. The big red circle shows when it's listening, thinking and talking. Stop talking and it sends what you said; tap the circle to send sooner or to interrupt Amboola, and after it answers it listens again by itself. The whole conversation stays in the chat, where spoken messages have a small microphone. Every finished reply also has a **Listen** button. See [The voice assistant](#the-voice-assistant).
 - **Updates you choose to get:** a new version downloads by itself, and a notice says when it's ready and what's new, such as a new model (new models show in the models menu as *New · comes with the update*). Press **Update** to get it; until then you keep the version you have, even after closing the app. See [Updates](#updates).
 - **Chats that carry on:** close the app while Amboola is answering or building, and when you open it again the chat is there and the reply, the test or the build carries on from where it stopped. What you typed and didn't send is kept too. See [Chats that carry on](#chats-that-carry-on).
+- **Amboola Bot:** a second, simpler app with nine robot helpers who live in a room, for easy questions and for jobs with a time (*make a game, you have 1 day*). It picks its own model, so there's no model menu. Open it from **Amboola Bot** in the sidebar, or at [`./?bot`](https://raggykrav-svg.github.io/Amboola/ai/?bot). See [Amboola Bot](#amboola-bot).
 - **10 chats at once:** start a new chat while others are still answering. Up to 10 chats can answer at the same time, and 5 of them can be coding (Coding mode or MEGAcode). A red dot in the chat list shows which ones are working, and a message pops up when an answer is ready in a chat you're not looking at.
 - Chat history, web search with sources, copy buttons, and a layout that works on phones. It can be added to a phone's home screen like an app.
 
@@ -196,7 +197,7 @@ Amboola installs like an app, without an app store (it's a *progressive web app*
 
 ## Updates
 
-Amboola gets updates like an app: each version has a number (this one is 14), and you choose when to get a new one.
+Amboola gets updates like an app: each version has a number (this one is 15), and you choose when to get a new one.
 
 - **A new version downloads by itself** in the background while you use the app. When it's ready, a notice above the message box says *Version 15 is ready to install*, with what's new in it (for example *New: Amboola 4.6*). **Update** opens the app again with the new version, and *What's new* shows once. The ✕ hides the notice until the app opens again.
 - **You keep the version you have until you press Update,** even when the app is closed and opened again, and offline. A version's files are saved together and checked one by one (a file that isn't the one the version lists isn't saved), so a new version that's still arriving on the site can't get mixed into the one you have.
@@ -223,6 +224,34 @@ Close Amboola while it's answering or building, and when you open it again the c
 - A reply you stopped stays stopped. When carrying on can't start (too many chats at once, or no messages left), the reply says *The app closed while Amboola was writing this*, with **Carry on**.
 - What you typed and didn't send is kept, for each chat. The chat that was open opens again if the app was closed less than an hour ago; after that, a new chat.
 - The models run inside the app, so they can't keep writing while it's fully closed: they pick up again when you open it.
+
+## Amboola Bot
+
+Amboola Bot is Amboola AI made simple: nine robot helpers, each with its own job, and no models or levels to pick. Open it from **Amboola Bot** in Amboola AI's sidebar, or at `./?bot`. It installs as its own app, with its own icon (**Download the app**). It uses the same sign-in, and it has its own chats.
+
+| Bot | What it's for | How it moves |
+| --- | --- | --- |
+| **Core-1** | All-round helper | glides, stretches, looks around and waves |
+| **Mech-9** | Builds games and apps | stomps, welds sparks at the desk and lifts things |
+| **Dash** | Home and cooking | waddles, folds towels and hops |
+| **Scout-4X** | Explorer: facts, places, animals | scuttles, scans with its light and digs |
+| **Aero-X** | Quick, short answers | flies: hovers, loops, zooms and spins |
+| **Pit-Pro** | Fixes things: bugs, bikes, cars | crouches, drills and checks things |
+| **Medic-V** | Health tips (not a doctor) | walks, checks a pulse and stretches |
+| **Titan-R** | Big, long jobs | stomps heavily, flexes and punches |
+| **Mini-Spark** | Homework buddy | rolls, spins, bounces and beeps |
+
+- **The room:** the bot you picked lives in a room with a bed, a window and a desk with a monitor. It moves around in its own way, thinks while it answers (*…*), and goes to its desk while it works on a job. The game it's testing plays on its monitor.
+- **Asleep in bed:** close the app (or leave it for 2 minutes or more), and when you come back the bot is in bed, under the covers, snoring (*Zzz*). Tap it, or start typing, and it gets up, yawns, stretches and says hello. After 3 minutes with nothing to do, it also goes to bed. At night (by your clock) the sky in the window is dark. Browsers play sounds only after your first tap, so the snoring is heard from then on. Settings can turn the naps and the sounds off.
+- **It picks the model itself:** each message uses Auto, which picks the model on your device, and the bot never shows model names (*my brain*). Inside Claude, the bots run on Claude. Answers come in about 10 seconds: the bot writes on a clock of 8.5 seconds, and its answers are short and simple.
+- **Pictures of what it lists:** ask *How do I cook Ghana food?*, and Dash lists dishes like jollof rice, fufu and waakye, with a real picture of each from Wikipedia (up to 6, with who made each one). Only the dishes' names are looked up. It follows the *Pictures from the web* setting.
+- **Apps with the answer ready:** under an answer, buttons open the app that fits, with the answer or the question ready: **YouTube** (*Watch how*), **WhatsApp** (send the answer), **Maps**, **Spotify**, **Calendar**, **Email** and **Share** (on a phone, it sends the answer to any app). A web app can't press buttons inside other apps, so you send or play it there yourself.
+- **Jobs with a time:** say what to make and how long the bot has, such as *I want to make a game, you have 1 day* or *Make a to-do list app. You have 30 minutes*. The bot plans it, builds it, tests it, fixes what breaks, and then keeps making it better, round after round, until the time is up (a round about every minute of a long job, never more often than every 30 seconds). A week is the longest job; without a time, it builds it in about 10 minutes. A card shows the time left, the round and what the bot is doing, with **Play**, **See the work** (every round, and the program) and **Stop**, and buttons to give it **1 hour**, **1 day** or **1 week** more. Say just *you have 2 hours* to give the newest job more time. The **Jobs** list in the sidebar has every job. If a round makes the program worse, the bot goes back to the last one that worked.
+- **The builder brain:** answers use the small brain (Amboola 2.1, 500 MB, downloaded with the first answer). Jobs need the builder brain (Amboola 4.4, 1.4 GB; a 3D game uses 4.5 when it's on the device), and the bot asks once before downloading it (**Get it**).
+- **When the computer is closed:** the bots' brains run inside the app on your device, so a job works while Amboola Bot is open (also in a tab in the background), but not while the app is fully closed or the computer is asleep. Then the bot naps, and when you open it again it gets up after a few seconds and carries on with the time it has left. To keep working with the computer closed, a job would have to run on a server that's always on, and the site on GitHub Pages has none. Jobs work in Amboola Bot only: Amboola AI shows the bots' chats and jobs too (with the bot's face), and a job waits there until you open Amboola Bot again.
+- **Settings** (the gear): the brains (ready, or how big they are), Sounds, Naps, Pictures from the web, Check facts on Wikipedia, the version and updates, Open Amboola AI and Sign out.
+
+The bots' pictures come from the Amboola bot designs (`bots/sprites/`, cut out of their backgrounds, and `bots/faces/`); their moves, sleeping, the room and its sounds are drawn and made by code (`bots/room.js`, with the browser's animations and sounds made with Web Audio: no sound files).
 
 ## Switch on Claude with a key
 
@@ -378,5 +407,6 @@ Nobody can promise an app goes viral, but these steps give it the best chance:
 | `sw.js` | Keeps each version of the app on the device, so the installed app opens without internet and keeps its version until you press Update (the engines, the 3D kit and Three.js are saved the first time they're used), and makes the app's pages cross-origin isolated, so 2.1 and 4.4 use several cores on the processor. See [Updates](#updates) |
 | `updates.js`, `versions.json` | Updates as the page sees them (which version it runs, whether a newer one is ready, Update), and every version with what's new in it |
 | `tools/release.mjs` | `npm run release`: a new version in `versions.json`, and the list of its files in `sw.js` |
+| `bots/`, `bot.webmanifest` | Amboola Bot (`./?bot`): the nine bots, what they're for and how they talk and move, the time a message gives a job, the names of the things an answer lists and the apps it opens (`bots.js`), the room, the moves, sleeping and waking, and the sounds (`room.js`), its look (`bots.css`), the bots' pictures, faces and icons, and its own app settings for installing it. See [Amboola Bot](#amboola-bot) |
 | `resume.js` | Carrying on after the app was closed: which replies and tests were unfinished, which chat opens, and how the rest of Claude's answer joins on. See [Chats that carry on](#chats-that-carry-on) |
 | `test/` | Tests (`npm test`) |

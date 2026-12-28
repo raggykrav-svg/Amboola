@@ -19,14 +19,34 @@ import { isOwn, askOwn, loadOwn, ownState, onOwnChange, isDownloaded, removeOwn 
 import { readPlan, planFor, planBlock, describePlan, changeSentence, gameFromWords, buildGame, howToPlay } from './own/kit.js';
 import { fixSelf } from './own/prompt.js';
 import { isOpen, askOpen, loadOpen, openState, onOpenChange, openDownloaded, removeOpen, warmOpen, gpuOnly, OPEN_IDS } from './open/open.js';
-import { openAsk, openPrefix, openSettings as openAskSettings, openLimit, openReading, openWriting, openShare, openPro, PLAN_ASK, WRITE_ASK, REVIEW_ASK, CHARS_PER_TOKEN, fixOpenSelf } from './open/prompt.js';
+import { openAsk, openPrefix, openSettings as openAskSettings, openLimit, clockOf, openReading, openWriting, openShare, openPro, PLAN_ASK, WRITE_ASK, REVIEW_ASK, CHARS_PER_TOKEN, fixOpenSelf } from './open/prompt.js';
 import { loadBook, findFacts, kindOf } from './facts/facts.js';
 import { pictureAsk, findPictures, pictureNote, wikimediaUrl } from './pictures.js';
 import { updates, startUpdates, checkUpdates, installUpdate, versionHistory } from './updates.js';
 import { RESUME_NOTE, RESUME_EMPTY, joinOn, markUnfinished, unfinished, chatToOpen } from './resume.js';
+import { BOTS, DEFAULT_BOT, isBot, botOf, faceUrl, spriteUrl, timeAsk, withoutTime, onlyTime, spanLabel, leftLabel, buildAsk, wants3d as wants3dGame, jobTitle, improveAsk, wantsItemPictures, itemNames, appActions, MOST_MS } from './bots/bots.js';
+import { createRoom } from './bots/room.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+// Amboola Bot is this app with another face (./?bot): nine robot helpers, one simple chat and
+// jobs with a time, with no models to choose (see Amboola Bot, below).
+const BOT_FACE = (() => { try { return new URLSearchParams(location.search).has('bot'); } catch { return false; } })();
+if (BOT_FACE) {
+  document.documentElement.classList.add('bot-face');
+  document.title = 'Amboola Bot';
+  $('link[rel="manifest"]')?.setAttribute('href', 'bot.webmanifest');
+  $('link[rel="icon"]')?.setAttribute('href', 'bots/icons/icon-64.png');
+  $('link[rel="apple-touch-icon"]')?.setAttribute('href', 'bots/icons/icon-180.png');
+  const card = $('#signin-card');
+  card.querySelector('.brand span').textContent = 'Amboola Bot';
+  card.querySelector('h1').textContent = 'Nine robot helpers for easy questions and big builds';
+  card.querySelector('.lead').textContent = 'Sign in to meet your bots.';
+  $('.hero').insertAdjacentHTML('afterbegin', '<img class="bot-hero" src="bots/group.webp" alt="">');
+  $('.side-name').textContent = 'Amboola Bot';
+  $('#new-chat-top').setAttribute('aria-label', 'New talk');
+  $('#new-chat-top').title = 'New talk';
+}
 const icon = (id) => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
 const TIME_ZONE = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } })();
@@ -200,6 +220,10 @@ function loadPrefs() {
     // Whether Amboola may look for real pictures on Wikipedia when someone asks to see
     // something ("show me a picture of a tiger"): Settings, Models on this device.
     webPictures: saved.webPictures !== false,
+    // Amboola Bot: the bot you talk to, its sounds, and whether it naps when you're away.
+    bot: isBot(saved.bot) ? saved.bot : DEFAULT_BOT,
+    botSound: saved.botSound !== false,
+    botNaps: saved.botNaps !== false,
     // The voice assistant (Settings, Voice): the voice that reads ('' picks the best one),
     // its speed, the language you speak ('' automatic), whether it keeps listening after
     // Amboola talks, and whether every reply is read aloud.
@@ -377,7 +401,7 @@ function completeSignIn({ provider, demo, id, name, email = '', picture = '' }) 
   loadUserData();
   $('#name-card').hidden = true;
   $('#signin-card').hidden = false;
-  if (profile.onboarded) enterApp();
+  if (profile.onboarded || BOT_FACE) enterApp();
   else showInterests();
 }
 
@@ -459,7 +483,11 @@ function initInterests() {
 function enterApp() {
   show('app');
   // A model on this device picked, and already downloaded: get it ready for the first answer.
-  checkOwnFiles().then(() => { if (profile && onDevice(prefs.model) && ownOnDevice.has(prefs.model)) loadDevice(prefs.model).catch(() => {}); });
+  checkOwnFiles().then(() => {
+    if (!profile) return;
+    if (BOT_FACE) { if (!currentChat()) renderBotWelcome(); workSoon(); return; }
+    if (onDevice(prefs.model) && ownOnDevice.has(prefs.model)) loadDevice(prefs.model).catch(() => {});
+  });
   $('#me').innerHTML = `${avatarHtml()}<span>${escapeHtml(firstName(profile.name))}</span>`;
   renderMode();
   renderModelButton();
@@ -467,7 +495,8 @@ function enterApp() {
   // open if it closed less than an hour ago, opens again; otherwise a new chat.
   const away = closedFor;
   closedFor = 0;
-  openChat(chatToOpen(chats, { was: store.get(`open:${profile.id}`, ''), away }));
+  if (BOT_FACE) enterBot(away);
+  else openChat(chatToOpen(chats.filter((c) => !c.work), { was: store.get(`open:${profile.id}`, ''), away })); // a bot's job waits for Amboola Bot
   refreshServerUsage();
   renderUpdates();
   resumeAll(away);
@@ -495,14 +524,20 @@ function openChat(id) {
   if (profile && ui.currentId !== id) saveDraft();
   ui.currentId = id;
   if (profile) {
-    store.set(`open:${profile.id}`, id || '');
+    if (!BOT_FACE) store.set(`open:${profile.id}`, id || '');
     $('#input').value = draftFor(id);
     autoGrow();
   }
   const chat = currentChat();
   $('#chat-title').textContent = chat ? chat.title : '';
   closeMenu(false);
-  if (!chat) {
+  if (!chat && BOT_FACE) {
+    // Amboola Bot: the bot says hi; the message box stays at the bottom.
+    renderBotWelcome();
+    $('#welcome').hidden = false;
+    $('#thread').hidden = true;
+    $('#dock').insertBefore($('#composer-wrap'), $('#fine-print'));
+  } else if (!chat) {
     // A different greeting for each new chat (brain.js has lots of them).
     const g = greetingFor(firstName(profile.name), { last: ui.greeting });
     ui.greeting = g.template;
@@ -521,6 +556,7 @@ function openChat(id) {
   renderChatList();
   renderUsage();
   syncComposer();
+  if (BOT_FACE) renderBotComposer();
   closeNav();
 }
 
@@ -535,13 +571,14 @@ function renderChatList() {
     ? list.map((c) => {
       const working = ui.running.has(c.id);
       return `<li><button type="button" class="chat-item${c.id === ui.currentId ? ' active' : ''}" data-open="${escapeHtml(c.id)}">` +
-        `${working ? '<span class="live-dot" aria-hidden="true"></span>' : ''}${escapeHtml(c.title)}${working ? '<span class="sr">, answering</span>' : ''}</button>` +
+        `${working ? '<span class="live-dot" aria-hidden="true"></span>' : ''}${c.bot ? `<img class="chat-face" src="${faceUrl(botOf(c.bot))}" alt="${escapeHtml(botOf(c.bot).name)}:" width="18" height="18" loading="lazy">` : ''}${escapeHtml(c.title)}${working ? '<span class="sr">, answering</span>' : ''}</button>` +
         `<button type="button" class="chat-del" data-del="${escapeHtml(c.id)}" aria-label="Delete chat">${icon('i-trash')}</button></li>`;
     }).join('')
     : '<li class="chat-empty">No chats yet</li>';
   // How many chats are answering, and a dot on the phone's menu button for the ones you can't see.
   $('#chats-label').textContent = ui.running.size ? `Chats · ${ui.running.size} answering` : 'Chats';
   $('#app').classList.toggle('bg-working', [...ui.running.keys()].some((id) => id !== ui.currentId));
+  if (BOT_FACE) { renderBotSide(); syncRoom(); }
 }
 
 const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
@@ -583,6 +620,10 @@ const CHECKED = { book: "From Amboola's fact book", calculator: 'Worked out with
 function aiInner(chat, m, i) {
   const last = i === chat.messages.length - 1;
   const live = Boolean(last && ui.running.has(chat.id));
+  if (m.card) return jobCardHtml(m, i);
+  const plainBot = BOT_FACE && m.bot; // Amboola Bot: no model names, no tags
+  if (plainBot && m.activity) m = { ...m, activity: botActivity(m.activity) };
+  if (plainBot && m.error) m = { ...m, error: botError(m.error) };
   if (m.status === 'notice') return `<div class="notice-box md">${renderMarkdown(m.text, MD)}` +
     `<button class="primary brain-go" type="button" data-brain-setup>${icon('i-bolt')}<span>Add a Claude key</span></button></div>`;
   const mega = m.level === 'megacode';
@@ -596,6 +637,7 @@ function aiInner(chat, m, i) {
       `<p class="note">A pro build plans the program, writes it, then tests, fixes and reviews it. It can take about 10 minutes${openState(m.model)?.device === 'wasm' ? ", and longer here: this browser can't use a graphics chip, so Amboola writes more slowly" : ''}. Keep this tab open; you can use other chats meanwhile.</p>`;
   }
   if (live && !m.text) {
+    if (plainBot) return `${picturesHtml(m)}<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'Thinking')} · ${elapsedHtml(since)}</span></div>`;
     if (!mega || own) return `${picturesHtml(m)}<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'Thinking')}</span></div>${autoNote(m)}`;
     return `<div class="thinking">${DOTS}<span>${escapeHtml(m.activity || 'MEGAcode is planning your build')} · ${elapsedHtml(since)}</span></div>` +
       '<p class="note">MEGAcode can take about 10 minutes. Keep this tab open while it builds; you can use other chats meanwhile.</p>';
@@ -611,13 +653,21 @@ function aiInner(chat, m, i) {
       : own ? `<div class="thinking building">${DOTS}<span>Building · ${elapsedHtml(since)}</span></div>`
       : `<div class="thinking building">${DOTS}<span>MEGAcode is building · ${elapsedHtml(since)}</span></div>`;
   }
+  if (m.bot && !live) html += itemsHtml(m) + appsHtml(m, i);
   if (m.test && !live) html += testHtml(chat, m, i);
-  if (m.buildNote && !live) html += `<p class="checked">${icon('i-check')}<span>${escapeHtml(m.buildNote)}</span></p>`;
+  if (m.buildNote && !live) {
+    // A bot says it plainly: "Planned, written, tested 2 times · 3:10 in all".
+    const note = plainBot ? m.buildNote.replace(/^Pro build: (.)/, (_, ch) => ch.toUpperCase()) : m.buildNote;
+    html += `<p class="checked">${icon('i-check')}<span>${escapeHtml(note)}</span></p>`;
+  }
   if (m.refused) html += '<p class="note">Amboola can\'t help with that one. Try asking another way.</p>';
   if (m.cut) html += '<p class="note">This reply was cut off. Ask Amboola to keep going.</p>';
   if (m.status === 'stopped') html += '<p class="note">Stopped.</p>';
   if (m.status === 'interrupted' && !live) {
-    html += last ? `<p class="note">The app closed while Amboola was writing this. <button type="button" class="link-btn" data-resume="${i}">Carry on</button></p>`
+    // A bot's job carries on in Amboola Bot.
+    const job = !BOT_FACE && chat.work && last && jobOn(chat);
+    html += job ? `<p class="note">${escapeHtml(botOf(chat.bot).name)} carries on with this in <a href="./?bot">Amboola Bot</a>.</p>`
+      : last ? `<p class="note">The app closed while Amboola was writing this. <button type="button" class="link-btn" data-resume="${i}">Carry on</button></p>`
       : '<p class="note">Stopped when the app closed.</p>';
   }
   if (m.status === 'error') {
@@ -631,12 +681,12 @@ function aiInner(chat, m, i) {
     html += `<div class="sources">${sources.map((s) =>
       `<a class="source" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(s.title || hostOf(s.url))}</a>`).join('')}</div>`;
   }
-  if (!live) {
+  if (!live && !m.canned) {
     const acts = [];
     if (m.text) acts.push(`<button type="button" class="act" data-copy="${i}">${icon('i-copy')}<span>Copy</span></button>`);
     if (m.text && canSpeak()) acts.push(listenButton(i, reader.reply === m));
     if (last) acts.push(`<button type="button" class="act" data-retry="${i}">${icon('i-retry')}<span>${m.status === 'error' ? 'Try again' : 'Retry'}</span></button>`);
-    const tag = replyTag(m, i);
+    const tag = plainBot ? '' : replyTag(m, i);
     if (acts.length || tag) html += `<div class="actions">${acts.join('')}${tag}</div>`;
   }
   return html;
@@ -647,11 +697,13 @@ function renderThread() {
   if (!chat) return;
   $('#thread').innerHTML = chat.messages.map((m, i) => {
     if (isReport(m)) return `<div class="msg report" data-i="${i}">${reportHtml(chat, m, i)}</div>`;
+    if (m.role === 'user' && m.auto === 'improve') return `<div class="msg round"><span>${icon('i-wrench')}Round ${Number(m.round) || 1}: making it better</span></div>`;
     if (m.role === 'user') {
       const spoken = m.voice ? `<svg class="spoken" role="img" aria-label="Spoken"><use href="#i-mic"/></svg>` : '';
       return `<div class="msg user"><div class="bubble">${spoken}${escapeHtml(m.text)}</div></div>`;
     }
-    return `<div class="msg ai" data-i="${i}">${icon('mark')}<div class="ai-body">${aiInner(chat, m, i)}</div></div>`;
+    const face = m.bot && isBot(m.bot) ? `<img class="msg-face" src="${faceUrl(botOf(m.bot))}" alt="" width="30" height="30">` : icon('mark');
+    return `<div class="msg ai" data-i="${i}">${face}<div class="ai-body">${aiInner(chat, m, i)}</div></div>`;
   }).join('');
 }
 
@@ -676,7 +728,7 @@ const scrollToBottom = () => { const s = scroller(); s.scrollTop = s.scrollHeigh
 // Replaces el's HTML, but keeps the pictures that didn't change, so they don't
 // flicker while the rest of a reply streams in.
 function swapHtml(el, html) {
-  const old = new Map($$('.pic img, .web-pic img', el).map((img) => [img.getAttribute('src'), img]));
+  const old = new Map($$('.pic img, .web-pic img, .item-pic img', el).map((img) => [img.getAttribute('src'), img]));
   // Panels the person opened (a picture's code, an edit's changes) stay open.
   const opened = (root) => $$('.pic-code, .edit-toggle', root).map((b) => b.getAttribute('aria-expanded') === 'true');
   const wasOpen = opened(el);
@@ -687,11 +739,11 @@ function swapHtml(el, html) {
     panel.hidden = false;
     b.setAttribute('aria-expanded', 'true');
   });
-  for (const img of $$('.pic img, .web-pic img', el)) {
+  for (const img of $$('.pic img, .web-pic img, .item-pic img', el)) {
     const keep = old.get(img.getAttribute('src'));
     if (!keep) continue;
     img.replaceWith(keep);
-    if (keep.dataset.broken) keep.closest('.pic, .web-pic')?.classList.add('broken');
+    if (keep.dataset.broken) keep.closest('.pic, .web-pic, .item-pic')?.classList.add('broken');
   }
 }
 
@@ -714,6 +766,7 @@ function paintSoon(chat) {
     paintFrame = 0;
     const open = currentChat();
     if (open) paintLast(open);
+    if (BOT_FACE) syncRoom();
   });
 }
 
@@ -778,14 +831,14 @@ function needsProgramCopy(chat) {
 // with the voice assistant; onReply(chat, reply) hears about the reply as soon as it
 // exists. Returns the reply's promise, or null when the message can't be sent now (a
 // toast says why).
-function send(text, { voice = false, onReply = null } = {}) {
+function send(text, { voice = false, onReply = null, choice: c = choice(), extra = null } = {}) {
   text = String(text || '').trim();
   if (!text || !profile) return null;
   if (ui.running.has(ui.currentId)) {
     if (voice) toast('Amboola is still answering in this chat. Wait for it to finish, then try again.');
     return null;
   }
-  if (!canStart() || !canAfford()) return null;
+  if (!canStart(c) || !canAfford(costOf(c))) return null;
   if (!voice) {
     $('#input').value = '';
     autoGrow();
@@ -794,7 +847,7 @@ function send(text, { voice = false, onReply = null } = {}) {
   let chat = currentChat();
   if (!chat) {
     const hadFocus = document.activeElement === $('#input');
-    chat = { id: uid(), title: makeTitle(text), createdAt: Date.now(), updatedAt: Date.now(), messages: [] };
+    chat = { id: uid(), title: makeTitle(text), createdAt: Date.now(), updatedAt: Date.now(), messages: [], ...extra };
     chats.unshift(chat);
     openChat(chat.id);
     if (hadFocus) $('#input').focus();
@@ -803,8 +856,8 @@ function send(text, { voice = false, onReply = null } = {}) {
   if (voice) msg.voice = true;
   chat.messages.push(msg);
   // (Amboola 1.3 and 1.5 read a game as its plan, so they don't need the copy.)
-  if (isCoding(choice()) && isClaude(choice().model) && needsProgramCopy(chat)) msg.program = programsOf(chat).current;
-  return ask(chat, { voice, onReply });
+  if (isCoding(c) && isClaude(c.model) && needsProgramCopy(chat)) msg.program = programsOf(chat).current;
+  return ask(chat, { voice, onReply, choice: c });
 }
 
 // Up to 10 chats can answer at the same time, and 5 of them can be coding
@@ -882,6 +935,7 @@ async function ask(chat, { kind = 'chat', choice: c = choice(), voice = false, o
   try {
     if (c.auto) {
       c = { ...c, ...autoPick(chat, c) };
+      if (c.bot && c.level === 'megacode') c.level = 'high';
       applyPick(reply, c);
       paintSoon(chat);
       replyChanged(reply);
@@ -933,7 +987,9 @@ async function ask(chat, { kind = 'chat', choice: c = choice(), voice = false, o
       renderChatList();
       paintLast(chat);
       renderUsage();
-      if (!testing && chat.id !== ui.currentId && chats.includes(chat)) finishedElsewhere(chat, reply);
+      if (!testing && chat.id !== ui.currentId && chats.includes(chat) && !chat.work) finishedElsewhere(chat, reply);
+      if (reply.bot && !chat.work && !isCoding(reply) && reply.status === 'done' && chats.includes(chat)) botAnswered(chat, reply);
+      if (chat.work) workSoon();
     }
     replyChanged(reply);
   }
@@ -948,6 +1004,13 @@ function resumeAll(away = 0) {
 function resumeOne(chat, i, asked = false, away = 0) {
   const m = chat?.messages[i];
   if (!m || i !== chat.messages.length - 1 || ui.running.has(chat.id) || !profile) return;
+  // A bot's job carries on in Amboola Bot only, and not once it was stopped or is done.
+  if (chat.work && !BOT_FACE) return;
+  if (chat.work && !jobOn(chat)) {
+    if (m.test?.state === 'interrupted') { delete m.test; endBuild(chat, m); saveChats(); paintMessage(chat, m); }
+    if (m.status === 'interrupted') { m.status = 'stopped'; saveChats(); paintMessage(chat, m); }
+    return;
+  }
   if (away > 0) {
     m.paused = (m.paused || 0) + away;
     const build = proOf(chat, m);
@@ -964,6 +1027,8 @@ function resumeOne(chat, i, asked = false, away = 0) {
   const c = { model: isModel(m.model) ? m.model : CONFIG.defaultModel, level: LEVELS.some((l) => l.id === m.level) ? m.level : CONFIG.defaultLevel, mode: m.mode === 'coding' ? 'coding' : 'chat' };
   if (m.auto && !isModel(m.model)) c.auto = true;
   if (m.voice) c.voice = true;
+  if (isBot(m.bot)) c.bot = m.bot;
+  if (m.job) c.job = true;
   // Claude counts 1 message for carrying on.
   if (!canStart(c, !asked) || !canAfford(costOf(c, 'resume'), !asked)) return;
   ask(chat, { kind: m.fix ? 'fix' : 'chat', choice: c, resume: m });
@@ -991,7 +1056,7 @@ function retry() {
   const last = chat.messages[chat.messages.length - 1];
   if (last?.role !== 'assistant') return;
   const fix = isReport(chat.messages[chat.messages.length - 2]);
-  const c = fix ? fixChoice(last) : choice();
+  const c = fix ? fixChoice(last) : chat.work ? jobChoice(chat) : chat.bot ? botChoice(chat.bot) : choice();
   if (!canStart(c) || !canAfford(costOf(c, fix ? 'fix' : 'chat'))) return;
   chat.messages.pop();
   ask(chat, { kind: fix ? 'fix' : 'chat', choice: c });
@@ -1096,6 +1161,7 @@ async function askServer(history, chat, reply, signal, c, kind, from = '') {
     mode: c.mode,
     kind,
     voice: c.voice === true,
+    bot: c.bot || undefined,
     timeZone: TIME_ZONE,
     user: { id: profile.id, name: profile.name, provider: profile.provider, demo: profile.demo, interests: profile.interests, apps: profile.apps },
   };
@@ -1460,7 +1526,8 @@ const getFactBook = () => (factBook ||= loadBook().catch((e) => { factBook = nul
 // question (and, for a follow-up like "and its population?", the one before) goes to
 // Wikipedia. Never for coding. If anything fails, the model just answers without facts.
 // On the clock (4.4 on Fast and Medium), Wikipedia gets this long to answer, in ms.
-const WIKI_MS = { fast: 600, medium: 1000 };
+// (A bot's answers, on Amboola Bot's 10-second clock, give it longer.)
+const WIKI_MS = { fast: 600, medium: 1000, bot: 1500 };
 async function factsFor(chat, c, signal, about = '') {
   if (c.mode === 'coding' || c.level === 'megacode') return null;
   const asks = chat.messages.filter((m) => m.role === 'user');
@@ -1473,7 +1540,7 @@ async function factsFor(chat, c, signal, about = '') {
       book: kindOf(message) === 'fact' ? await getFactBook() : null,
       previous: String(asks.at(-2)?.text || ''),
       online: prefs.factsOnline && navigator.onLine !== false,
-      timeoutMs: openLimit(c) ? WIKI_MS[c.level] : undefined,
+      timeoutMs: openLimit(c) ? WIKI_MS[clockOf(c)] : undefined,
       signal,
     });
   } catch {
@@ -1562,7 +1629,7 @@ async function askOpenReply(chat, reply, signal, c) {
   // on 4.5, which writes its games itself, in 3D, with Amboola's 3D kit (kit3d/).
   const { current, base } = programsOf(chat);
   const kitFits = !current || Boolean(chat.messages[base]?.kit);
-  if (c.model !== '4.5' && (c.level === 'megacode' || (c.model === '4.4' && c.mode === 'coding')) && !reply.fix && kitFits && finishGame(chat, reply, '')) return;
+  if (c.model !== '4.5' && !c.job && (c.level === 'megacode' || (c.model === '4.4' && c.mode === 'coding')) && !reply.fix && kitFits && finishGame(chat, reply, '')) return;
   // A pro build (4.4 at High in Coding mode, or MEGAcode): a new program is planned first,
   // then written from the plan, then tested, fixed and reviewed (see Tests).
   const pro = openPro(c) && !reply.fix;
@@ -1594,7 +1661,7 @@ async function askOpenReply(chat, reply, signal, c) {
     const facts = await factsWork;
     noteFacts(reply, facts);
     // The pictures it shows from the web, when they're found in time to say so.
-    const pictures = pictureNote(await picturesIn(reply, openLimit(c) ? WIKI_MS[c.level] : 4000));
+    const pictures = pictureNote(await picturesIn(reply, openLimit(c) ? WIKI_MS[clockOf(c)] : 4000));
     if (reply.activity === 'Checking the facts') {
       reply.activity = working;
       paintSoon(chat);
@@ -1605,11 +1672,11 @@ async function askOpenReply(chat, reply, signal, c) {
     // graphics chip the browser can use) it reads less of a long chat, so it answers sooner.
     const settings = openAskSettings({ ...c, device: openState(c.model).device, facts });
     const question = String(chat.messages.filter((m) => m.role === 'user').at(-1)?.text || '');
-    const share = settings.limitMs ? openShare(openReading(openState(c.model).speed, c.level), { facts, question }) : {};
+    const share = settings.limitMs ? openShare(openReading(openState(c.model).speed, clockOf(c)), { facts, question }) : {};
     // In Coding mode the newest program always fits, with room for the chat around it.
     const program = c.mode === 'coding' || c.level === 'megacode' ? (programsOf(chat).current || '').length : 0;
     const budget = share.budget ?? Math.min(Math.max(openState(c.model).device === 'webgpu' ? 12000 : 6000, program + 6000), 60000);
-    const fits = settings.limitMs ? openWriting(openState(c.model).speed, c.level) : undefined;
+    const fits = settings.limitMs ? openWriting(openState(c.model).speed, clockOf(c)) : undefined;
     const asking = { ...c, timeZone: TIME_ZONE, budget, facts, timed: settings.limitMs > 0, fits, factsMost: share.factsMost, pictures };
     let messages = openAsk({ name: profile.name }, openMessages(chat), asking);
     const prefix = openPrefix({ name: profile.name }, asking);
@@ -2551,6 +2618,25 @@ function endTest(job, again = false) {
   nextTest();
 }
 
+// One chat's tests only (a job that was stopped): the other chats' tests go on.
+function dropTests(chat) {
+  const dropped = tests.queue.filter((j) => j.chat === chat).map((j) => j.reply);
+  tests.queue = tests.queue.filter((j) => j.chat !== chat);
+  if (tests.current?.chat === chat) {
+    dropped.push(tests.current.reply);
+    clearTimeout(tests.current.deadline);
+    tests.current = null;
+    store.remove(testingKey());
+    $('#test-frame').removeAttribute('srcdoc');
+    $('#test-bay').hidden = true;
+    nextTest();
+  }
+  for (const reply of dropped) {
+    delete reply.test;
+    endBuild(chat, reply);
+  }
+  return dropped.length;
+}
 function stopTests() {
   tests.queue = [];
   if (tests.current) {
@@ -2614,6 +2700,7 @@ function proTime(chat, reply, build) {
   const speed = openState(reply.model)?.speed;
   const tokens = (programsOf(chat).current || '').length / CHARS_PER_TOKEN + 600;
   const step = speed?.read > 0 ? tokens * speed.read + 800 * (speed.write > 0 ? speed.write : speed.read * 4) : 60 * 1000;
+  if (chat.work && Date.now() + step > chat.work.until) return false;
   return Date.now() - build.started - (build.paused || 0) + step < proMs(reply.model);
 }
 // How a finished pro build went, under its last reply.
@@ -2701,7 +2788,8 @@ function afterTest(chat, reply) {
   }
   saveChats();
   paintMessage(chat, reply);
-  if (chat.id !== ui.currentId) finishedElsewhere(chat, reply);
+  if (chat.id !== ui.currentId && !chat.work) finishedElsewhere(chat, reply);
+  if (chat.work) workSoon();
 }
 
 // The test report, as Amboola reads it.
@@ -3790,13 +3878,14 @@ function bindApp() {
     e.preventDefault();
     const run = ui.running.get(ui.currentId);
     if (run) run.controller.abort();
+    else if (BOT_FACE) botSend($('#input').value);
     else send($('#input').value);
   });
   $('#input').addEventListener('input', () => { autoGrow(); saveDraftSoon(); });
   $('#input').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
-      if (!ui.running.has(ui.currentId)) send($('#input').value);
+      if (!ui.running.has(ui.currentId)) (BOT_FACE ? botSend : send)($('#input').value);
     }
   });
   $('#model-btn').addEventListener('click', () => {
@@ -3870,9 +3959,11 @@ function bindApp() {
   });
   $('#chips').addEventListener('click', (e) => {
     const chip = e.target.closest('.chip');
-    if (chip) send(chip.textContent);
+    if (chip) (BOT_FACE ? botSend : send)(chip.textContent);
   });
+  // Amboola Bot: a new talk with the bot (the old one stays in Amboola AI's chats).
   for (const b of ['#new-chat', '#new-chat-top']) $(b).addEventListener('click', () => { openChat(null); $('#input').focus(); });
+  bindBots();
   $('#chat-list').addEventListener('click', (e) => {
     const del = e.target.closest('[data-del]');
     if (del) {
@@ -3953,7 +4044,7 @@ function bindApp() {
   $('#nav-close').addEventListener('click', closeNav);
   $('#scrim').addEventListener('click', closeNav);
   $('#open-apps').addEventListener('click', () => openApps());
-  $('#open-settings').addEventListener('click', openSettings);
+  $('#open-settings').addEventListener('click', () => (BOT_FACE ? openBotSettings() : openSettings()));
   $('#open-install').addEventListener('click', openInstall);
   $('#brain-form').addEventListener('submit', saveBrainKey);
   $('#brain-remove').addEventListener('click', removeBrainKey);
@@ -4036,6 +4127,778 @@ function bindApp() {
   });
 }
 
+// ---------- Amboola Bot (?bot) ----------
+// The same app with another face: nine AMBOOLA robot helpers who live in a little room
+// (bots/room.js), and one simple chat with no models to choose: each bot picks its brain
+// itself (Auto, on this device), and nobody sees which. It shows a picture of each thing it
+// lists, buttons that open other apps with the answer ready, and jobs with a time ("make a
+// racing game, you have 1 day"): it builds the program, then keeps making it better until
+// the time is up. A job runs while the app is open: closed, the bot naps, and it carries on
+// when the app opens again (models on a device can't run while it's closed).
+const NAP_AWAY = 2 * 60 * 1000; // away this long, and the bot is asleep in bed when you come back
+const NAP_IDLE = 3 * 60 * 1000; // nothing to do for this long, and it goes to bed by itself
+const NAP_FIRST = 6000; // back with a job to do: how long it sleeps before it carries on
+const JOB_MS = 10 * 60 * 1000; // a build with no time given: about one pro build
+const JOB_ROUNDS = 60; // a job's rounds are spread over its time: about this many at most
+const ROUND_GAP = 30 * 1000; // the shortest break between two rounds
+const JOB_ERRORS = 3; // this many rounds in a row that go wrong, and the job stops
+const bots = { room: null, id: DEFAULT_BOT, lastActive: Date.now(), hiddenAt: 0, napUntil: 0, said: '' };
+const currentBot = () => botOf(bots.id);
+const inClaude = () => Boolean(window.claude?.use);
+// A bot's talk is its newest chat that isn't a job; a job is a chat with chat.work.
+const talkOf = (id) => chats.filter((c) => c.bot === id && !c.work).sort((a, b) => b.updatedAt - a.updatedAt)[0] || null;
+const jobsOf = (id) => chats.filter((c) => c.work && (!id || c.bot === id)).sort((a, b) => b.work.started - a.work.started);
+const jobOn = (c) => c.work.state === 'working' || c.work.state === 'waiting';
+const jobById = (id) => chats.find((c) => c.id === id && c.work) || null;
+
+// What a bot answers with: Auto picks Amboola 2.1 or 4.4 on this device for each message, on
+// the bot's 10-second clock (open/prompt.js), and inside Claude it's Claude.
+const botChoice = (id) => (inClaude()
+  ? { model: 'claude', level: 'fast', mode: 'chat', bot: id }
+  : { model: AUTO, level: AUTO, mode: 'chat', auto: true, bot: id });
+// What a job builds with: Amboola 4.4 at High in Coding mode (a pro build: planned, written,
+// tested, fixed and reviewed), 4.5 for a realistic 3D game once it's on this device, and
+// Claude inside Claude. job: the model writes it itself (not the game kit), so it can go on
+// making it better.
+const jobChoice = (chat) => ({ model: inClaude() ? 'claude' : chat.work.model || '4.4', level: 'high', mode: 'coding', bot: chat.bot, job: true });
+const needsBuilder = (chat) => !inClaude() && !deviceHas(jobChoice(chat).model);
+const passed = (m) => m?.role === 'assistant' && (m.keptBest || m.test?.state === 'passed' || m.test?.state === 'limited');
+const testsBusy = (chat) => tests.current?.chat === chat || tests.queue.some((j) => j.chat === chat) ||
+  ['waiting', 'running'].includes(chat.messages.at(-1)?.test?.state);
+
+// The bot says what a model said, without its name: "Downloading my brain to this device · 34% of 500 MB".
+function botActivity(text) {
+  if (!text) return '';
+  return String(text)
+    .replace(/^Downloading Amboola \d\.\d to this device/, 'Downloading my brain to this device')
+    .replace(/^Getting Amboola \d\.\d ready$/, 'Getting my brain ready')
+    .replace(/^Amboola \d\.\d is thinking$/, 'Thinking')
+    .replace(/^Amboola \d\.\d is writing the program$/, 'Writing the program')
+    .replace(/^Amboola \d\.\d is building$/, 'Building')
+    .replace(/^Auto is picking a model$/, 'Thinking')
+    .replace(/Amboola \d\.\d/g, 'my brain');
+}
+function botError(text) {
+  const t = String(text || '');
+  if (/^Couldn't download Amboola/.test(t)) return "I couldn't download my brain. Check your internet connection and try again: I need the internet only the first time.";
+  if (/couldn't start on this device/.test(t)) return "My brain couldn't start on this device. Try Chrome or Edge on a computer.";
+  return t.replace(/Amboola \d\.\d/g, 'my brain');
+}
+
+// A bot's own short line, with no model: when it starts a job, gets more time, and so on.
+function botSays(chat, text, extra = {}) {
+  const m = { role: 'assistant', text, status: 'done', bot: chat.bot, startedAt: Date.now(), tookMs: 0, canned: true, ...extra };
+  chat.messages.push(m);
+  chat.updatedAt = Date.now();
+  return m;
+}
+const jobCard = (chat, job) => botSays(chat, '', { card: { job: job.id } });
+// A job's name in a sentence: "the racing game".
+function jobName(job) {
+  const t = String(job.title || 'your program').replace(/^./, (ch) => ch.toLowerCase());
+  return /^(a|an|the|my|your)\b/i.test(t) ? t : `the ${t}`;
+}
+// The bot's talk, ready for a new message (a new one if it has none, named after what you said).
+function talkFor(bot, text) {
+  let chat = currentChat();
+  if (!(chat && chat.bot === bot.id && !chat.work)) chat = null;
+  if (!chat) {
+    chat = { id: uid(), bot: bot.id, title: makeTitle(text), createdAt: Date.now(), updatedAt: Date.now(), messages: [] };
+    chats.unshift(chat);
+  }
+  if (chat.id !== ui.currentId) openChat(chat.id);
+  return chat;
+}
+function clearInput() {
+  $('#input').value = '';
+  autoGrow();
+  saveDraft();
+}
+// Something to draw after a bot line: the talk, saved and drawn again.
+function botShow(chat) {
+  saveChats();
+  renderChatList();
+  if (chat.id === ui.currentId) { renderThread(); scrollToBottom(); }
+  syncComposer();
+}
+
+// What you send a bot. A build ("make a racing game, you have 1 day") becomes a job; just a
+// time ("you have 1 day") is more time for its job; anything else, it answers. Looking at a
+// job, what you write goes to that job ("make the car red").
+function botSend(text) {
+  text = String(text || '').trim();
+  if (!text || !profile) return null;
+  bots.lastActive = Date.now();
+  const chat = currentChat();
+  const bot = currentBot();
+  if (chat?.work) return jobMessage(chat, text);
+  const time = onlyTime(text);
+  if (time) return giveTime(bot, text, time);
+  if (buildAsk(text)) return startJob(bot, text);
+  if (ui.running.has(ui.currentId)) return null;
+  return send(text, { choice: botChoice(bot.id), extra: { bot: bot.id } });
+}
+
+function startJob(bot, text) {
+  const time = timeAsk(text);
+  const task = withoutTime(text, time) || text;
+  const talk = talkFor(bot, text);
+  clearInput();
+  talk.messages.push({ role: 'user', text });
+  const now = Date.now();
+  const ms = time?.ms || JOB_MS;
+  const job = {
+    id: uid(), bot: bot.id, title: jobTitle(task), createdAt: now, updatedAt: now,
+    messages: [{ role: 'user', text: task }],
+    work: { task, talk: talk.id, started: now, until: now + ms, given: Boolean(time), rounds: 0, state: 'working', phase: '', errors: 0, model: wants3dGame(task) && deviceHas('4.5') ? '4.5' : '4.4' },
+  };
+  chats.unshift(job);
+  const line = time
+    ? `On it! I'll make ${jobName(job)} and keep making it better for ${time.label}${time.capped ? ' (a week is the longest job I take)' : ''}. Keep me open and I work the whole time; if you close me, I take a nap and carry on when you open me again.`
+    : `On it! I'll build ${jobName(job)}: it takes about 10 minutes. Want me to keep making it better after that? Tell me how long, like “you have 1 day”.`;
+  botSays(talk, line);
+  jobCard(talk, job);
+  if (needsBuilder(job)) { job.work.state = 'waiting'; job.work.needs = 'builder'; }
+  botShow(talk);
+  renderBotSide();
+  workSoon();
+  return null;
+}
+
+// Just a time: more (or less) time for the bot's newest job, from now.
+function giveTime(bot, text, time) {
+  const talk = talkFor(bot, text);
+  clearInput();
+  talk.messages.push({ role: 'user', text });
+  const job = jobsOf(bot.id)[0];
+  if (!job) {
+    botSays(talk, `What should I make? Tell me, like “make a racing game, you have ${time.label}”.`);
+    botShow(talk);
+    return null;
+  }
+  setJobTime(job, time.ms);
+  botSays(talk, `Okay! I'll keep working on ${jobName(job)} for ${time.label}${time.capped ? ' (a week is the longest job I take)' : ''}.`);
+  jobCard(talk, job);
+  botShow(talk);
+  return null;
+}
+function setJobTime(job, ms) {
+  const w = job.work;
+  const now = Date.now();
+  w.until = now + Math.min(MOST_MS, ms);
+  w.given = true;
+  if (!jobOn(job)) {
+    w.state = 'working';
+    w.phase = 'rest';
+    w.nextAt = now;
+    w.errors = 0;
+    delete w.why;
+    delete w.doneAt;
+  }
+  job.updatedAt = now;
+  saveChats();
+  paintJob(job);
+  renderBotSide();
+  workSoon();
+}
+// A message in a job: the bot changes the program now, then its rounds go on.
+function jobMessage(job, text) {
+  const time = onlyTime(text);
+  clearInput();
+  if (time) {
+    job.messages.push({ role: 'user', text });
+    setJobTime(job, time.ms);
+    botSays(job, `Okay! I'll keep working on this for ${time.label}.`);
+    botShow(job);
+    return null;
+  }
+  if (ui.running.has(job.id) || testsBusy(job)) { toast(`${botOf(job.bot).name} is busy with this job right now. Try again in a minute.`); $('#input').value = text; autoGrow(); return null; }
+  const c = jobChoice(job);
+  if (!canStart(c) || !canAfford(costOf(c))) { $('#input').value = text; autoGrow(); return null; }
+  const msg = { role: 'user', text };
+  job.messages.push(msg);
+  if (isClaude(c.model) && needsProgramCopy(job)) msg.program = programsOf(job).current;
+  if (!jobOn(job)) { job.work.state = 'working'; job.work.until = Math.max(job.work.until, Date.now() + JOB_MS); delete job.work.doneAt; }
+  job.work.phase = 'build';
+  return ask(job, { choice: c });
+}
+function stopJob(job, why = 'stopped') {
+  const w = job.work;
+  ui.running.get(job.id)?.controller.abort();
+  dropTests(job);
+  w.state = 'stopped';
+  w.why = why;
+  w.doneAt = Date.now();
+  w.phase = 'rest';
+  job.updatedAt = Date.now();
+  const talk = chats.find((c) => c.id === w.talk);
+  if (talk && why === 'error') {
+    botSays(talk, `I stopped working on ${jobName(job)}: something kept going wrong. Press See the work to find out what, or tell me to try again with more time, like “you have 1 hour”.`);
+    jobCard(talk, job);
+  }
+  if (why === 'error' && bots.room?.bot.id === job.bot) bots.room.oops();
+  saveChats();
+  if (talk) botShow(talk);
+  paintJob(job);
+  renderBotSide();
+}
+function finishJob(job) {
+  const w = job.work;
+  w.state = 'done';
+  w.doneAt = Date.now();
+  w.phase = 'rest';
+  job.updatedAt = Date.now();
+  const talk = chats.find((c) => c.id === w.talk);
+  const program = jobProgram(job);
+  if (talk) {
+    const better = w.rounds ? ` and made it better ${plural(w.rounds, 'time')}` : '';
+    botSays(talk, program
+      ? `I finished ${jobName(job)}! I built it${better}. Press Play to try it.`
+      : `My time for ${jobName(job)} is up, but I didn't get a program working. Tell me more time, like “you have 1 hour”, and I'll try again.`);
+    jobCard(talk, job);
+    botShow(talk);
+  }
+  if (bots.room?.bot.id === job.bot && program) bots.room.celebrate();
+  if (job.bot !== bots.id || !BOT_FACE) toast(`${botOf(job.bot).name} finished ${jobName(job)}`);
+  saveChats();
+  paintJob(job);
+  renderBotSide();
+}
+
+// The newest program of a job that passed its test (or the newest program, while none has).
+function jobProgram(job) {
+  const { steps, current } = programsOf(job);
+  for (let i = job.messages.length - 1; i >= 0; i--) {
+    if (!passed(job.messages[i])) continue;
+    const code = steps.get(i)?.code;
+    if (code) return { code, i, ok: true };
+  }
+  return current ? { code: current, i: -1, ok: false } : null;
+}
+// The newest changes broke the program: the job goes on from the last version that passed.
+function keepPassing(job) {
+  const { steps, current } = programsOf(job);
+  for (let i = job.messages.length - 1; i >= 0; i--) {
+    const m = job.messages[i];
+    if (!passed(m)) continue;
+    const code = steps.get(i)?.code;
+    if (!code || code === current) return false;
+    job.messages.push({
+      role: 'assistant', bot: job.bot, model: m.model, level: m.level, mode: 'coding', status: 'done', startedAt: Date.now(), tookMs: 0, keptBest: true,
+      text: `That change broke the program, so I went back to the last version that worked.\n\n\`\`\`html\n${code}\n\`\`\``,
+    });
+    programCache.delete(job);
+    return true;
+  }
+  return false;
+}
+
+// The jobs go on by themselves: each one builds its program, then keeps making it better in
+// rounds spread over its time, with a break between them, until the time is up.
+const gapOf = (w) => Math.max(ROUND_GAP, Math.round((w.until - w.started) / JOB_ROUNDS));
+let workTimer = 0;
+const workSoon = () => { clearTimeout(workTimer); workTimer = setTimeout(workTick, 80); };
+function workTick() {
+  // Jobs work in Amboola Bot only: in Amboola AI a job's chat waits for Amboola Bot to open.
+  if (!profile || !BOT_FACE) return;
+  const now = Date.now();
+  for (const job of jobsOf()) {
+    const w = job.work;
+    if (w.state === 'waiting' && w.needs === 'builder' && !builderLoading && !needsBuilder(job)) builderReady(job);
+    if (w.state !== 'working') continue;
+    if (ui.running.has(job.id) || testsBusy(job)) continue;
+    const last = job.messages.at(-1);
+    if (last?.status === 'interrupted' || last?.test?.state === 'interrupted') continue; // carries on by itself (resumeAll)
+    // A step (the build, or a round with its tests and fixes) just ended.
+    if (w.phase === 'build') { endStep(job); continue; }
+    const first = !job.messages.some((m) => m.role === 'assistant');
+    if (!first && now >= w.until) { finishJob(job); continue; }
+    if (now < bots.napUntil && job.bot === bots.id) continue; // napping first, after you were away
+    if (needsBuilder(job)) {
+      w.state = 'waiting';
+      w.needs = 'builder';
+      saveChats();
+      paintJob(job);
+      continue;
+    }
+    if (now < (w.nextAt || 0)) continue;
+    const c = jobChoice(job);
+    if (!canStart(c, true) || !canAfford(costOf(c), true)) { w.nextAt = now + 15000; continue; }
+    if (first || last?.role === 'user') {
+      w.phase = 'build';
+      ask(job, { choice: c });
+      continue;
+    }
+    startRound(job, c);
+  }
+  syncRoom();
+}
+function endStep(job) {
+  const w = job.work;
+  const last = job.messages.at(-1);
+  w.phase = 'rest';
+  if (last?.status === 'stopped') { stopJob(job); return; }
+  if (last?.status === 'error' || last?.status === 'notice') {
+    w.errors = (w.errors || 0) + 1;
+    if (w.errors >= JOB_ERRORS) { stopJob(job, 'error'); return; }
+  } else if (passed(last)) w.errors = 0;
+  if (!passed(last)) keepPassing(job);
+  w.nextAt = Date.now() + gapOf(w);
+  job.updatedAt = Date.now();
+  saveChats();
+  paintJob(job);
+  renderBotSide();
+  workSoon();
+}
+function startRound(job, c) {
+  const w = job.work;
+  const last = job.messages.at(-1);
+  w.rounds += 1;
+  w.phase = 'build';
+  // Still broken, with no version that passed to go back to: this round fixes it.
+  if (last?.test && !passed(last) && (last.test.errors?.length || last.test.failed?.length)) {
+    sendFix(job, last, { auto: true, round: 1 });
+    return;
+  }
+  const msg = { role: 'user', auto: 'improve', round: w.rounds, text: improveAsk({ left: leftLabel(w.until - Date.now()), round: w.rounds }) };
+  job.messages.push(msg);
+  if (isClaude(c.model) && needsProgramCopy(job)) msg.program = programsOf(job).current;
+  ask(job, { choice: c });
+}
+setInterval(workTick, 5000);
+
+// The builder brain (Amboola 4.4, or 4.5), downloaded once when a job needs it. A job waits
+// for it, and its time starts once it's here, so the download doesn't use it up.
+let builderLoading = null;
+function builderReady(job) {
+  const w = job.work;
+  w.state = 'working';
+  delete w.needs;
+  delete w.problem;
+  const ms = w.until - w.started;
+  w.started = Date.now();
+  w.until = w.started + ms;
+  saveChats();
+  paintJob(job);
+}
+function getBuilder(job) {
+  const id = jobChoice(job).model;
+  if (builderLoading) return;
+  job.work.needs = 'builder';
+  builderLoading = loadOpen(id)
+    .then(() => {
+      for (const j of jobsOf()) if (j.work.state === 'waiting' && j.work.needs === 'builder' && !needsBuilder(j)) builderReady(j);
+      checkOwnFiles();
+    })
+    .catch((e) => { job.work.problem = /fetch|network|load failed|failed to load|404|403/i.test(String(e?.message)) ? "I couldn't download it. Check your internet connection and try again." : "My builder brain couldn't start on this device. It works best in Chrome or Edge on a computer with a graphics chip."; })
+    .finally(() => {
+      builderLoading = null;
+      saveChats();
+      for (const j of jobsOf()) paintJob(j);
+      renderBotSide();
+      workSoon();
+    });
+  paintJob(job);
+}
+onOpenChange((id) => { if (builderLoading && (id === '4.4' || id === '4.5')) for (const j of jobsOf()) if (j.work.state === 'waiting') paintJob(j); });
+
+// ---------- A job's card in the talk, and the job's work ----------
+function jobDoing(job) {
+  const w = job.work;
+  const now = Date.now();
+  const last = job.messages.at(-1);
+  if (w.state === 'waiting') return '';
+  if (w.state === 'done') return w.rounds ? `Done · built it and made it better ${plural(w.rounds, 'time')}` : 'Done';
+  if (w.state === 'stopped') return w.why === 'error' ? 'Stopped: something kept going wrong' : 'Stopped';
+  if (ui.running.has(job.id)) {
+    if (last?.pro && !last.text && !last.pro.planned) return 'Planning it';
+    return botActivity(last?.activity) || (last?.text ? (last.fix ? 'Fixing a problem' : 'Writing the program') : 'Thinking');
+  }
+  if (['waiting', 'running'].includes(last?.test?.state)) return 'Testing it';
+  if (w.phase === 'rest' && w.nextAt > now) return now >= w.until - gapOf(w) ? 'Almost done' : `Taking a break · next round in ${leftLabel(w.nextAt - now)}`;
+  return 'Working';
+}
+function jobCardHtml(m, i) {
+  const job = jobById(m.card.job);
+  if (!job) return '<p class="note">This job was deleted.</p>';
+  const w = job.work;
+  const now = Date.now();
+  const bot = botOf(job.bot);
+  const total = Math.max(1, w.until - w.started);
+  const end = w.doneAt || now;
+  const pct = w.state === 'done' ? 100 : Math.max(2, Math.min(100, Math.round(((Math.min(end, w.until) - w.started) / total) * 100)));
+  const program = jobProgram(job);
+  const on = jobOn(job);
+  const doing = jobDoing(job);
+  const busy = on && w.state === 'working' && (ui.running.has(job.id) || testsBusy(job));
+  let need = '';
+  if (w.state === 'waiting' && w.needs === 'builder') {
+    const id = jobChoice(job).model;
+    const s = openState(id);
+    const loading = builderLoading && s.status === 'loading';
+    need = loading
+      ? `<p class="job-doing">${DOTS}<span>${escapeHtml(botActivity(openActivity(id, s)).replace('my brain', 'my builder brain'))}</span></p>`
+      : `<p class="job-need">To build, I need my builder brain on this device: about ${mb(modelOf(id).size * 1e6)}, downloaded once. Then my time starts.` +
+        `<small>${escapeHtml(w.problem || 'It works best on a computer with a graphics chip, in Chrome or Edge.')}</small></p>` +
+        `<div class="job-buttons"><button class="primary small" type="button" data-get-builder="${escapeHtml(job.id)}">${icon('i-download')}<span>Get it</span></button></div>`;
+  }
+  const meta = w.state === 'done' || w.state === 'stopped'
+    ? `<span>${escapeHtml(bot.name)} worked ${spanLabel(Math.max(60000, end - w.started))}</span><span>${w.state === 'done' ? 'Finished' : 'Stopped'}</span>`
+    : w.state === 'waiting' ? `<span>${spanLabel(total)} of work</span><span>Waiting</span>`
+    : `<span>${leftLabel(w.until - now)} left</span><span>${w.rounds ? `Round ${w.rounds}` : 'First build'}</span>`;
+  const buttons = [];
+  if (program) buttons.push(`<button class="primary small" type="button" data-job-play="${escapeHtml(job.id)}">${icon('i-play')}<span>Play</span></button>`);
+  if (job.messages.length > 1) buttons.push(`<button class="ghost small" type="button" data-job-open="${escapeHtml(job.id)}">${icon('i-code')}<span>See the work</span></button>`);
+  if (on) buttons.push(`<button class="ghost small" type="button" data-job-stop="${escapeHtml(job.id)}">${icon('i-stop')}<span>Stop</span></button>`);
+  const more = w.state !== 'waiting'
+    ? `<div class="job-more"><span>${on ? 'Give me more time:' : 'Keep going:'}</span>${[['1 hour', 3600e3], ['1 day', 864e5], ['1 week', 6048e5]].map(([label, ms]) =>
+      `<button type="button" data-job-time="${escapeHtml(job.id)}" data-ms="${ms}">${label}</button>`).join('')}</div>` : '';
+  return `<div class="job-card ${escapeHtml(w.state)}"><div class="job-head"><span class="job-icon">${icon('i-wrench')}</span>` +
+    `<div><strong>${escapeHtml(job.title)}</strong><small>${escapeHtml(bot.name)}'s job${w.given || w.state !== 'working' ? '' : ' · about 10 minutes'}</small></div></div>` +
+    `<div class="job-bar" role="progressbar" aria-label="Time used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>` +
+    `<div class="job-meta">${meta}</div>` +
+    (doing ? `<p class="job-doing">${busy ? DOTS : ''}<span>${escapeHtml(doing)}</span></p>` : '') +
+    need +
+    (buttons.length && !need ? `<div class="job-buttons">${buttons.join('')}</div>` : '') +
+    (program && !program.ok && w.state === 'working' ? '<p class="note">It hasn\'t passed its test yet: Play shows it as it is now.</p>' : '') +
+    more + '</div>';
+}
+// Draws a job's cards (and the job, when it's open) again.
+function paintJob(job) {
+  const open = currentChat();
+  if (!open) return;
+  if (open.id === job.id) { renderBotTop(); return; }
+  open.messages.forEach((m) => { if (m.card?.job === job.id) paintMessage(open, m); });
+}
+function openJob(id) {
+  const job = jobById(id);
+  if (!job) return;
+  if (job.bot !== bots.id) pickBot(job.bot, { open: false });
+  openChat(job.id);
+  scrollToBottom();
+}
+
+// ---------- After a bot answers: pictures of the things it listed, and apps ----------
+const itemsWork = new WeakSet();
+function botAnswered(chat, reply) {
+  const question = String(chat.messages[chat.messages.indexOf(reply) - 1]?.text || '');
+  reply.apps = appActions(question, reply.text, { title: chat.title });
+  if (!reply.web && !reply.items && wantsItemPictures(question)) {
+    const names = itemNames(reply.text);
+    if (names.length >= 2) {
+      reply.items = { status: 'looking', list: names.map((name) => ({ name })) };
+      findItemPictures(chat, reply);
+    }
+  }
+  saveChats();
+  paintMessage(chat, reply);
+}
+function findItemPictures(chat, reply) {
+  const it = reply.items;
+  if (!prefs.webPictures) { it.status = 'off'; return; }
+  if (navigator.onLine === false) { it.status = 'offline'; return; }
+  it.status = 'looking';
+  itemsWork.add(reply);
+  const keep = (p) => (p ? { title: p.title, page: p.page, thumb: p.thumb, filePage: p.filePage, artist: p.artist, license: p.license } : null);
+  Promise.all(it.list.map((x) => findPictures(x.name).then((found) => { x.picture = keep(found[0]); }).catch(() => { x.picture = null; })))
+    .then(() => { it.status = it.list.some((x) => x.picture) ? 'found' : 'none'; })
+    .finally(() => {
+      itemsWork.delete(reply);
+      if (!chats.includes(chat)) return;
+      saveChats();
+      paintMessage(chat, reply);
+    });
+}
+function itemsHtml(m) {
+  const it = m.items;
+  if (!it) return '';
+  if (it.status === 'looking') return itemsWork.has(m) ? `<div class="web-pics looking">${DOTS}<span>Finding a picture of each one</span></div>` : '';
+  if (it.status === 'off') return '<p class="note web-note">Pictures from the web are off, so I didn\'t look for any. <button type="button" class="link-btn" data-items-on>Turn them on</button></p>';
+  const list = (it.list || []).filter((x) => x.picture && wikimediaUrl(x.picture.thumb) && /^https:\/\/commons\.wikimedia\.org\//.test(x.picture.filePage));
+  if (!list.length) return '';
+  return `<div class="item-pics">${list.map((x) => `<figure class="item-pic"><a href="${escapeHtml(x.picture.filePage)}" target="_blank" rel="noopener noreferrer" title="See it full size on Wikimedia Commons">` +
+    `<img src="${escapeHtml(x.picture.thumb)}" alt="${escapeHtml(x.name)}" loading="lazy" referrerpolicy="no-referrer"></a>` +
+    `<figcaption><strong>${escapeHtml(x.name)}</strong><small>${escapeHtml(x.picture.artist)} · ${escapeHtml(x.picture.license)}</small></figcaption></figure>`).join('')}</div>` +
+    `<p class="web-from">${icon('i-ext')}<span>Pictures from Wikipedia, via Wikimedia Commons. Tap one to see it full size.</span></p>`;
+}
+const CAN_SHARE_TEXT = CAN_DOWNLOAD && typeof navigator.share === 'function';
+function appsHtml(m, i) {
+  const acts = (m.apps || []).filter((a) => /^(https:\/\/|mailto:)/.test(a.url));
+  const share = CAN_SHARE_TEXT && m.text ? `<button type="button" class="app-act" data-share="${i}">${icon('i-share')}<span>Share</span></button>` : '';
+  if (!acts.length && !share) return '';
+  return `<div class="app-acts">${acts.map((a) => `<a class="app-act" href="${escapeHtml(a.url)}" target="_blank" rel="noopener noreferrer">${icon('i-ext')}<span>${escapeHtml(a.label)}</span></a>`).join('')}${share}</div>`;
+}
+function shareReply(i) {
+  const chat = currentChat();
+  const m = chat?.messages[i];
+  if (!m?.text || !CAN_SHARE_TEXT) return;
+  const text = m.text.replace(/```[\s\S]*?```/g, '').replace(/\*\*|__|`/g, '').replace(/^#+\s*/gm, '').trim();
+  navigator.share({ title: chat.title, text }).catch(() => {});
+}
+
+// ---------- The screen ----------
+function pickBot(id, { open = true } = {}) {
+  if (!isBot(id)) return;
+  bots.id = id;
+  prefs.bot = id;
+  savePrefs();
+  bots.lastActive = Date.now();
+  bots.room?.setBot(botOf(id));
+  if (open) openChat(talkOf(id)?.id || null);
+  renderBotSide();
+  syncRoom();
+}
+function renderBotSide() {
+  if (!BOT_FACE || !profile) return;
+  const room = bots.room;
+  $('#bot-list').innerHTML = BOTS.map((b) => {
+    const job = jobsOf(b.id).find(jobOn);
+    const talk = talkOf(b.id);
+    const thinking = talk && ui.running.has(talk.id);
+    const asleep = room?.bot?.id === b.id && room.asleep;
+    const dot = thinking ? 'thinking' : job?.work.state === 'working' ? 'working' : asleep ? 'asleep' : '';
+    const line = thinking ? 'Thinking…' : job ? `Working on ${jobName(job)}` : asleep ? 'Asleep' : b.role;
+    return `<li><button type="button" class="bot-item${b.id === bots.id ? ' active' : ''}" data-bot="${b.id}" aria-current="${b.id === bots.id}">` +
+      `<img src="${faceUrl(b)}" alt="" width="40" height="40" loading="lazy"><span class="bot-text"><strong>${escapeHtml(b.name)}</strong><small>${escapeHtml(line)}</small></span>` +
+      `<span class="bot-dot ${dot}" aria-hidden="true"></span></button></li>`;
+  }).join('');
+  const jobs = jobsOf().slice(0, 12);
+  $('#jobs-label').hidden = !jobs.length;
+  $('#job-list').innerHTML = jobs.map((j) => {
+    const w = j.work;
+    const line = w.state === 'working' ? `${leftLabel(w.until - Date.now())} left` : w.state === 'waiting' ? 'Waiting to start' : w.state === 'done' ? 'Done' : 'Stopped';
+    return `<li><button type="button" class="job-item${j.id === ui.currentId ? ' active' : ''}" data-job="${escapeHtml(j.id)}">` +
+      `<img src="${faceUrl(botOf(j.bot))}" alt="" width="30" height="30" loading="lazy"><span class="job-text"><strong>${escapeHtml(j.title)}</strong><small>${escapeHtml(line)}</small></span></button></li>`;
+  }).join('');
+  renderBotTop();
+}
+function botStatusLine() {
+  const room = bots.room;
+  const bot = currentBot();
+  const talk = talkOf(bot.id);
+  if (talk && ui.running.has(talk.id)) return 'Thinking…';
+  const job = jobsOf(bot.id).find(jobOn);
+  if (job) return `Working on ${jobName(job)}`;
+  if (room?.asleep) return 'Asleep · tap me to wake me up';
+  return bot.role;
+}
+function renderBotTop() {
+  if (!BOT_FACE || !profile) return;
+  const chat = currentChat();
+  const bot = currentBot();
+  const top = $('#bot-top');
+  top.hidden = false;
+  if (chat?.work) {
+    top.innerHTML = `<button type="button" class="back" data-back-talk>${icon('i-back')}<span>${escapeHtml(bot.name)}</span></button>` +
+      `<span class="who"><strong>${escapeHtml(chat.title)}</strong><small>${escapeHtml(jobDoing(chat) || 'Waiting to start')}</small></span>`;
+    return;
+  }
+  top.innerHTML = `<img src="${faceUrl(bot)}" alt="" width="32" height="32"><span class="who"><strong>${escapeHtml(bot.name)}</strong><small>${escapeHtml(botStatusLine())}</small></span>`;
+}
+// The room shows what the bot is doing for you.
+function syncRoom() {
+  const room = bots.room;
+  if (!room || !profile) return;
+  const id = room.bot?.id;
+  if (!id) return;
+  const talk = talkOf(id);
+  let status = 'idle';
+  if (talk && ui.running.has(talk.id)) status = talk.messages.at(-1)?.status === 'streaming' ? 'talking' : 'thinking';
+  else if (jobsOf(id).some((j) => j.work.state === 'working' && j.work.phase === 'build')) status = 'working';
+  if (status !== 'idle' && Date.now() < bots.napUntil) return; // still napping a little
+  room.setStatus(status);
+  if (bots.said !== `${id}:${room.mood}:${status}`) {
+    bots.said = `${id}:${room.mood}:${status}`;
+    renderBotSide();
+  }
+}
+// The bot's welcome: it says hi, what it's good at, and some things to ask.
+function renderBotWelcome() {
+  const bot = currentBot();
+  const name = firstName(profile.name);
+  $('#greeting').textContent = `Hi ${name}, I'm ${bot.name}!`;
+  $('#welcome-sub').hidden = false;
+  $('#welcome-sub').textContent = bot.about;
+  $('#chips').innerHTML = bot.starters.map((s) => `<button type="button" class="chip">${escapeHtml(s)}</button>`).join('');
+  // The first answer downloads the brain, once.
+  let note = $('#bot-note');
+  if (!note) {
+    note = document.createElement('p');
+    note.id = 'bot-note';
+    note.className = 'bot-note';
+    $('#chips').after(note);
+  }
+  const ready = inClaude() || deviceHas('2.1') || deviceHas('4.4');
+  note.hidden = ready;
+  note.textContent = ready ? '' : `My first answer downloads my brain to this device (about ${mb(modelOf('2.1').size * 1e6)}), once. Then I answer in about 10 seconds, even offline.`;
+}
+function renderBotComposer() {
+  const chat = currentChat();
+  $('#input').placeholder = chat?.work ? `Tell ${currentBot().name} what to change` : `Ask ${currentBot().name} anything`;
+}
+
+function enterBot(away) {
+  document.title = 'Amboola Bot';
+  bots.id = isBot(prefs.bot) ? prefs.bot : DEFAULT_BOT;
+  if (!bots.room) {
+    $('#bot-room').hidden = false;
+    $('#bot-side').hidden = false;
+    bots.room = createRoom($('#bot-room'), { onTap: roomTapped, name: () => (profile ? firstName(profile.name) : '') });
+    // The program being tested plays on the bot's monitor.
+    bots.room.screen.appendChild($('#test-bay'));
+    // The other bots' pictures, once, so they're saved for when there's no internet.
+    setTimeout(() => { for (const b of BOTS) new Image().src = spriteUrl(b); }, 6000);
+  }
+  bots.room.sound.on = prefs.botSound !== false;
+  bots.lastActive = Date.now();
+  // Back after a while: the bot is asleep in bed, snoring. With a job to do, it sleeps a few
+  // seconds, then gets up and carries on.
+  const nap = away > NAP_AWAY && prefs.botNaps !== false;
+  if (nap && jobsOf(bots.id).some((j) => j.work.state === 'working')) bots.napUntil = Date.now() + NAP_FIRST;
+  bots.room.setBot(currentBot(), { asleep: nap });
+  openChat(talkOf(bots.id)?.id || null);
+  renderBotSide();
+  syncRoom();
+}
+function roomTapped(kind) {
+  bots.lastActive = Date.now();
+  if (kind === 'woke') { bots.napUntil = 0; syncRoom(); }
+  renderBotSide();
+}
+// Nothing to do for a while: it goes to bed by itself. Away from the tab for a while: it's asleep
+// when you come back (unless it was working).
+setInterval(() => {
+  const room = bots.room;
+  if (!BOT_FACE || !room || !profile || document.hidden || prefs.botNaps === false) return;
+  syncRoom();
+  if (room.mood === 'awake' && Date.now() - bots.lastActive > NAP_IDLE && !$('#input').value.trim()) {
+    const id = room.bot.id;
+    const talk = talkOf(id);
+    if (!(talk && ui.running.has(talk.id)) && !jobsOf(id).some((j) => j.work.state === 'working' && j.work.phase === 'build')) {
+      room.sleep();
+      setTimeout(renderBotSide, 4000);
+    }
+  }
+}, 2000);
+document.addEventListener('visibilitychange', () => {
+  if (!BOT_FACE || !bots.room || !profile) return;
+  if (document.hidden) { bots.hiddenAt = Date.now(); return; }
+  const away = bots.hiddenAt ? Date.now() - bots.hiddenAt : 0;
+  bots.hiddenAt = 0;
+  if (away > NAP_AWAY && prefs.botNaps !== false && bots.room.mood === 'awake') {
+    const id = bots.room.bot.id;
+    const talk = talkOf(id);
+    if (!(talk && ui.running.has(talk.id)) && !jobsOf(id).some((j) => j.work.state === 'working' && j.work.phase === 'build')) {
+      bots.room.sleep(true);
+      renderBotSide();
+    }
+  }
+});
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { bots.lastActive = Date.now(); }, { capture: true, passive: true });
+
+// ---------- Settings (simple: no models to see) ----------
+function openBotSettings() {
+  const has = (id) => inClaude() || deviceHas(id);
+  const brain = (label, id, about) => `<div class="bot-brain"><span class="set-name">${label}<small>${about}</small></span>` +
+    `<span class="pill">${has(id) ? 'Ready' : `${mb(modelOf(id).size * 1e6)} · not yet`}</span></div>`;
+  const v = updates.page || updates.version;
+  $('#bot-settings-body').innerHTML = `
+    <h3 class="sheet-h">Your bots</h3>
+    <p class="muted">Your bots pick their brain by themselves for each message. Their brains run right on this device, so they're free and private, and work offline once downloaded.</p>
+    <div class="bot-brains">
+      ${brain('Brain', '2.1', 'For answers. Downloaded with the first answer.')}
+      ${brain('Builder brain', '4.4', 'For jobs: games and apps. Downloaded when the first job starts, if you say yes.')}
+    </div>
+    <div class="set-rows">
+      <label class="set-row check"><span class="set-name">Sounds<small>Snoring, beeps and stomps. Your browser plays them after your first tap.</small></span><input type="checkbox" class="switch" id="bot-sound"${prefs.botSound !== false ? ' checked' : ''}></label>
+      <label class="set-row check"><span class="set-name">Naps<small>When you're away for a few minutes, your bot goes to bed. Tap it to wake it up.</small></span><input type="checkbox" class="switch" id="bot-naps"${prefs.botNaps !== false ? ' checked' : ''}></label>
+      <label class="set-row check"><span class="set-name">Pictures from the web<small>When an answer lists things you can see, like foods or animals, your bot finds a free picture of each one on Wikipedia. Only their names go to Wikipedia.</small></span><input type="checkbox" class="switch" id="bot-pictures"${prefs.webPictures ? ' checked' : ''}></label>
+      <label class="set-row check"><span class="set-name">Check facts on Wikipedia<small>For a question of fact, your bot can read the start of a Wikipedia article. Only your question goes there.</small></span><input type="checkbox" class="switch" id="bot-facts"${prefs.factsOnline ? ' checked' : ''}></label>
+    </div>
+    <h3 class="sheet-h">Jobs</h3>
+    <p class="muted">Tell a bot what to build and how long it has, like “make a racing game, you have 1 day”. It builds it, tests it, then keeps making it better until the time is up. It works while Amboola Bot is open (it can be in the background). When you close it, your bot takes a nap and carries on when you open it again.</p>
+    <h3 class="sheet-h">Amboola Bot</h3>
+    <p class="muted">${v ? `Version ${escapeHtml(String(v))}. ` : ''}${updates.ready ? 'A new version is ready.' : ''}</p>
+    <div class="bot-links">
+      ${updates.ready ? '<button class="primary small" type="button" data-bot-update>Update now</button>' : '<button class="ghost small" type="button" data-bot-check>Check for updates</button>'}
+      <a class="ghost small" href="./">Open Amboola AI</a>
+      <button class="ghost small" type="button" data-bot-signout>${icon('i-out')}<span>Sign out</span></button>
+    </div>`;
+  openModal('bot-settings-modal');
+}
+function bindBots() {
+  if (!BOT_FACE) return;
+  $('#bot-side').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-bot]');
+    if (b) { pickBot(b.dataset.bot); closeNav(); return; }
+    const j = e.target.closest('[data-job]');
+    if (j) { openJob(j.dataset.job); closeNav(); }
+  });
+  $('#bot-top').addEventListener('click', (e) => {
+    if (e.target.closest('[data-back-talk]')) openChat(talkOf(bots.id)?.id || null);
+  });
+  $('#thread').addEventListener('click', (e) => {
+    const play = e.target.closest('[data-job-play]');
+    if (play) {
+      const job = jobById(play.dataset.jobPlay);
+      const p = job && jobProgram(job);
+      if (p) openRun(p.code, p.i >= 0 ? { chat: job, reply: job.messages[p.i] } : null);
+      return;
+    }
+    const see = e.target.closest('[data-job-open]');
+    if (see) { openJob(see.dataset.jobOpen); return; }
+    const stop = e.target.closest('[data-job-stop]');
+    if (stop) { const job = jobById(stop.dataset.jobStop); if (job) stopJob(job); return; }
+    const more = e.target.closest('[data-job-time]');
+    if (more) {
+      const job = jobById(more.dataset.jobTime);
+      if (!job) return;
+      const ms = Number(more.dataset.ms);
+      setJobTime(job, ms);
+      const talk = chats.find((c) => c.id === job.work.talk);
+      if (talk) { botSays(talk, `Okay! I'll keep working on ${jobName(job)} for ${spanLabel(ms)}.`); botShow(talk); }
+      return;
+    }
+    const builder = e.target.closest('[data-get-builder]');
+    if (builder) { const job = jobById(builder.dataset.getBuilder); if (job) getBuilder(job); return; }
+    const share = e.target.closest('[data-share]');
+    if (share) { shareReply(Number(share.dataset.share)); return; }
+    if (e.target.closest('[data-items-on]')) {
+      const chat = currentChat();
+      const m = chat?.messages[Number(e.target.closest('.msg.ai')?.dataset.i)];
+      prefs.webPictures = true;
+      savePrefs();
+      if (m?.items) findItemPictures(chat, m);
+      if (m) paintMessage(chat, m);
+    }
+  });
+  $('#input').addEventListener('input', () => {
+    bots.lastActive = Date.now();
+    if (bots.room?.asleep && $('#input').value.trim()) bots.room.wake();
+  });
+  $('#bot-settings-modal').addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.id === 'bot-sound') { prefs.botSound = t.checked; if (bots.room) bots.room.sound.on = t.checked; }
+    else if (t.id === 'bot-naps') prefs.botNaps = t.checked;
+    else if (t.id === 'bot-pictures') prefs.webPictures = t.checked;
+    else if (t.id === 'bot-facts') prefs.factsOnline = t.checked;
+    else return;
+    savePrefs();
+  });
+  $('#bot-settings-modal').addEventListener('click', (e) => {
+    if (e.target.closest('[data-bot-signout]')) { closeModal($('#bot-settings-modal')); signOut(); return; }
+    if (e.target.closest('[data-bot-update]')) { updateNow(); return; }
+    if (e.target.closest('[data-bot-check]')) { checkUpdates(); toast('Checking for updates…'); setTimeout(() => { if (!$('#bot-settings-modal').hidden) openBotSettings(); }, 2500); }
+  });
+  // The cards' time left, and the bots' lines, stay up to date.
+  setInterval(() => {
+    if (!BOT_FACE || !profile || document.hidden) return;
+    const open = currentChat();
+    if (open) for (const m of open.messages) if (m.card) paintMessage(open, m);
+    renderBotSide();
+  }, 15000);
+}
+
 // ---------- Start ----------
 function boot() {
   initSignin();
@@ -4049,7 +4912,7 @@ function boot() {
   profile = id ? store.get('accounts', {})[id] || null : null;
   if (!profile) { show('signin'); return; }
   loadUserData();
-  if (profile.onboarded) enterApp();
+  if (profile.onboarded || BOT_FACE) enterApp();
   else showInterests();
 }
 

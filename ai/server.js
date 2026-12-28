@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
 import CONFIG from './config.js';
 import { buildSystemPrompt, cleanName, firstName } from './brain.js';
+import { isBot } from './bots/bots.js';
 import { APP_NAMES } from './apps.js';
 import { getUsage, limitFor, addMessage, refundMessage, isExpired } from './usage.js';
 import { programHistory } from './program.js';
@@ -196,10 +197,12 @@ function cleanUser(u) {
 function cleanChoice(body) {
   const mode = body.mode === 'coding' ? 'coding' : 'chat';
   const voice = body.voice === true;
-  if (body.model === AUTO) return { model: AUTO, level: AUTO, mode, auto: true, voice };
+  // Amboola Bot (bots/): which bot is answering, so the answer is in its words.
+  const bot = isBot(body.bot) ? body.bot : undefined;
+  if (body.model === AUTO) return { model: AUTO, level: AUTO, mode, auto: true, voice, bot };
   const model = MODEL_IDS.includes(body.model) ? body.model : 'claude';
   const level = Object.hasOwn(LEVELS, body.level) ? body.level : (body.deep === true ? 'high' : CONFIG.defaultLevel);
-  return { model, level, mode, voice };
+  return { model, level, mode, voice, bot };
 }
 
 // Messages can hold whole programs (MEGAcode writes very long ones), so each may be
@@ -843,6 +846,8 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  // Amboola Bot's nine bots (bots/).
+  '.webp': 'image/webp',
   '.webmanifest': 'application/manifest+json',
   '.ico': 'image/x-icon',
   // Amboola's own models (own/models/): the words, the model files and the memory.

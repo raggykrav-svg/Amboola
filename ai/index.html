@@ -19,6 +19,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Sora:wght@600;700&display=swap">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="bots/bots.css">
 </head>
 <body>
 
@@ -189,6 +190,15 @@
     </div>
     <p class="side-label" id="chats-label" aria-live="polite">Chats</p>
     <ul class="chat-list" id="chat-list"></ul>
+    <a class="face-link to-bot" id="to-bot" href="./?bot"><img src="bots/faces/core1.webp" alt="" width="28" height="28" loading="lazy"><span>Amboola Bot<small>Nine robot helpers</small></span></a>
+    <!-- Amboola Bot (?bot): your bots and their jobs, instead of chats -->
+    <div class="bot-side" id="bot-side" hidden>
+      <p class="side-label">Your bots</p>
+      <ul class="bot-list" id="bot-list"></ul>
+      <p class="side-label" id="jobs-label" hidden>Jobs</p>
+      <ul class="job-list" id="job-list"></ul>
+    </div>
+    <a class="face-link to-ai" href="./"><svg aria-hidden="true"><use href="#mark"/></svg><span>Amboola AI<small>Every model, every level</small></span></a>
     <div class="corner">
       <button class="corner-btn" type="button" id="open-apps" aria-label="Connect apps"><svg><use href="#i-apps"/></svg></button>
       <button class="corner-btn" type="button" id="open-install" aria-label="Download the app" title="Download the app"><svg><use href="#i-download"/></svg></button>
@@ -202,8 +212,11 @@
     <header class="topbar">
       <button class="icon-btn only-narrow" type="button" id="nav-open" aria-label="Open menu"><svg><use href="#i-menu"/></svg></button>
       <h2 class="chat-title" id="chat-title"></h2>
+      <div class="bot-top" id="bot-top" hidden></div>
       <button class="icon-btn only-narrow" type="button" id="new-chat-top" aria-label="New chat"><svg><use href="#i-plus"/></svg></button>
     </header>
+
+    <div class="bot-room" id="bot-room" hidden></div>
 
     <div class="scroller" id="scroller">
       <div class="welcome" id="welcome">
@@ -388,6 +401,18 @@
       <button class="icon-btn" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
     </div>
     <div class="sheet-body install-body" id="install-body"></div>
+  </div>
+</div>
+
+<!-- Amboola Bot's settings: simple, with no models -->
+<div class="modal" id="bot-settings-modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bot-settings-heading">
+    <div class="sheet-head">
+      <span class="sheet-icon"><svg><use href="#i-gear"/></svg></span>
+      <h2 id="bot-settings-heading">Settings</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="sheet-body" id="bot-settings-body"></div>
   </div>
 </div>
 

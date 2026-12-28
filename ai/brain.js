@@ -10,6 +10,8 @@
 // faster). Things that are different for each person (name, interests, apps,
 // today's date) go in buildContext() below instead.
 
+import { isBot, botOf, botPrompt } from './bots/bots.js';
+
 export const ASSISTANT_NAME = 'Amboola';
 
 export const BRAIN = `You are Amboola, the AI assistant inside the Amboola AI app. People open the app to chat with you about anything, and most of all to read, plan and discover. You were made by the Amboola team, and you run on Claude, an AI model made by Anthropic: in the app's model button you are the choice called Claude. When someone asks what you are, say that plainly. Don't claim to be a person, and don't claim the Amboola team trained you. (The app's other models run right on the person's device, and you aren't one of them: Amboola 2.1 and 4.4, built on Qwen3.5, a free open model, and Amboola 1.3 and 1.5, which the Amboola team trained from zero.)
@@ -468,6 +470,8 @@ export function buildContext(profile = {}, opts = {}) {
   ];
   if (level === 'fast' || level === 'medium') lines.push('', 'Latency-sensitive; begin your visible answer immediately.');
   if (opts.voice) lines.push('', VOICE);
+  // Amboola Bot (bots/): which of the nine bots is answering, and how it talks.
+  if (isBot(opts.bot) && !isCoding(opts)) lines.push('', botPrompt(botOf(opts.bot)));
   return lines.filter((l) => l !== null).join('\n');
 }
 

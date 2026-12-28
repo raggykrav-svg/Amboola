@@ -1,0 +1,246 @@
+/* Amboola Bot: the bot's room (bots/room.js), and the bot face of the app (app.js, at ?bot).
+   The same black and red as Amboola AI: a dark bedroom with a red neon light, the bot's bed on
+   the left and its desk on the right, where its monitor shows the programs it builds. */
+
+/* ---------- The room ---------- */
+.bot-room { --bw: 100px; --bh: 200px; --fl: 0px; position: relative; flex: none; height: clamp(220px, 40dvh, 430px); overflow: hidden; background: #0b090b; border-bottom: 1px solid var(--line); user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; isolation: isolate; }
+.room-scene { position: absolute; inset: 0; pointer-events: none; }
+.room-scene i { position: absolute; display: block; }
+
+.room-wall { position: absolute; inset: 0; background: radial-gradient(55% 75% at 50% 32%, rgba(229, 19, 43, .11), transparent 70%), linear-gradient(#181215, #110c0f 72%, #0c0a0b); }
+.room-wall::after { content: ''; position: absolute; inset: 0 0 15% 0; background: repeating-linear-gradient(90deg, transparent 0 89px, rgba(255, 255, 255, .028) 89px 90px); }
+.neon-line { left: 0; right: 0; top: 5%; height: 2px; background: var(--red-hi); box-shadow: 0 0 6px var(--red), 0 0 16px var(--red), 0 0 34px rgba(229, 19, 43, .55); opacity: .85; }
+.room-scene .neon-sign { left: 50%; top: 10.5%; transform: translateX(-50%); font: 700 clamp(10px, 1.5vw, 16px)/1 var(--display); font-style: normal; letter-spacing: .4em; margin-right: -.4em; color: #ffdade; text-shadow: 0 0 4px #ff3347, 0 0 12px #e5132b, 0 0 26px #e5132b; white-space: nowrap; animation: neon 9s infinite; }
+@keyframes neon { 0%, 31%, 35%, 74%, 76%, 100% { opacity: 1; } 33%, 75% { opacity: .5; } }
+
+.room-window { position: absolute; left: 41%; width: 18%; top: 21%; height: 38%; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 3px #29232a, 0 0 0 4px #050405, 0 12px 30px rgba(0, 0, 0, .55); }
+.room-window .sky { inset: 0; background: linear-gradient(#3f6fa8, #8fb6dc 70%, #e4c9ad); }
+.room-window .sun { right: 16%; top: 14%; width: 28%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #fff7dc 0 42%, rgba(255, 222, 160, .55) 44%, transparent 70%); }
+.room-window .moon, .room-window .stars { display: none; }
+.room-window .frame { inset: 0; background: linear-gradient(90deg, transparent calc(50% - 2px), #29232a calc(50% - 2px) calc(50% + 2px), transparent calc(50% + 2px)), linear-gradient(transparent calc(46% - 2px), #29232a calc(46% - 2px) calc(46% + 2px), transparent calc(46% + 2px)); }
+.night .room-window .sky { background: linear-gradient(#03050c, #0b1330 78%, #1c1431); }
+.night .room-window .sun { display: none; }
+.night .room-window .moon { display: block; right: 18%; top: 13%; width: 20%; aspect-ratio: 1; border-radius: 50%; background: #f2edda; box-shadow: 0 0 14px rgba(242, 237, 218, .7), inset -4px -3px 0 rgba(0, 0, 0, .13); }
+.night .room-window .stars { display: block; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; background: #fff; box-shadow: 14px 12px #fff, 40px 30px #cfd8ff, 22px 56px #fff, 70px 20px #fff, 58px 66px #cfd8ff, 92px 44px #fff, 112px 12px #fff, 8px 84px #fff, 122px 72px #cfd8ff, 150px 30px #fff, 170px 60px #fff; animation: twinkle 5s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: .9; } 50% { opacity: .45; } }
+
+.room-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 15%; background: linear-gradient(#1b1517, #0d0a0c); box-shadow: 0 -1px 0 #2c2428, 0 -3px 0 #120e10; }
+.room-floor .rug { left: 34%; width: 34%; bottom: 12%; height: 60%; border-radius: 50%; background: radial-gradient(closest-side, rgba(140, 9, 24, .6), rgba(140, 9, 24, .22) 70%, transparent); }
+
+/* The bed: its mattress top is at 27% of the room's height (room.js puts the bot on it). */
+.room-bed { position: absolute; left: 3.5%; width: 32.5%; bottom: 5%; height: 37%; }
+.bed-head { left: 0; width: 5.5%; bottom: 0; height: 100%; border-radius: 12px 12px 3px 3px; background: linear-gradient(90deg, #2e2429, #1b1518); box-shadow: inset 0 0 0 1px #3b2f34; }
+.bed-base { left: 2%; right: 0; bottom: 0; height: 46%; border-radius: 4px; background: linear-gradient(#2b2125, #150f12); box-shadow: inset 0 1px 0 #3b2f34; }
+.bed-mattress { left: 4%; right: .5%; bottom: 40%; height: 19.5%; border-radius: 12px 12px 4px 4px; background: linear-gradient(#b9b1b8, #857c85); }
+.bed-pillow { left: 7%; width: 26%; bottom: 56%; height: 14%; border-radius: 45% 45% 35% 35% / 65% 65% 40% 40%; background: linear-gradient(#f4f0f2, #c9c2c7); box-shadow: 0 2px 3px rgba(0, 0, 0, .3); }
+.room-bedfront { position: absolute; z-index: 3; left: 3.5%; width: 32.5%; bottom: 5%; height: 37%; display: none; pointer-events: none; }
+.room-bedfront i { position: absolute; display: block; }
+.bed-front .room-bedfront { display: block; }
+.room-cover { position: absolute; z-index: 3; left: 26.5%; width: 9%; bottom: 25.4%; height: 4.6%; border-radius: 6px; background: linear-gradient(172deg, #f0263d, #b50e23 55%, #7f0717); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .22), inset 0 -6px 10px rgba(40, 0, 6, .35), 0 3px 6px rgba(0, 0, 0, .35); transform-origin: 50% 100%; transition: left .9s ease-in-out, width .9s ease-in-out, bottom .9s ease-in-out, height .9s ease-in-out, border-radius .9s; cursor: pointer; }
+.room-cover i { position: absolute; left: 0; top: 0; bottom: 0; width: 16%; border-radius: inherit; background: linear-gradient(90deg, #ffb0b8, #ff6b7a 60%, rgba(255, 107, 122, 0)); opacity: 0; transition: opacity .9s; }
+.in-bed .room-cover { border-radius: 46% 18px 8px 8px / 80% 18px 8px 8px; animation: cover-breathe 3.2s ease-in-out infinite; }
+.in-bed .room-cover i { opacity: .55; }
+@keyframes cover-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.07); } }
+
+/* The desk and its monitor (room.js sizes the monitor; programs being tested show on it) */
+.room-desk { position: absolute; left: 66%; width: 30.5%; bottom: 5%; height: 70%; }
+.desk-top { left: 0; right: 0; bottom: 40%; height: 3.5%; border-radius: 3px; background: linear-gradient(#3b3137, #221b1f); box-shadow: 0 5px 10px rgba(0, 0, 0, .45); }
+.desk-leg { bottom: 0; width: 3%; height: 40%; background: linear-gradient(90deg, #1a1417, #2a2226, #1a1417); }
+.desk-leg.l { left: 6%; }
+.desk-leg.r { right: 6%; }
+.desk-stand { left: 46%; width: 8%; bottom: 43.5%; height: 6%; border-radius: 2px 2px 0 0; background: linear-gradient(90deg, #2a2328, #3b3238, #2a2328); }
+.desk-screen { position: absolute; left: 10%; bottom: 49%; width: 80%; height: 30%; overflow: hidden; border-radius: 5px; background: #050506; box-shadow: 0 0 0 3px #2a2328, 0 0 0 4px #000, 0 0 26px rgba(229, 19, 43, .28); }
+.screen-idle, .screen-code, .screen-slot { position: absolute; inset: 0; }
+.screen-idle { display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, #2c070e, #050506 72%); }
+.screen-idle span { font: 800 clamp(14px, 3vw, 34px)/1 var(--display); color: var(--red-hi); text-shadow: 0 0 10px var(--red), 0 0 22px var(--red); animation: screen-glow 3.4s ease-in-out infinite; }
+@keyframes screen-glow { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.screen-code { display: none; padding: 9% 10%; background: linear-gradient(#0b0a0d, #070609); }
+.screen-code i { position: relative; height: 7%; margin-bottom: 6.5%; border-radius: 2px; background: linear-gradient(90deg, #ff3347 0 22%, #6f6869 22% 26%, #c9c1c2 26%); opacity: .85; transform-origin: 0 50%; animation: typing 2.6s steps(14) infinite; }
+.screen-code i:nth-child(2) { width: 70%; margin-left: 8%; animation-delay: .4s; }
+.screen-code i:nth-child(3) { width: 82%; margin-left: 8%; animation-delay: .9s; }
+.screen-code i:nth-child(4) { width: 50%; animation-delay: 1.3s; }
+.screen-code i:nth-child(5) { width: 64%; margin-left: 8%; animation-delay: 1.7s; }
+.screen-code i:nth-child(6) { width: 40%; animation-delay: 2.1s; }
+@keyframes typing { 0% { transform: scaleX(0); } 70%, 100% { transform: scaleX(1); } }
+.working .screen-code { display: block; }
+.working .screen-idle { display: none; }
+.screen-slot { z-index: 2; pointer-events: none; }
+.bot-room .test-bay { position: absolute; inset: 0; z-index: 2; width: auto; border: 0; border-radius: 0; box-shadow: none; background: #fff; }
+.bot-room .test-bay-head { display: none; }
+.bot-room .test-bay-screen { width: 100%; height: 100%; border: 0; }
+.bot-room .test-bay iframe { width: 480px; height: 300px; transform: scale(var(--screen-scale, .25)); }
+
+/* The bot: .bot moves it across the room, .bot-act plays its moves, .bot-pose lies it down */
+.bot { position: absolute; z-index: 2; left: 0; bottom: 8%; width: var(--bw); height: var(--bh); cursor: pointer; will-change: transform; }
+.bot-act, .bot-pose { position: absolute; inset: 0; }
+.bot-act { transform-origin: 50% 100%; animation: idle-breathe 3.6s ease-in-out infinite; }
+.bot-pose { transform-origin: 50% 50%; }
+.bot-img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+.bot-shadow { position: absolute; left: 6%; right: 6%; bottom: calc(-5% - var(--fl)); height: 9%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .75), transparent); }
+.in-bed .bot-shadow { opacity: 0; }
+.bot.glow .bot-img { filter: drop-shadow(0 0 10px rgba(255, 51, 71, .9)); }
+@keyframes idle-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.006, 1.014); } }
+.bot-room[data-bot="aerox"] .bot-act { animation: idle-hover 2.4s ease-in-out infinite; }
+@keyframes idle-hover { 0%, 100% { transform: translateY(0) rotate(-1.2deg); } 50% { transform: translateY(-9px) rotate(1.2deg); } }
+.bot-room[data-bot="minispark"] .bot-act { animation: idle-wobble 2.8s ease-in-out infinite; }
+@keyframes idle-wobble { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+.bot-room[data-mood="asleep"] .bot-act { animation: sleep-breathe 3.2s ease-in-out infinite; }
+@keyframes sleep-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.012); } }
+/* Its eyelids: over each eye, so it blinks, gets sleepy and closes its eyes to sleep */
+.lid { position: absolute; z-index: 1; display: block; background: #0a090b; border-radius: 50%; transform: scaleY(0); transform-origin: 50% 0; pointer-events: none; transition: transform .5s ease-in-out; }
+.lid.band { border-radius: 4px; }
+.lid.visor { border-radius: 0; }
+.bot-room[data-mood="asleep"] .lid.visor { animation: standby-fill 3.4s ease-in-out infinite; }
+@keyframes standby-fill { 0%, 100% { background: #1c0408; } 50% { background: #4a0912; } }
+.bot-room[data-mood="tired"] .lid { transform: scaleY(.55); }
+.bot-room[data-mood="asleep"] .lid { transform: scaleY(1); background: #1c0408; animation: standby 3.4s ease-in-out infinite; }
+@keyframes standby { 0%, 100% { box-shadow: inset 0 0 2px rgba(229, 19, 43, .5), 0 0 2px rgba(229, 19, 43, .2); } 50% { box-shadow: inset 0 0 5px rgba(255, 51, 71, .95), 0 0 6px rgba(229, 19, 43, .55); } }
+.room-dark { position: absolute; inset: 0; z-index: 4; pointer-events: none; background: radial-gradient(60% 80% at 16% 72%, rgba(6, 8, 26, .08), rgba(3, 4, 14, .6)); opacity: 0; transition: opacity 1.8s ease; }
+.bot-room[data-mood="asleep"] .room-dark { opacity: 1; }
+
+/* Effects: Zzz, sparks, dust, stars, a scan beam, a heartbeat line */
+.room-fx { position: absolute; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+.fx { position: absolute; display: block; pointer-events: none; font-style: normal; }
+.zzz { color: #d4ddff; font: 800 18px/1 var(--display); text-shadow: 0 0 8px rgba(130, 160, 255, .8); opacity: 0; animation: zzz 2.6s ease-out forwards; }
+@keyframes zzz { 0% { transform: translate(0, 0) scale(.5); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(var(--dx, 30px), -80px) scale(1.25) rotate(-12deg); opacity: 0; } }
+.spark { width: 3px; height: 3px; margin: 0 0 -1.5px -1.5px; border-radius: 50%; background: #fff4c8; box-shadow: 0 0 6px 2px #ffb02e, 0 0 12px 3px rgba(255, 80, 30, .6); opacity: 0; animation: spark .7s ease-out forwards; }
+@keyframes spark { 0% { transform: translate(0, 0); opacity: 1; } 100% { transform: translate(var(--dx), calc(var(--dy) + 30px)); opacity: 0; } }
+.dust { width: 12px; height: 12px; margin: 0 0 -6px -6px; border-radius: 50%; background: radial-gradient(closest-side, rgba(210, 190, 190, .5), transparent); animation: dust .9s ease-out forwards; }
+@keyframes dust { 0% { transform: translate(0, 0) scale(.6); opacity: .9; } 100% { transform: translate(var(--dx), -14px) scale(2.6); opacity: 0; } }
+.star { color: #ffd76a; font-size: 18px; line-height: 1; text-shadow: 0 0 8px #ffb02e; opacity: 0; animation: star 1.3s ease-out forwards; }
+@keyframes star { 0% { transform: translate(0, 0) scale(.4) rotate(0); opacity: 1; } 100% { transform: translate(var(--dx), calc(-1 * var(--dy))) scale(1.25) rotate(180deg); opacity: 0; } }
+.beam { width: 190px; height: 74px; margin-bottom: -37px; transform-origin: 0 50%; background: linear-gradient(90deg, rgba(255, 60, 70, .6), rgba(255, 60, 70, 0)); clip-path: polygon(0 46%, 100% 0, 100% 100%, 0 54%); opacity: 0; animation: beam 2.2s ease-in-out forwards; }
+@keyframes beam { 0% { transform: scaleX(var(--dir, 1)) rotate(-16deg); opacity: 0; } 15% { opacity: 1; } 50% { transform: scaleX(var(--dir, 1)) rotate(14deg); } 85% { opacity: 1; } 100% { transform: scaleX(var(--dir, 1)) rotate(-6deg); opacity: 0; } }
+.heart { width: 120px; height: 40px; }
+.heart svg { width: 100%; height: 100%; fill: none; stroke: #ff3347; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px #e5132b); stroke-dasharray: 260; stroke-dashoffset: 260; animation: heart-line 2.2s ease-out forwards; }
+@keyframes heart-line { 60% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+
+.room-bubble { position: absolute; z-index: 6; transform: translateX(-50%); max-width: min(72%, 320px); padding: 7px 13px; border-radius: 16px; background: #f6f2f2; color: #141215; font: 700 14px/1.3 var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); pointer-events: none; animation: bubble-in .25s ease-out; }
+.room-bubble.flip { transform: translateX(-82%); }
+.room-bubble .dots { vertical-align: middle; }
+.room-bubble .dots i { width: 7px; height: 7px; }
+@keyframes bubble-in { from { opacity: 0; translate: 0 6px; } }
+.room-hint { position: absolute; z-index: 7; left: 50%; bottom: 10px; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 7px 15px; border-radius: 999px; background: rgba(12, 10, 12, .74); border: 1px solid var(--line-2); color: var(--ink); font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); animation: hint-in .4s ease-out .9s both; }
+@keyframes hint-in { from { opacity: 0; translate: 0 8px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bot-room *, .bot-room *::before, .bot-room *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------- Amboola Bot: the app's other face (?bot) ---------- */
+/* No models, levels or modes to choose: your bots, their jobs and one simple chat. */
+html.bot-face #new-chat, html.bot-face #mode-label, html.bot-face .mode-switch, html.bot-face #chats-label,
+html.bot-face #chat-list, html.bot-face #to-bot, html.bot-face #model-btn, html.bot-face #mode-chip,
+html.bot-face #talk-btn, html.bot-face #chat-title, html.bot-face #fine-print { display: none !important; }
+html.bot-face #new-chat-top { display: grid; }
+html.bot-face .topbar { gap: 4px; }
+/* The sign-in screen shows the nine bots. */
+.bot-hero { display: none; }
+html.bot-face .hero .core { display: none; }
+html.bot-face .bot-hero { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 38%; }
+html.bot-face .hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 10, 11, 0) 70%, var(--bg)); pointer-events: none; }
+
+/* A way to the other face, in each sidebar */
+.face-link { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); text-decoration: none; font-weight: 700; font-size: 14px; }
+.face-link:hover { border-color: var(--red-line); background: #1a1418; }
+.face-link img, .face-link svg { width: 28px; height: 28px; border-radius: 8px; flex: none; }
+.face-link small { display: block; font-weight: 500; font-size: 12px; color: var(--faint); }
+
+/* Your bots */
+.bot-side { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.bot-side .side-label:first-child { margin-top: 4px; }
+.bot-list, .job-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.bot-item, .job-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; text-align: left; color: var(--muted); border: 1px solid transparent; }
+.bot-item:hover, .job-item:hover { background: #17171b; color: var(--ink); }
+.bot-item.active, .job-item.active { background: #1d1d22; color: var(--ink); border-color: var(--line); }
+.bot-item img, .job-item img { width: 40px; height: 40px; border-radius: 11px; background: #18181c; flex: none; object-fit: cover; }
+.job-item img { width: 30px; height: 30px; border-radius: 9px; }
+.bot-text, .job-text { flex: 1; min-width: 0; }
+.bot-text strong, .job-text strong { display: block; font-size: 15px; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bot-item.active .bot-text strong { color: var(--ink); }
+.bot-text small, .job-text small { display: block; font-size: 12.5px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bot-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: transparent; }
+.bot-dot.working, .bot-dot.thinking { background: var(--red-hi); animation: live 1.4s ease-out infinite; }
+.bot-dot.asleep { background: #4b3b62; box-shadow: 0 0 0 2px rgba(120, 96, 170, .18); }
+/* Amboola AI's link stays at the bottom, under the bots and jobs (they scroll). */
+.face-link.to-ai { display: none; }
+html.bot-face .face-link.to-ai { display: flex; flex: none; }
+.face-link.to-ai svg { border-radius: 50%; }
+
+/* The bot and what it's doing, at the top */
+.bot-top { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bot-top img { width: 32px; height: 32px; border-radius: 10px; background: #18181c; flex: none; }
+.bot-top .who { min-width: 0; line-height: 1.2; }
+.bot-top strong { display: block; font: 700 16px var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bot-top small { display: block; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bot-top .back { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 6px; border-radius: 10px; color: var(--muted); font-weight: 700; font-size: 14px; flex: none; }
+.bot-top .back:hover { background: var(--panel-2); color: var(--ink); }
+.bot-top .back svg { width: 18px; height: 18px; }
+@media (max-width: 900px) { .bot-top { justify-content: center; } }
+
+/* The room above the talk: smaller on short screens */
+html.bot-face .bot-room { flex: none; }
+@media (max-height: 700px) { .bot-room { height: clamp(190px, 34dvh, 300px); } }
+@media (max-height: 520px) { .bot-room { height: 150px; } }
+
+/* The welcome: the bot says hi */
+html.bot-face .welcome { min-height: 0; justify-content: flex-start; padding: 18px 16px 12px; }
+html.bot-face .welcome h1 { font-size: clamp(22px, 3.2vw, 30px); margin: 4px 0 6px; }
+html.bot-face .welcome-sub { margin: 0 0 4px; }
+html.bot-face .welcome-mark { display: none; }
+.bot-note { margin: 6px 0 0; font-size: 13px; color: var(--faint); text-align: center; max-width: 560px; text-wrap: balance; }
+
+/* A bot's replies: its face instead of Amboola's mark */
+.msg.ai > img.msg-face { width: 30px; height: 30px; margin-top: 2px; border-radius: 9px; background: #18181c; object-fit: cover; }
+@media (max-width: 600px) { .msg.ai > img.msg-face { width: 26px; height: 26px; } }
+.chat-face { width: 18px; height: 18px; border-radius: 5px; margin-right: 7px; vertical-align: -4px; }
+
+/* Pictures of each thing in an answer ("How do I cook Ghana food?") */
+.item-pics { display: flex; gap: 8px; overflow-x: auto; margin: 12px 0 0; padding-bottom: 4px; scroll-snap-type: x proximity; }
+.item-pic { flex: none; width: 150px; margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; scroll-snap-align: start; }
+.item-pic a { display: block; }
+.item-pic img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--line); }
+.item-pic figcaption { padding: 6px 9px 8px; }
+.item-pic strong { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-pic small { display: block; font-size: 11px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item-pic.broken { display: none; }
+
+/* Apps: open them with the answer ready */
+.app-acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
+.app-act { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--panel); color: #e4dcdd; font-size: 13.5px; font-weight: 700; text-decoration: none; }
+.app-act:hover { border-color: var(--red-line); background: #1a1418; color: var(--ink); }
+.app-act svg { width: 16px; height: 16px; color: var(--red-hi); }
+
+/* A job: "make a racing game, you have 1 day" */
+.job-card { margin: 4px 0 0; padding: 14px; border-radius: 16px; background: linear-gradient(160deg, #161218, #111114); border: 1px solid var(--line); max-width: 560px; }
+.job-card.working { border-color: var(--red-line); }
+.job-head { display: flex; align-items: center; gap: 12px; }
+.job-head .job-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--red-tint); color: var(--red-hi); flex: none; }
+.job-head .job-icon svg { width: 22px; height: 22px; }
+.job-head strong { display: block; font: 700 16px var(--display); }
+.job-head small { display: block; font-size: 13px; color: var(--muted); }
+.job-bar { height: 6px; border-radius: 99px; background: #26262b; overflow: hidden; margin: 12px 0 6px; }
+.job-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--red-deep), var(--red-hi)); border-radius: inherit; transition: width .6s; }
+.job-card.done .job-bar i { background: linear-gradient(90deg, #6b5d60, #b9adae); }
+.job-meta { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; color: var(--faint); }
+.job-doing { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 14px; color: #ddd5d6; }
+.job-doing .dots { flex: none; }
+.job-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
+.job-buttons .primary.small { height: 38px; padding: 0 16px; font-size: 14px; display: inline-flex; align-items: center; gap: 7px; }
+.job-buttons .primary.small svg { width: 16px; height: 16px; }
+.job-more { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 13px; color: var(--faint); }
+.job-more button { height: 30px; padding: 0 11px; border-radius: 99px; border: 1px solid var(--line-2); font-size: 13px; font-weight: 700; color: #ddd5d6; }
+.job-more button:hover { border-color: var(--red-line); color: var(--ink); }
+.job-need { margin: 10px 0 0; font-size: 14px; color: #ddd5d6; }
+.job-need small { display: block; color: var(--faint); font-size: 12.5px; margin-top: 2px; }
+
+/* In a job's work: each round, small */
+.msg.round { display: flex; justify-content: center; }
+.msg.round span { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--faint); border: 1px solid var(--line); border-radius: 99px; padding: 4px 12px; background: var(--panel); }
+.msg.round svg { width: 14px; height: 14px; color: var(--red-hi); }
+
+/* Settings */
+.bot-brains { display: grid; gap: 8px; margin: 8px 0 12px; }
+.bot-brain { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.bot-brain small { display: block; font-size: 13px; color: var(--muted); }
+.bot-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }

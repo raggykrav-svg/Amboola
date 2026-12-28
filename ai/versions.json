@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": 15,
+      "date": "2026-12-28",
+      "title": "Amboola Bot",
+      "models": [],
+      "notes": [
+        "Amboola Bot: nine robot helpers who live in a room. Open it from Amboola Bot in the sidebar, or download it as its own app. Each bot moves in its own way, and when you come back after closing the app, your bot is asleep in bed, snoring. Tap it to wake it up.",
+        "Ask a bot an easy question and it answers in about 10 seconds. It picks its brain by itself, so there are no models to choose. Ask how to cook Ghana food, and you get the dishes with a picture of each, and buttons that open YouTube or WhatsApp with it ready.",
+        "Give a bot a job and a time, like “make a game, you have 1 day”. It builds it, tests it and keeps making it better until the time is up. Keep it open while it works: when it's closed, it naps and carries on when you open it again."
+      ]
+    },
+    {
       "version": 14,
       "date": "2026-12-28",
       "title": "Updates, and chats that carry on",

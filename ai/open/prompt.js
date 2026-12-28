@@ -12,6 +12,7 @@
 // where a small model follows it best.
 
 import { firstName, VOICE } from '../brain.js';
+import { botOf, botPrompt, isBot } from '../bots/bots.js';
 
 const BASES = { '2.1': 'Qwen3.5 0.8B', '4.4': 'Qwen3.5 2B', '4.5': 'Qwen3.5 4B' };
 
@@ -46,6 +47,9 @@ const FEW_FITS = 48; // under this, one or two (Fast's length) at Medium too
 const FACT_LENGTH = 'Length: answer in one to three sentences, unless they ask for more.';
 // For a sum, the answer alone: a small model's explanations of sums are often wrong.
 const MATH_LENGTH = 'Length: one short sentence with the answer, unless they ask how to work it out.';
+// Amboola Bot's answers (../bots/): short, for easy everyday questions, in about 10 seconds.
+const BOT_LENGTH = 'Length: a short answer: a few short paragraphs, or a short list of at most six items, about 150 words in all.';
+const BOT_FITS = 110; // tokens of answer that fit in the time: under this, Medium's length
 
 // The facts the app found for the newest message (facts/facts.js): from Amboola's fact
 // book, the calculator or Wikipedia. They go in the instructions, and the model is told
@@ -243,9 +247,17 @@ export function openSystem(profile = {}, opts = {}) {
   if (facts) parts.push(facts);
   if (opts.pictures && !coding) parts.push(opts.pictures);
   const brief = !coding && (level === 'fast' || level === 'medium');
+  const fits = opts.fits > 0 ? opts.fits : Infinity;
+  // One of Amboola Bot's bots (../bots/): who it is, and its short answers on its own clock.
+  const bot = !coding && isBot(opts.bot) ? botOf(opts.bot) : null;
+  if (bot) {
+    parts.unshift(botPrompt(bot, { short: true }));
+    const sum = opts.facts?.kind === 'math' && opts.facts.facts?.length;
+    parts.push(sum ? MATH_LENGTH : fits < SHORT_FITS ? TIMED_SHORT : fits < FEW_FITS ? TIMED_LENGTH.fast : fits < BOT_FITS ? TIMED_LENGTH.medium : BOT_LENGTH);
+    return `${openFixed(profile, opts)}\n\n${parts.join('\n\n')}`;
+  }
   const math = brief && opts.facts?.kind === 'math' && opts.facts.facts?.length;
   const timed = brief && opts.timed && Object.hasOwn(TIMED_LENGTH, level);
-  const fits = opts.fits > 0 ? opts.fits : Infinity;
   parts.push(coding ? CODE_LENGTH[level] : math ? MATH_LENGTH
     : timed ? (fits < SHORT_FITS ? TIMED_SHORT : isFactual(opts.facts) || fits < FEW_FITS ? TIMED_LENGTH.fast : TIMED_LENGTH[level])
       : brief && isFactual(opts.facts) ? FACT_LENGTH : LENGTH[level]);
@@ -310,32 +322,40 @@ const FACT = { temperature: 0, repetition_penalty: 1.1 };
 // few more to send the question and show the answer. Coding mode isn't on the clock (a
 // program can't be written in 2 seconds), and code or a picture in an answer is written
 // in full (../timed.js).
-export const TIMED_MS = { fast: 900, medium: 1850 };
-export function openLimit({ model, level, mode } = {}) {
-  return model === '4.4' && mode !== 'coding' && Object.hasOwn(TIMED_MS, level ?? '') ? TIMED_MS[level] : 0;
+// Amboola Bot (../bots/) answers easy everyday questions in about 10 seconds, whichever model
+// Auto picked: this is the model's own time, and finding the facts and the page take the rest.
+export const BOT_MS = 8500;
+export const TIMED_MS = { fast: 900, medium: 1850, bot: BOT_MS };
+export function openLimit({ model, level, mode, bot } = {}) {
+  if (mode === 'coding' || level === 'megacode') return 0;
+  if (isBot(bot)) return TIMED_MS.bot;
+  return model === '4.4' && (level === 'fast' || level === 'medium') ? TIMED_MS[level] : 0;
 }
+// The clock an answer is on, as TIMED_MS names it: 'bot', 'fast' or 'medium' ('' for none).
+export const clockOf = (c = {}) => (!openLimit(c) ? '' : isBot(c.bot) ? 'bot' : c.level);
 // On the clock, time is kept for at least this many tokens of answer, and the model reads
 // what fits in the rest (at most READ_SHARE of the time): on a slow device it reads less of
 // a long chat and fewer facts. The question and its best fact are always read.
-const TIMED_ANSWER = { fast: 14, medium: 36 };
+const TIMED_ANSWER = { fast: 14, medium: 36, bot: 110 };
 const READ_SHARE = 0.6;
-// Tokens of the instructions' second part and the chat's markers, about.
+// Tokens of the instructions' second part and the chat's markers, about (a bot's are more).
 const READ_OVERHEAD = 30;
+const BOT_OVERHEAD = 110;
 // Characters in a token, about (a little fewer than English usually has, to be safe).
 export const CHARS_PER_TOKEN = 3.5;
 // How many characters of chat and facts Amboola 4.4 can read on the clock, at the speed
 // measured on this device (speed: { read, write } in ms a token). Infinity before the speed
-// is known, or with no clock.
-export function openReading(speed, level) {
-  const limit = TIMED_MS[level];
+// is known, or with no clock. clock: 'fast', 'medium' or 'bot' (clockOf).
+export function openReading(speed, clock) {
+  const limit = TIMED_MS[clock];
   if (!limit || !(speed?.read > 0)) return Infinity;
-  const time = Math.min(limit * READ_SHARE, limit - TIMED_ANSWER[level] * (speed.write > 0 ? speed.write : speed.read * 4));
-  return Math.max(0, Math.floor(time / speed.read) - READ_OVERHEAD) * CHARS_PER_TOKEN;
+  const time = Math.min(limit * READ_SHARE, limit - TIMED_ANSWER[clock] * (speed.write > 0 ? speed.write : speed.read * 4));
+  return Math.max(0, Math.floor(time / speed.read) - (clock === 'bot' ? BOT_OVERHEAD : READ_OVERHEAD)) * CHARS_PER_TOKEN;
 }
 // How many tokens of answer Amboola 4.4 can write on the clock at the speed measured on this
 // device (Infinity before it's known, or with no clock).
-export function openWriting(speed, level) {
-  const limit = TIMED_MS[level];
+export function openWriting(speed, clock) {
+  const limit = TIMED_MS[clock];
   return limit && speed?.write > 0 ? Math.floor(limit / speed.write) : Infinity;
 }
 // What the reading on the clock is shared out as: { budget, factsMost }. Facts first (up
@@ -349,18 +369,20 @@ export function openShare(chars, { facts = null, question = '' } = {}) {
 
 // device: 'webgpu' or 'wasm' (the processor), once the model is loaded. facts: what
 // facts/facts.js found for the newest message. limitMs: the clock (0 for none).
-export function openSettings({ model = '2.1', level = 'medium', mode = 'chat', device = '', facts = null } = {}) {
+export function openSettings({ model = '2.1', level = 'medium', mode = 'chat', device = '', facts = null, bot = '' } = {}) {
   const coding = mode === 'coding' || level === 'megacode';
   const id = Object.hasOwn(MAX_TOKENS, model) ? model : '2.1';
   let maxTokens = (coding ? CODE_TOKENS : MAX_TOKENS)[id][level] || MAX_TOKENS[id].medium;
   if (device === 'wasm' && !coding) maxTokens = Math.min(maxTokens, CPU_TOKENS[id][level] || CPU_TOKENS[id].medium);
+  // A bot's answer has room for a short list whatever Auto picked; its clock ends it in time.
+  if (!coding && isBot(bot)) maxTokens = device === 'wasm' ? 450 : 800;
   return {
     maxTokens,
     // A pro build plans in the open instead of thinking first.
     think: level === 'high' && !openPro({ model: id, level, mode }) ? THINK[id] : 0,
     sampling: coding ? CODE : isFactual(facts) ? FACT : ANSWER[id],
     thinkSampling: THOUGHT,
-    limitMs: openLimit({ model: id, level, mode }),
+    limitMs: openLimit({ model: id, level, mode, bot }),
   };
 }
 
