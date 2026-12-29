@@ -846,7 +846,7 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
-  // Amboola Bot's nine bots (bots/).
+  // Amboola Bot's pictures (bots/).
   '.webp': 'image/webp',
   '.webmanifest': 'application/manifest+json',
   '.ico': 'image/x-icon',

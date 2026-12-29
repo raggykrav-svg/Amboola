@@ -1,5 +1,6 @@
-// Amboola Bot: the nine AMBOOLA bots, and what the app needs to know about a message to them.
-// No page and no models here, so the app and the tests both use this file.
+// Amboola Bot: the nine AMBOOLA bot looks, the bots you made from them, and what the app needs
+// to know about a message to them. No page and no models here, so the app and the tests both
+// use this file.
 //
 // Each bot is one of the AMBOOLA AI Bots pictures (cards/), cut out of its picture (sprites/):
 // what it's good at, how it talks (persona, which goes in the model's instructions), how it moves
@@ -106,9 +107,52 @@ export const BOTS = [
 ];
 export const DEFAULT_BOT = 'core1';
 export const isBot = (id) => BOTS.some((b) => b.id === id);
-export const botOf = (id) => BOTS.find((b) => b.id === id) || BOTS.find((b) => b.id === DEFAULT_BOT);
+const lookOf = (id) => BOTS.find((b) => b.id === id) || BOTS.find((b) => b.id === DEFAULT_BOT);
+let mine = []; // your bots: [{ id (its look), name, madeAt }], from setMine
+// A bot, with the name you gave it (also where it says its own name, in about).
+export const botOf = (id) => {
+  const look = lookOf(id);
+  const m = mine.find((x) => x.id === look.id);
+  if (!m || m.name === look.name) return look;
+  return { ...look, name: m.name, look: look.name, about: look.about.split(look.name).join(m.name) };
+};
 export const spriteUrl = (bot) => `bots/sprites/${bot.id}.webp`;
 export const faceUrl = (bot) => `bots/faces/${bot.id}.webp`;
+
+// ---------- Your bots ----------
+// Amboola Bot starts with none: you make each one from a look (and what it's good at) and give
+// it a name. The app keeps your list in its settings and hands it over with setMine.
+export const NAME_MOST = 16;
+const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{N} -]*$/u; // letters, numbers, spaces and -: safe anywhere it shows
+export const cleanName = (name) => String(name ?? '').replace(/\s+/g, ' ').trim();
+// What's wrong with a name ('' when nothing is). taken: the names of your other bots.
+export function nameProblem(name, taken = []) {
+  const n = cleanName(name);
+  if (!n) return 'Give your bot a name';
+  if ([...n].length > NAME_MOST) return `A name can have ${NAME_MOST} letters at most`;
+  if (!NAME_RE.test(n)) return 'Use letters, numbers, spaces and - only';
+  if (taken.some((t) => cleanName(t).toLowerCase() === n.toLowerCase())) return 'You already have a bot called that';
+  return '';
+}
+// Your list as it was saved, made safe: known looks only, each once, each with a fine name.
+export function cleanMine(list) {
+  const out = [];
+  for (const m of Array.isArray(list) ? list : []) {
+    const look = BOTS.find((b) => b.id === m?.id);
+    if (!look || out.some((o) => o.id === look.id)) continue;
+    const name = cleanName(m.name);
+    out.push({ id: look.id, name: nameProblem(name, out.map((o) => o.name)) ? look.name : name, madeAt: Number(m.madeAt) || 0 });
+  }
+  return out;
+}
+// Someone who used Amboola Bot before bots were made keeps the ones they talked to or gave jobs.
+export const startingBots = (chats = []) => BOTS.filter((b) => chats.some((c) => c?.bot === b.id)).map((b) => ({ id: b.id, name: b.name, madeAt: 0 }));
+export function setMine(list) {
+  mine = cleanMine(list);
+  return mine.map((m) => ({ ...m }));
+}
+export const isMine = (id) => mine.some((m) => m.id === id);
+export const myBots = () => mine.map((m) => botOf(m.id));
 
 // What the model reads about the bot it is, after Amboola's own instructions. short: for the
 // small models on the device, which read it with every question, on a 10-second clock.
@@ -117,7 +161,7 @@ export function botPrompt(bot, { short = false } = {}) {
     return `You are ${bot.name}, an AMBOOLA bot in Amboola Bot. You are ${bot.persona} Talk as ${bot.name}, friendly and simple. When you list kinds of things, start each line with its name in bold, like "- **Jollof rice**: ...". Never say you can't use apps: the app adds buttons that open them.`;
   }
   return `## Amboola Bot
-Right now you are ${bot.name}, one of the nine AMBOOLA bots in Amboola Bot, the simple robot face of Amboola AI. You are ${bot.persona} Talk as ${bot.name}, in a friendly, simple way. People come to Amboola Bot with easy everyday questions, so answer in a few short paragraphs or a short list, and never make it long. When you list kinds of things (dishes, animals, places, cars), start each one's line with its name in bold, like "- **Jollof rice**: ...", so the app can show a picture of each. You can't press buttons in other apps, but the app shows buttons under your answer that open apps (YouTube, Maps, WhatsApp and more) with your answer ready, so don't say you can't use apps.`;
+Right now you are ${bot.name}, one of the AMBOOLA bots in Amboola Bot, the simple robot face of Amboola AI. You are ${bot.persona} Talk as ${bot.name}, in a friendly, simple way. People come to Amboola Bot with easy everyday questions, so answer in a few short paragraphs or a short list, and never make it long. When you list kinds of things (dishes, animals, places, cars), start each one's line with its name in bold, like "- **Jollof rice**: ...", so the app can show a picture of each. You can't press buttons in other apps, but the app shows buttons under your answer that open apps (YouTube, Maps, WhatsApp and more) with your answer ready, so don't say you can't use apps.`;
 }
 
 // ---------- Time: "you have 1 day" ----------

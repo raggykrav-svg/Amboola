@@ -39,17 +39,19 @@
 // The first visit isn't isolated (the page came before this worker); the next ones are.
 
 // ---- Written by `npm run release` (tools/release.mjs): don't change it by hand. ----
-const VERSION = 16;
-const BUILD = 'b1d3a77267';
+const VERSION = 17;
+const BUILD = '05703ff06c';
 const FILES = {
   'app.css': 'd7c630f8e9401fb8',
-  'app.js': '7de8631ffbd7e4db',
+  'app.js': 'f8b58f8207440124',
   'apps.js': 'f54603c100417104',
   'auth.js': '4860a6910c07bf6a',
   'auto.js': '87426354cac9ea24',
-  'bot.webmanifest': '52f3ac94d87ac216',
-  'bots/bots.css': 'ab6ee09074d4d8ad',
-  'bots/bots.js': 'ac0db55d40ba2764',
+  'bot.webmanifest': 'c2d0fa0d05fa3219',
+  'bots/add-face.webp': '6fcc2fcaa04848ec',
+  'bots/add.webp': 'e2b687ad8e747765',
+  'bots/bots.css': 'f5637dcddb0f87b0',
+  'bots/bots.js': '476067faa7a351e9',
   'bots/check.js': '0f53a2f25ca28718',
   'bots/faces/aerox.webp': 'a6901ec5701b06e2',
   'bots/faces/core1.webp': '28bdc463de866012',
@@ -60,8 +62,8 @@ const FILES = {
   'bots/faces/pitpro.webp': '3d117c355f2beb6c',
   'bots/faces/scout4x.webp': '0b81b55b0fbfef09',
   'bots/faces/titanr.webp': 'c137f7d000f46ee3',
-  'bots/room.js': '2fed7c6ea5be1541',
-  'brain.js': '1c7bb97be6463b63',
+  'bots/room.js': 'b602003b47766497',
+  'brain.js': 'b9204c8a8013aec9',
   'config.js': '67fc014a5bcbb8a8',
   'facts/facts.js': '44fd842a27b11ef6',
   'facts/general.txt': '2a7578c8e8fd9708',
@@ -71,7 +73,7 @@ const FILES = {
   'icons/icon-512.png': '7dccdce48ee858b1',
   'icons/icon-64.png': 'b340a79f57e7d8f0',
   'icons/icon-maskable-512.png': 'a46831e8b828021c',
-  'index.html': '7e1b9b18935d656b',
+  'index.html': '21dc88d7b6a51d2b',
   'keybrain.js': '35d82cd11afc2e03',
   'kit3d/imports.js': '39cc0c517d59f069',
   'loopguard.js': '1fc6cd6ad15897e0',
@@ -105,7 +107,7 @@ const FILES = {
   'timed.js': 'c8ce787c2ec1d883',
   'updates.js': 'a8b88292a5f04c35',
   'usage.js': 'e252d686ea26ee28',
-  'versions.json': 'cadf1397d7e898f3',
+  'versions.json': 'e25395484a4b5c94',
   'voice.js': '06d830edbb9c00da',
 };
 const LAZY = {

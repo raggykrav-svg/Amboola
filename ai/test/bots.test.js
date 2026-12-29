@@ -1,12 +1,13 @@
-// Amboola Bot (bots/bots.js, open/prompt.js, brain.js): the nine bots, the time a message gives a
-// job, what counts as a build, the names of the things an answer lists, the apps it opens, and
-// the bot's 10-second clock for answers.
+// Amboola Bot (bots/bots.js, open/prompt.js, brain.js): the nine bot looks, the bots you make
+// from them and their names, the time a message gives a job, what counts as a build, the names
+// of the things an answer lists, the apps it opens, and the bot's 10-second clock for answers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
   BOTS, DEFAULT_BOT, isBot, botOf, faceUrl, spriteUrl, botPrompt, timeAsk, withoutTime, onlyTime, spanLabel, leftLabel,
   buildAsk, wants3d, jobTitle, improveAsk, wantsItemPictures, itemNames, appActions, MOST_MS, LEAST_MS,
+  NAME_MOST, cleanName, nameProblem, cleanMine, startingBots, setMine, isMine, myBots,
 } from '../bots/bots.js';
 import { openLimit, clockOf, openSettings, openAsk } from '../open/prompt.js';
 import { buildSystemPrompt } from '../brain.js';
@@ -16,7 +17,7 @@ const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
-test('nine bots, each with its picture, face, eyes, moves and things to ask', () => {
+test('nine bot looks, each with its picture, face, eyes, moves and things to ask', () => {
   assert.equal(BOTS.length, 9);
   assert.equal(new Set(BOTS.map((b) => b.id)).size, 9);
   for (const b of BOTS) {
@@ -139,6 +140,75 @@ test("a bot answers on its 10-second clock, as itself; a job's build has no cloc
   assert.doesNotMatch(coding, /## Amboola Bot/);
   assert.equal(botPrompt(botOf('medicv'), { short: true }).includes('Medic-V'), true);
   assert.match(botOf('medicv').persona, /doctor/);
+});
+
+// You start with no bots, and make each one from a look, with a name.
+test('Add a bot: its pictures are there', () => {
+  for (const f of ['add.webp', 'add-face.webp']) assert.ok(fs.statSync(new URL(`../bots/${f}`, import.meta.url)).size > 1000, f);
+});
+
+test("a bot's name: letters, numbers, spaces and -, up to 16, not one you already have", () => {
+  assert.equal(NAME_MOST, 16);
+  assert.equal(cleanName('  Rover   the  Great '), 'Rover the Great');
+  for (const good of ['Rover', 'R2', 'Mech-9', 'Ama Kofi', 'Ünal', 'Kwame-2', '9 Lives', 'José']) assert.equal(nameProblem(good), '', good);
+  assert.equal(nameProblem(''), 'Give your bot a name');
+  assert.equal(nameProblem('   '), 'Give your bot a name');
+  assert.equal(nameProblem('A very long name here'), 'A name can have 16 letters at most');
+  assert.equal(nameProblem('Sixteen letters!'), 'Use letters, numbers, spaces and - only');
+  assert.equal(nameProblem('Exactly sixteen1'), '');
+  for (const bad of ['<b>', 'Rover!', 'a"b', "it's", '-Rover', 'a/b', 'x&y']) assert.equal(nameProblem(bad), 'Use letters, numbers, spaces and - only', bad);
+  assert.equal(nameProblem('rover', ['Dash', 'Rover']), 'You already have a bot called that');
+  assert.equal(nameProblem(' ROVER ', ['Rover']), 'You already have a bot called that');
+  assert.equal(nameProblem('Rover 2', ['Rover']), '');
+});
+
+test('your bots as saved: known looks only, each once, with a name that works', () => {
+  assert.deepEqual(cleanMine(undefined), []);
+  assert.deepEqual(cleanMine('nope'), []);
+  const mine = cleanMine([{ id: 'scout4x', name: ' Rover ', madeAt: 5 }, { id: 'nobody', name: 'X' }, { id: 'scout4x', name: 'Again' }, { id: 'dash', name: '<script>' }, { id: 'mech9', name: 'rover' }, null]);
+  assert.deepEqual(mine, [
+    { id: 'scout4x', name: 'Rover', madeAt: 5 },
+    { id: 'dash', name: 'Dash', madeAt: 0 }, // a name that doesn't work: the look's own
+    { id: 'mech9', name: 'Mech-9', madeAt: 0 }, // a name already used: the look's own
+  ]);
+});
+
+test('someone who used Amboola Bot before keeps the bots they talked to or gave jobs', () => {
+  assert.deepEqual(startingBots([]), []);
+  assert.deepEqual(startingBots([{ title: 'An Amboola AI chat' }]), []);
+  const kept = startingBots([{ bot: 'mech9', work: { state: 'done' } }, { bot: 'dash' }, { bot: 'dash' }, { bot: 'nobody' }, null]);
+  assert.deepEqual(kept.map((b) => [b.id, b.name]), [['mech9', 'Mech-9'], ['dash', 'Dash']]);
+});
+
+test("a bot you made goes by its name everywhere, also in the model's instructions", () => {
+  try {
+    assert.deepEqual(myBots(), []);
+    assert.ok(!isMine('scout4x'));
+    setMine([{ id: 'scout4x', name: 'Rover', madeAt: 1 }, { id: 'titanr', name: 'Big Tom', madeAt: 2 }, { id: 'dash', name: 'Dash', madeAt: 3 }]);
+    assert.deepEqual(myBots().map((b) => b.name), ['Rover', 'Big Tom', 'Dash']);
+    assert.ok(isMine('scout4x') && !isMine('core1'));
+    const rover = botOf('scout4x');
+    assert.equal(rover.name, 'Rover');
+    assert.equal(rover.look, 'Scout-4X');
+    assert.equal(rover.id, 'scout4x');
+    assert.equal(spriteUrl(rover), 'bots/sprites/scout4x.webp');
+    // Where its about says its name, it says yours.
+    assert.equal(botOf('titanr').about, 'Huge and steady. Give Big Tom a big job and a time.');
+    assert.equal(BOTS.find((b) => b.id === 'titanr').name, 'Titan-R'); // the look itself stays as it is
+    // The instructions name it: the open models' short version and Claude's long one.
+    const messages = openAsk({ name: 'Kofi' }, [{ role: 'user', content: 'Where do penguins live?' }], { model: '2.1', level: 'medium', mode: 'chat', bot: 'scout4x', timed: true, budget: 6000 });
+    const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
+    assert.match(system, /You are Rover, an AMBOOLA bot in Amboola Bot/);
+    assert.doesNotMatch(system, /Scout-4X/);
+    const claude = buildSystemPrompt({ name: 'Kofi', interests: [], apps: [] }, { model: 'claude', level: 'fast', mode: 'chat', bot: 'titanr', webSearch: false }).context;
+    assert.match(claude, /Right now you are Big Tom, one of the AMBOOLA bots/);
+    assert.doesNotMatch(claude, /Titan-R/);
+    // A bot you didn't make keeps the look's name.
+    assert.equal(botOf('core1').name, 'Core-1');
+  } finally {
+    setMine([]);
+  }
+  assert.equal(botOf('scout4x').name, 'Scout-4X');
 });
 
 // With the screen off, a job's games get their code checked without running (bots/check.js).

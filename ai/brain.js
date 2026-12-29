@@ -470,7 +470,7 @@ export function buildContext(profile = {}, opts = {}) {
   ];
   if (level === 'fast' || level === 'medium') lines.push('', 'Latency-sensitive; begin your visible answer immediately.');
   if (opts.voice) lines.push('', VOICE);
-  // Amboola Bot (bots/): which of the nine bots is answering, and how it talks.
+  // Amboola Bot (bots/): which bot is answering (with the name you gave it), and how it talks.
   if (isBot(opts.bot) && !isCoding(opts)) lines.push('', botPrompt(botOf(opts.bot)));
   return lines.filter((l) => l !== null).join('\n');
 }

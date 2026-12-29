@@ -2,7 +2,7 @@
   "id": "./?bot",
   "name": "Amboola Bot",
   "short_name": "Amboola Bot",
-  "description": "Nine AMBOOLA robot helpers that answer easy questions, build games and apps, and live in their own little room.",
+  "description": "AMBOOLA robot helpers you make: they answer easy questions, build games and apps, and live in their own little room.",
   "start_url": "./?bot",
   "scope": "./",
   "display": "standalone",

@@ -190,7 +190,7 @@
     </div>
     <p class="side-label" id="chats-label" aria-live="polite">Chats</p>
     <ul class="chat-list" id="chat-list"></ul>
-    <a class="face-link to-bot" id="to-bot" href="./?bot"><img src="bots/faces/core1.webp" alt="" width="28" height="28" loading="lazy"><span>Amboola Bot<small>Nine robot helpers</small></span></a>
+    <a class="face-link to-bot" id="to-bot" href="./?bot"><img src="bots/faces/core1.webp" alt="" width="28" height="28" loading="lazy"><span>Amboola Bot<small>Robot helpers you make</small></span></a>
     <!-- Amboola Bot (?bot): your bots and their jobs, instead of chats -->
     <div class="bot-side" id="bot-side" hidden>
       <p class="side-label">Your bots</p>
@@ -413,6 +413,26 @@
       <button class="icon-btn" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
     </div>
     <div class="sheet-body" id="bot-settings-body"></div>
+  </div>
+</div>
+
+<!-- Amboola Bot: make a bot. Pick how it looks, give it a name, and it's built in the room -->
+<div class="modal" id="make-bot-modal" hidden>
+  <div class="sheet make-sheet" role="dialog" aria-modal="true" aria-labelledby="make-bot-heading">
+    <div class="sheet-head">
+      <span class="sheet-icon"><svg><use href="#i-plus"/></svg></span>
+      <h2 id="make-bot-heading">Make a bot</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <form class="sheet-body" id="make-bot-form" novalidate>
+      <p class="make-step" id="make-looks-label">1. Pick how it looks</p>
+      <div class="make-looks" id="make-looks" role="group" aria-labelledby="make-looks-label"></div>
+      <p class="make-about" id="make-about" aria-live="polite"></p>
+      <label class="make-step" for="make-name">2. Give it a name</label>
+      <input class="field" id="make-name" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Its name" aria-describedby="make-error">
+      <p class="make-error" id="make-error" role="alert" hidden></p>
+      <button class="primary wide" type="submit" id="make-go">Make it</button>
+    </form>
   </div>
 </div>
 

@@ -1,6 +1,7 @@
 // Amboola Bot's room: the bot (its cut-out picture from bots/sprites/), its bed and its desk,
-// and everything it does there. The app says what's happening (setBot, setStatus, sleep, wake);
-// the room plays it: asleep in bed and snoring after you were away, waking up, each bot's own
+// and everything it does there. The app says what's happening (setBot, setStatus, sleep, wake,
+// build, empty); the room plays it: empty with a picture to make your first bot, a new bot
+// being built, asleep in bed and snoring after you were away, waking up, each bot's own
 // moves while it waits, thinking while it answers, working at the desk on a job, and a little
 // party when a job is done. Only transforms move (smooth on phones), and with "reduce motion"
 // the bot stays still. Sounds play only after the page was tapped once (browsers' rule).
@@ -127,7 +128,7 @@ const BED = { from: 0.035, to: 0.36 };
 const DESK = { from: 0.66, to: 0.965 };
 const SPOTS = [0.42, 0.5, 0.56, 0.62];
 
-export function createRoom(el, { onTap = () => {}, sound = makeSound(), name = () => '' } = {}) {
+export function createRoom(el, { onTap = () => {}, onMake = () => {}, sound = makeSound(), name = () => '' } = {}) {
   el.classList.add('bot-room');
   el.innerHTML = `
     <div class="room-scene" aria-hidden="true">
@@ -143,7 +144,8 @@ export function createRoom(el, { onTap = () => {}, sound = makeSound(), name = (
     <div class="room-dark" aria-hidden="true"></div>
     <div class="room-fx" aria-hidden="true"></div>
     <div class="room-bubble" role="status" hidden></div>
-    <button type="button" class="room-hint" hidden></button>`;
+    <button type="button" class="room-hint" hidden></button>
+    <button type="button" class="room-make" hidden><img src="bots/add.webp" alt="" width="640" height="400" draggable="false"><span>Make your first bot</span></button>`;
   const $ = (s) => el.querySelector(s);
   const botEl = $('.bot');
   const act = $('.bot-act');
@@ -153,6 +155,7 @@ export function createRoom(el, { onTap = () => {}, sound = makeSound(), name = (
   const fx = $('.room-fx');
   const bubble = $('.room-bubble');
   const hint = $('.room-hint');
+  const makeBtn = $('.room-make');
   const screenEl = $('.desk-screen');
 
   const state = {
@@ -164,6 +167,7 @@ export function createRoom(el, { onTap = () => {}, sound = makeSound(), name = (
   function measure() {
     const W = el.clientWidth || 600;
     const H = el.clientHeight || 300;
+    el.style.setProperty('--rh', `${H}px`);
     const b = state.bot;
     if (!b) return;
     let bh = H * 0.8 * b.sprite.tall;
@@ -512,6 +516,20 @@ export function createRoom(el, { onTap = () => {}, sound = makeSound(), name = (
     fn(token).catch(() => {});
     return token;
   }
+  // A bot in the room, standing in the middle: its picture, its eyelids and its size.
+  function show(bot) {
+    makeBtn.hidden = true;
+    state.bot = bot;
+    el.dataset.bot = bot.id;
+    img.src = spriteUrl(bot);
+    img.alt = '';
+    makeLids(bot);
+    outOfBed();
+    measure();
+    state.x = 0.5;
+    place(0.5);
+    blinkLoop();
+  }
   function renderHint() {
     const b = state.bot;
     if (!b) return;
@@ -519,7 +537,7 @@ export function createRoom(el, { onTap = () => {}, sound = makeSound(), name = (
   }
 
   async function goToSleep(now = false) {
-    if (state.mood === 'asleep' || state.mood === 'tired') return;
+    if (!state.bot || ['asleep', 'tired', 'building', 'empty'].includes(state.mood)) return;
     run('tired', async (token) => {
       if (!now) {
         say('*yawn*', 1800);
@@ -558,7 +576,7 @@ export function createRoom(el, { onTap = () => {}, sound = makeSound(), name = (
   }
   // The state that fits what's happening now.
   function next() {
-    if (state.mood === 'asleep' || state.mood === 'tired' || state.mood === 'waking') return;
+    if (['asleep', 'tired', 'waking', 'building', 'empty'].includes(state.mood)) return;
     if (state.status === 'thinking' || state.status === 'talking') { if (state.mood !== 'thinking') run('thinking', thinkLoop); return; }
     if (state.status === 'working') { if (state.mood !== 'working') run('working', workLoop); return; }
     if (state.mood !== 'awake') run('awake', awakeLoop);
@@ -567,6 +585,7 @@ export function createRoom(el, { onTap = () => {}, sound = makeSound(), name = (
   // ----- Taps: on the bot or the hint, it wakes up; awake, it does a move.
   const tapped = (e) => {
     e.preventDefault();
+    if (!state.bot) return;
     if (state.mood === 'asleep' || state.mood === 'tired') { wakeUp(); return; }
     if (state.mood === 'awake' && !reduced()) MOVES[pick(state.bot.moves)]?.(state.token);
     onTap('bot');
@@ -574,6 +593,7 @@ export function createRoom(el, { onTap = () => {}, sound = makeSound(), name = (
   botEl.addEventListener('click', tapped);
   hint.addEventListener('click', tapped);
   cover.addEventListener('click', tapped);
+  makeBtn.addEventListener('click', (e) => { e.preventDefault(); onMake(); });
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { measure(); if (lying) { const p = bedPose(); tuckIn(p); place(p.walkX); } }) : null;
   ro?.observe(el);
   const onVis = () => { state.hidden = document.hidden; };
@@ -592,16 +612,7 @@ export function createRoom(el, { onTap = () => {}, sound = makeSound(), name = (
     setBot(bot, { asleep = false } = {}) {
       if (state.bot?.id === bot.id) return;
       const was = state.bot;
-      state.bot = bot;
-      el.dataset.bot = bot.id;
-      img.src = spriteUrl(bot);
-      img.alt = '';
-      makeLids(bot);
-      outOfBed();
-      measure();
-      state.x = 0.5;
-      place(0.5);
-      blinkLoop();
+      show(bot);
       if (asleep) { state.mood = 'awake'; goToSleep(true); } else {
         state.mood = '';
         next();
@@ -624,6 +635,59 @@ export function createRoom(el, { onTap = () => {}, sound = makeSound(), name = (
     },
     sleep(now = false) { goToSleep(now); },
     wake() { wakeUp(); },
+    // No bot yet: the room is empty, with the picture to make your first one (onMake).
+    empty() {
+      state.token?.kill();
+      act.getAnimations().forEach((a) => a.cancel());
+      clearTimeout(state.blinkTimer);
+      for (const l of state.lids) l.remove();
+      state.lids = [];
+      outOfBed();
+      el.classList.remove('building', 'working');
+      state.bot = null;
+      state.mood = 'empty';
+      el.dataset.mood = 'empty';
+      el.dataset.bot = '';
+      img.removeAttribute('src');
+      hint.hidden = true;
+      say('');
+      makeBtn.hidden = false;
+      measure();
+    },
+    // A bot you just made: the room builds it. A beam of light and sparks, and it appears from
+    // its feet up; then it says hi.
+    build(bot) {
+      const n = name();
+      const hello = `Hi${n ? ` ${esc(n)}` : ''}! I'm ${esc(bot.name)}.`;
+      if (reduced()) { show(bot); state.mood = ''; next(); say(hello, 2800); sound.play('hello'); return; }
+      run('building', async (token) => {
+        show(bot);
+        el.classList.add('building');
+        pose.style.clipPath = 'inset(100% -30% 0 -30%)'; // nothing yet
+        await img.decode?.().catch(() => {});
+        if (token.dead) { pose.style.clipPath = ''; el.classList.remove('building'); return; }
+        const reveal = pose.animate([{ clipPath: 'inset(100% -30% 0 -30%)' }, { clipPath: 'inset(0% -30% 0 -30%)' }], { duration: 2600, easing: 'cubic-bezier(.3, .1, .3, 1)', fill: 'both' });
+        pose.style.clipPath = '';
+        token.on(() => { reveal.cancel(); el.classList.remove('building'); });
+        const { bw, bh } = state.size;
+        spawn('build-beam', '', { x: pxOf(state.x) - bw * 0.15, y: floorY(), life: 3000, style: `width:${bw * 1.3}px;height:${bh * 1.08}px` });
+        for (let i = 0; i < 5 && !token.dead; i++) {
+          sparks(pointOn(rnd(25, 75), 100 - ((i + 0.6) / 5) * 100), 7);
+          await sleepFor(520, token);
+        }
+        await reveal.finished.catch(() => {});
+        reveal.cancel();
+        el.classList.remove('building');
+        if (token.dead) return;
+        stars(14);
+        sound.play('happy');
+        say(hello, 2800);
+        await anim(act, [{ transform: 'rotate(0)' }, { transform: 'rotate(-5deg)' }, { transform: 'rotate(5deg)' }, { transform: 'rotate(-5deg)' }, { transform: 'rotate(5deg)' }, { transform: 'rotate(0)' }], { duration: 1300 });
+        if (token.dead) return;
+        state.mood = '';
+        next();
+      });
+    },
     say,
     celebrate() {
       if (api.asleep) return;

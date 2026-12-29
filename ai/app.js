@@ -24,14 +24,14 @@ import { loadBook, findFacts, kindOf } from './facts/facts.js';
 import { pictureAsk, findPictures, pictureNote, wikimediaUrl } from './pictures.js';
 import { updates, startUpdates, checkUpdates, installUpdate, versionHistory } from './updates.js';
 import { RESUME_NOTE, RESUME_EMPTY, joinOn, markUnfinished, unfinished, chatToOpen } from './resume.js';
-import { BOTS, DEFAULT_BOT, isBot, botOf, faceUrl, spriteUrl, timeAsk, withoutTime, onlyTime, spanLabel, leftLabel, buildAsk, wants3d as wants3dGame, jobTitle, improveAsk, wantsItemPictures, itemNames, appActions, MOST_MS } from './bots/bots.js';
+import { BOTS, isBot, botOf, faceUrl, spriteUrl, setMine, isMine, myBots, startingBots, nameProblem, cleanName as cleanBotName, timeAsk, withoutTime, onlyTime, spanLabel, leftLabel, buildAsk, wants3d as wants3dGame, jobTitle, improveAsk, wantsItemPictures, itemNames, appActions, MOST_MS } from './bots/bots.js';
 import { createRoom } from './bots/room.js';
 import { codeProblems } from './bots/check.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-// Amboola Bot is this app with another face (./?bot): nine robot helpers, one simple chat and
-// jobs with a time, with no models to choose (see Amboola Bot, below).
+// Amboola Bot is this app with another face (./?bot): robot helpers you make, one simple chat
+// and jobs with a time, with no models to choose (see Amboola Bot, below).
 const BOT_FACE = (() => { try { return new URLSearchParams(location.search).has('bot'); } catch { return false; } })();
 if (BOT_FACE) {
   document.documentElement.classList.add('bot-face');
@@ -41,8 +41,8 @@ if (BOT_FACE) {
   $('link[rel="apple-touch-icon"]')?.setAttribute('href', 'bots/icons/icon-180.png');
   const card = $('#signin-card');
   card.querySelector('.brand span').textContent = 'Amboola Bot';
-  card.querySelector('h1').textContent = 'Nine robot helpers for easy questions and big builds';
-  card.querySelector('.lead').textContent = 'Sign in to meet your bots.';
+  card.querySelector('h1').textContent = 'Robot helpers you make, for easy questions and big builds';
+  card.querySelector('.lead').textContent = 'Sign in to make your bots and talk to them.';
   $('.hero').insertAdjacentHTML('afterbegin', '<img class="bot-hero" src="bots/group.webp" alt="">');
   $('.side-name').textContent = 'Amboola Bot';
   $('#new-chat-top').setAttribute('aria-label', 'New talk');
@@ -221,8 +221,11 @@ function loadPrefs() {
     // Whether Amboola may look for real pictures on Wikipedia when someone asks to see
     // something ("show me a picture of a tiger"): Settings, Models on this device.
     webPictures: saved.webPictures !== false,
-    // Amboola Bot: the bot you talk to, its sounds, and whether it naps when you're away.
-    bot: isBot(saved.bot) ? saved.bot : DEFAULT_BOT,
+    // Amboola Bot: the bots you made (none at first: you make each one and give it a name),
+    // the one you talk to, its sounds, and whether it naps when you're away. Someone who used
+    // Amboola Bot before bots were made keeps the ones they talked to or gave jobs.
+    myBots: setMine(Array.isArray(saved.myBots) ? saved.myBots : startingBots(chats)),
+    bot: isBot(saved.bot) ? saved.bot : '',
     botSound: saved.botSound !== false,
     botNaps: saved.botNaps !== false,
     botAwake: saved.botAwake !== false,
@@ -237,8 +240,29 @@ function loadPrefs() {
       readAll: v.readAll === true,
     },
   };
+  if (!isMine(prefs.bot)) prefs.bot = prefs.myBots[0]?.id || '';
+  if (!Array.isArray(saved.myBots)) savePrefs(); // the bots kept from before stay, whatever happens to their chats
 }
-function savePrefs() { store.set(`prefs:${profile.id}`, prefs); }
+function savePrefs() {
+  try { keepTheirBots(JSON.parse(localStorage.getItem(`${PREFIX}prefs:${profile.id}`) || 'null')?.myBots); } catch { /* storage blocked */ }
+  store.set(`prefs:${profile.id}`, prefs);
+}
+// Amboola AI and Amboola Bot can be open at once (two windows, or two installed apps), and each
+// saves all its settings: a bot made in the other one is kept, not saved over.
+function keepTheirBots(there) {
+  if (!prefs?.myBots || !Array.isArray(there) || !there.some((b) => isBot(b?.id) && !isMine(b.id))) return false;
+  prefs.myBots = setMine([...prefs.myBots, ...there].sort((a, b) => (Number(a?.madeAt) || 0) - (Number(b?.madeAt) || 0)));
+  return true;
+}
+addEventListener('storage', (e) => {
+  if (!profile || !prefs || e.key !== `${PREFIX}prefs:${profile.id}` || !e.newValue) return;
+  let there = null;
+  try { there = JSON.parse(e.newValue)?.myBots; } catch { return; }
+  if (!keepTheirBots(there) || !BOT_FACE || !bots.room) return;
+  // A bot made in another Amboola Bot window shows here too (and with none here yet, it's in the room).
+  if (currentBot()) renderBotSide();
+  else pickBot(prefs.myBots[0].id);
+});
 const hasGitHub = () => Boolean(profile?.apps.includes('github'));
 // The level a model answers with. MEGAcode works only while GitHub is connected.
 const levelFor = (modelId) => (needsGitHub(prefs.levels[modelId]) && !hasGitHub() ? 'high' : levelOf(prefs.levels[modelId]).id);
@@ -1806,8 +1830,10 @@ function syncComposer() {
   const btn = $('#send');
   btn.innerHTML = icon(busy ? 'i-stop' : 'i-send');
   btn.setAttribute('aria-label', busy ? 'Stop' : 'Send');
-  btn.disabled = !busy && (blocked || !$('#input').value.trim());
-  $('#input').disabled = blocked && !busy;
+  // Amboola Bot with no bots yet: there's nobody to talk to until you make one.
+  const noBot = Boolean(BOT_FACE && profile && !currentChat()?.work && !currentBot());
+  btn.disabled = !busy && (blocked || noBot || !$('#input').value.trim());
+  $('#input').disabled = (blocked || noBot) && !busy;
   $('#talk-btn').disabled = blocked && !busy;
 }
 
@@ -4144,9 +4170,10 @@ function bindApp() {
 }
 
 // ---------- Amboola Bot (?bot) ----------
-// The same app with another face: nine AMBOOLA robot helpers who live in a little room
-// (bots/room.js), and one simple chat with no models to choose: each bot picks its brain
-// itself (Auto, on this device), and nobody sees which. It shows a picture of each thing it
+// The same app with another face: AMBOOLA robot helpers who live in a little room
+// (bots/room.js), and one simple chat with no models to choose. You start with no bots: you
+// make each one from the nine looks, give it a name, and watch it being built in the room. Each
+// bot picks its brain itself (Auto, on this device), and nobody sees which. It shows a picture of each thing it
 // lists, buttons that open other apps with the answer ready, and jobs with a time ("make a
 // racing game, you have 1 day"): it builds the program, then keeps making it better until
 // the time is up. A job runs while the app is open: closed, the bot naps, and it carries on
@@ -4158,8 +4185,8 @@ const JOB_MS = 10 * 60 * 1000; // a build with no time given: about one pro buil
 const JOB_ROUNDS = 60; // a job's rounds are spread over its time: about this many at most
 const ROUND_GAP = 30 * 1000; // the shortest break between two rounds
 const JOB_ERRORS = 3; // this many rounds in a row that go wrong, and the job stops
-const bots = { room: null, id: DEFAULT_BOT, lastActive: Date.now(), hiddenAt: 0, napUntil: 0, said: '' };
-const currentBot = () => botOf(bots.id);
+const bots = { room: null, id: '', lastActive: Date.now(), hiddenAt: 0, napUntil: 0, said: '' };
+const currentBot = () => (isMine(bots.id) ? botOf(bots.id) : null); // null: no bots yet
 const inClaude = () => Boolean(window.claude?.use);
 // A bot's talk is its newest chat that isn't a job; a job is a chat with chat.work.
 const talkOf = (id) => chats.filter((c) => c.bot === id && !c.work).sort((a, b) => b.updatedAt - a.updatedAt)[0] || null;
@@ -4248,6 +4275,7 @@ function botSend(text) {
   const chat = currentChat();
   const bot = currentBot();
   if (chat?.work) return jobMessage(chat, text);
+  if (!bot) { openMaker(); return null; }
   const time = onlyTime(text);
   if (time) return giveTime(bot, text, time);
   if (buildAsk(text)) return startJob(bot, text);
@@ -4719,7 +4747,7 @@ function shareReply(i) {
 
 // ---------- The screen ----------
 function pickBot(id, { open = true } = {}) {
-  if (!isBot(id)) return;
+  if (!isMine(id)) return;
   bots.id = id;
   prefs.bot = id;
   savePrefs();
@@ -4732,7 +4760,12 @@ function pickBot(id, { open = true } = {}) {
 function renderBotSide() {
   if (!BOT_FACE || !profile) return;
   const room = bots.room;
-  $('#bot-list').innerHTML = BOTS.map((b) => {
+  const mine = myBots();
+  // After your bots: Add a bot. With none yet, it's a big picture.
+  const add = mine.length >= BOTS.length ? '' : mine.length
+    ? '<li><button type="button" class="bot-item add-bot" data-make-bot><img src="bots/add-face.webp" alt="" width="40" height="40"><span class="bot-text"><strong>Add a bot</strong><small>Make a new helper</small></span></button></li>'
+    : '<li><button type="button" class="add-bot-card" data-make-bot><img src="bots/add.webp" alt="" width="640" height="400"><span><strong>Add a bot</strong><small>Make your first robot helper</small></span></button></li>';
+  $('#bot-list').innerHTML = mine.map((b) => {
     const job = jobsOf(b.id).find(jobOn);
     const talk = talkOf(b.id);
     const thinking = talk && ui.running.has(talk.id);
@@ -4742,7 +4775,7 @@ function renderBotSide() {
     return `<li><button type="button" class="bot-item${b.id === bots.id ? ' active' : ''}" data-bot="${b.id}" aria-current="${b.id === bots.id}">` +
       `<img src="${faceUrl(b)}" alt="" width="40" height="40" loading="lazy"><span class="bot-text"><strong>${escapeHtml(b.name)}</strong><small>${escapeHtml(line)}</small></span>` +
       `<span class="bot-dot ${dot}" aria-hidden="true"></span></button></li>`;
-  }).join('');
+  }).join('') + add;
   const jobs = jobsOf().slice(0, 12);
   $('#jobs-label').hidden = !jobs.length;
   $('#job-list').innerHTML = jobs.map((j) => {
@@ -4756,6 +4789,7 @@ function renderBotSide() {
 function botStatusLine() {
   const room = bots.room;
   const bot = currentBot();
+  if (!bot) return 'Make your first bot';
   const talk = talkOf(bot.id);
   if (talk && ui.running.has(talk.id)) return 'Thinking…';
   const job = jobsOf(bot.id).find(jobOn);
@@ -4770,10 +4804,11 @@ function renderBotTop() {
   const top = $('#bot-top');
   top.hidden = false;
   if (chat?.work) {
-    top.innerHTML = `<button type="button" class="back" data-back-talk>${icon('i-back')}<span>${escapeHtml(bot.name)}</span></button>` +
+    top.innerHTML = `<button type="button" class="back" data-back-talk>${icon('i-back')}<span>${escapeHtml(botOf(chat.bot).name)}</span></button>` +
       `<span class="who"><strong>${escapeHtml(chat.title)}</strong><small>${escapeHtml(jobDoing(chat) || 'Waiting to start')}</small></span>`;
     return;
   }
+  if (!bot) { top.innerHTML = `<img src="bots/add-face.webp" alt="" width="32" height="32"><span class="who"><strong>Amboola Bot</strong><small>${escapeHtml(botStatusLine())}</small></span>`; return; }
   top.innerHTML = `<img src="${faceUrl(bot)}" alt="" width="32" height="32"><span class="who"><strong>${escapeHtml(bot.name)}</strong><small>${escapeHtml(botStatusLine())}</small></span>`;
 }
 // The room shows what the bot is doing for you.
@@ -4797,6 +4832,15 @@ function syncRoom() {
 function renderBotWelcome() {
   const bot = currentBot();
   const name = firstName(profile.name);
+  if (!bot) {
+    // No bots yet: make the first one.
+    $('#greeting').textContent = `Hi ${name}! You don't have any bots yet`;
+    $('#welcome-sub').hidden = false;
+    $('#welcome-sub').textContent = 'Make your first one: pick how it looks, give it a name, and watch it being built.';
+    $('#chips').innerHTML = `<button type="button" class="primary make-first" data-make-bot>${icon('i-plus')}<span>Make a bot</span></button>`;
+    $('#bot-note')?.setAttribute('hidden', '');
+    return;
+  }
   $('#greeting').textContent = `Hi ${name}, I'm ${bot.name}!`;
   $('#welcome-sub').hidden = false;
   $('#welcome-sub').textContent = bot.about;
@@ -4815,16 +4859,17 @@ function renderBotWelcome() {
 }
 function renderBotComposer() {
   const chat = currentChat();
-  $('#input').placeholder = chat?.work ? `Tell ${currentBot().name} what to change` : `Ask ${currentBot().name} anything`;
+  const bot = chat?.work ? botOf(chat.bot) : currentBot();
+  $('#input').placeholder = !bot ? 'Make a bot first' : chat?.work ? `Tell ${bot.name} what to change` : `Ask ${bot.name} anything`;
 }
 
 function enterBot(away) {
   document.title = 'Amboola Bot';
-  bots.id = isBot(prefs.bot) ? prefs.bot : DEFAULT_BOT;
+  bots.id = isMine(prefs.bot) ? prefs.bot : '';
   if (!bots.room) {
     $('#bot-room').hidden = false;
     $('#bot-side').hidden = false;
-    bots.room = createRoom($('#bot-room'), { onTap: roomTapped, name: () => (profile ? firstName(profile.name) : '') });
+    bots.room = createRoom($('#bot-room'), { onTap: roomTapped, onMake: openMaker, name: () => (profile ? firstName(profile.name) : '') });
     // The program being tested plays on the bot's monitor.
     bots.room.screen.appendChild($('#test-bay'));
     // The other bots' pictures, once, so they're saved for when there's no internet.
@@ -4836,8 +4881,10 @@ function enterBot(away) {
   // seconds, then gets up and carries on.
   const nap = away > NAP_AWAY && prefs.botNaps !== false;
   if (nap && jobsOf(bots.id).some((j) => j.work.state === 'working')) bots.napUntil = Date.now() + NAP_FIRST;
-  bots.room.setBot(currentBot(), { asleep: nap });
-  openChat(talkOf(bots.id)?.id || null);
+  // No bots yet: the room is empty, with a picture to make the first one.
+  if (currentBot()) bots.room.setBot(currentBot(), { asleep: nap });
+  else bots.room.empty();
+  openChat(currentBot() ? talkOf(bots.id)?.id || null : null);
   renderBotSide();
   syncRoom();
 }
@@ -4876,6 +4923,84 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { bots.lastActive = Date.now(); }, { capture: true, passive: true });
+
+// ---------- Making a bot ----------
+// Pick how it looks (one of the nine, each once), give it a name, and it's built in the room.
+const maker = { look: '' };
+const lookOf = (id) => BOTS.find((b) => b.id === id);
+function openMaker() {
+  if (!BOT_FACE || !profile) return;
+  const free = BOTS.filter((b) => !isMine(b.id));
+  if (!free.length) { toast('You have made every bot there is'); return; }
+  maker.look = free[0].id;
+  $('#make-name').value = free[0].name;
+  $('#make-error').hidden = true;
+  renderMaker();
+  openModal('make-bot-modal');
+}
+function renderMaker() {
+  $('#make-looks').innerHTML = BOTS.map((b) => {
+    const have = isMine(b.id);
+    const on = b.id === maker.look;
+    return `<button type="button" class="make-look${on ? ' on' : ''}" data-look="${b.id}" aria-pressed="${on}"${have ? ' disabled' : ''}>` +
+      `<img src="${faceUrl(b)}" alt="" width="64" height="64"><strong>${escapeHtml(b.name)}</strong><small>${have ? 'You have it' : escapeHtml(b.role)}</small></button>`;
+  }).join('');
+  renderMakerAbout();
+}
+// What the bot you're making is good at, with the name you gave it.
+function renderMakerAbout() {
+  const look = lookOf(maker.look);
+  if (!look) return;
+  const name = cleanBotName($('#make-name').value);
+  const say = name && !nameProblem(name) ? name : look.name;
+  $('#make-about').textContent = `${look.role}. ${look.about.split(look.name).join(say)}`;
+}
+function makeBot(id, name) {
+  if (!isBot(id) || isMine(id)) return;
+  prefs.myBots = setMine([...prefs.myBots, { id, name, madeAt: Date.now() }]);
+  prefs.bot = id;
+  bots.id = id;
+  savePrefs();
+  closeModal($('#make-bot-modal'));
+  bots.lastActive = Date.now();
+  bots.napUntil = 0;
+  bots.room?.build(currentBot());
+  openChat(talkOf(id)?.id || null);
+  renderBotSide();
+  syncRoom();
+}
+function bindMaker() {
+  $('#make-looks').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-look]');
+    if (!b || b.disabled) return;
+    maker.look = b.dataset.look;
+    // The new look's own name, unless you wrote one of your own.
+    const name = cleanBotName($('#make-name').value);
+    if (!name || BOTS.some((x) => x.name.toLowerCase() === name.toLowerCase())) $('#make-name').value = lookOf(maker.look).name;
+    $('#make-error').hidden = true;
+    renderMaker();
+    $(`#make-looks [data-look="${maker.look}"]`)?.focus();
+  });
+  $('#make-name').addEventListener('input', () => { $('#make-error').hidden = true; renderMakerAbout(); });
+  $('#make-bot-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = cleanBotName($('#make-name').value);
+    // (Made in another window meanwhile: pick another look.)
+    const why = isMine(maker.look) ? 'You have this one already: pick another look' : nameProblem(name, myBots().map((b) => b.name));
+    if (why) {
+      if (isMine(maker.look)) renderMaker();
+      $('#make-error').textContent = why;
+      $('#make-error').hidden = false;
+      $('#make-name').focus();
+      return;
+    }
+    makeBot(maker.look, name);
+  });
+  // Add a bot (in your bots, the room and the welcome).
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-make-bot]')) { e.preventDefault(); closeNav(); openMaker(); }
+  });
+}
 
 // ---------- Settings (simple: no models to see) ----------
 function openBotSettings() {
@@ -4918,6 +5043,7 @@ function openBotSettings() {
 }
 function bindBots() {
   if (!BOT_FACE) return;
+  bindMaker();
   $('#bot-side').addEventListener('click', (e) => {
     const b = e.target.closest('[data-bot]');
     if (b) { pickBot(b.dataset.bot); closeNav(); return; }

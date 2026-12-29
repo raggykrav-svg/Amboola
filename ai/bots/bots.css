@@ -123,6 +123,27 @@
 .room-hint { position: absolute; z-index: 7; left: 50%; bottom: 10px; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 7px 15px; border-radius: 999px; background: rgba(12, 10, 12, .74); border: 1px solid var(--line-2); color: var(--ink); font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); animation: hint-in .4s ease-out .9s both; }
 @keyframes hint-in { from { opacity: 0; translate: 0 8px; } }
 
+/* No bots yet: the room is empty, with a picture to make the first one */
+.room-make { position: absolute; z-index: 7; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(calc(100% - 32px), calc((var(--rh, 300px) - 62px) * 1.6)); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; border-radius: 18px; color: var(--ink); animation: make-in .5s ease-out both; }
+.room-make[hidden] { display: none; }
+.room-make img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; border-radius: 16px; border: 1px solid var(--red-line); box-shadow: 0 18px 50px rgba(0, 0, 0, .55), 0 0 40px rgba(229, 19, 43, .2); transition: transform .2s ease, box-shadow .2s ease; }
+.room-make span { font: 700 15px var(--display); padding: 6px 18px; border-radius: 99px; background: var(--red); color: #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, .4); transition: background .15s; }
+.room-make:hover img, .room-make:focus-visible img { transform: scale(1.02); box-shadow: 0 18px 50px rgba(0, 0, 0, .55), 0 0 60px rgba(229, 19, 43, .38); }
+.room-make:hover span, .room-make:focus-visible span { background: var(--red-hi); }
+.room-make:focus-visible { outline: none; }
+.room-make:focus-visible img { outline: 2px solid #fff; outline-offset: 3px; }
+@keyframes make-in { from { opacity: 0; translate: 0 10px; } }
+.bot-room[data-mood="empty"] .bot { visibility: hidden; }
+.bot-room[data-mood="empty"] .room-scene { filter: brightness(.6) saturate(.85); }
+
+/* A new bot being built: a beam of light, a line that rises, sparks, and the bot from its feet up */
+.fx.build-beam { border-radius: 12px 12px 4px 4px; background: linear-gradient(to top, rgba(229, 19, 43, .34), rgba(229, 19, 43, .08) 70%, transparent); box-shadow: inset 0 0 18px rgba(255, 60, 80, .22); animation: build-beam 3s ease-out forwards; }
+.fx.build-beam::after { content: ''; position: absolute; left: -4%; right: -4%; bottom: 0; height: 3px; border-radius: 3px; background: #ff5b6b; box-shadow: 0 0 10px 3px rgba(255, 51, 71, .85), 0 0 26px 8px rgba(229, 19, 43, .45); animation: build-scan 2.6s cubic-bezier(.3, .1, .3, 1) forwards; }
+@keyframes build-beam { 0% { opacity: 0; } 12%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes build-scan { from { bottom: 0; } to { bottom: calc(100% / 1.08); } }
+.bot-room.building .bot-img { filter: drop-shadow(0 0 6px rgba(255, 60, 80, .9)) brightness(1.2) saturate(.7); }
+.bot-room .bot-img { transition: filter .8s ease; }
+
 @media (prefers-reduced-motion: reduce) {
   .bot-room *, .bot-room *::before, .bot-room *::after { animation: none !important; transition: none !important; }
 }
@@ -162,6 +183,16 @@ html.bot-face .hero::after { content: ''; position: absolute; inset: 0; backgrou
 .bot-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: transparent; }
 .bot-dot.working, .bot-dot.thinking { background: var(--red-hi); animation: live 1.4s ease-out infinite; }
 .bot-dot.asleep { background: #4b3b62; box-shadow: 0 0 0 2px rgba(120, 96, 170, .18); }
+/* Add a bot: a big picture when you have none, then a row after your bots */
+.add-bot-card { width: 100%; display: grid; gap: 8px; margin: 2px 0 6px; padding: 8px; border-radius: 16px; border: 1px solid var(--red-line); background: linear-gradient(160deg, #1b1115, #121014); color: var(--ink); text-align: left; transition: border-color .15s, background .15s; }
+.add-bot-card img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; border-radius: 11px; }
+.add-bot-card span { padding: 0 4px 2px; }
+.add-bot-card strong { display: block; font: 700 16px var(--display); }
+.add-bot-card small { display: block; font-size: 12.5px; color: var(--muted); }
+.add-bot-card:hover { border-color: var(--red); background: linear-gradient(160deg, #221218, #151216); }
+.bot-item.add-bot strong { color: var(--ink); }
+.bot-item.add-bot img { box-shadow: 0 0 0 1px var(--red-line); }
+
 /* Amboola AI's link stays at the bottom, under the bots and jobs (they scroll). */
 .face-link.to-ai { display: none; }
 html.bot-face .face-link.to-ai { display: flex; flex: none; }
@@ -188,6 +219,8 @@ html.bot-face .welcome { min-height: 0; justify-content: flex-start; padding: 18
 html.bot-face .welcome h1 { font-size: clamp(22px, 3.2vw, 30px); margin: 4px 0 6px; }
 html.bot-face .welcome-sub { margin: 0 0 4px; }
 html.bot-face .welcome-mark { display: none; }
+html.bot-face .primary.make-first { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 22px; font-size: 15px; }
+.primary.make-first svg { width: 18px; height: 18px; }
 .bot-note { margin: 6px 0 0; font-size: 13px; color: var(--faint); text-align: center; max-width: 560px; text-wrap: balance; }
 
 /* A bot's replies: its face instead of Amboola's mark */
@@ -238,6 +271,21 @@ html.bot-face .welcome-mark { display: none; }
 .msg.round { display: flex; justify-content: center; }
 .msg.round span { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--faint); border: 1px solid var(--line); border-radius: 99px; padding: 4px 12px; background: var(--panel); }
 .msg.round svg { width: 14px; height: 14px; color: var(--red-hi); }
+
+/* Make a bot: pick how it looks, give it a name */
+.make-step { display: block; font: 700 15px var(--display); color: var(--ink); margin: 8px 0 10px; }
+label.make-step { margin-top: 18px; }
+.make-looks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.make-look { min-width: 0; display: grid; justify-items: center; gap: 2px; padding: 10px 6px 9px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); text-align: center; transition: border-color .15s, background .15s; }
+.make-look img { width: 64px; height: 64px; border-radius: 14px; background: #18181c; margin-bottom: 4px; }
+.make-look strong { max-width: 100%; font-size: 14.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.make-look small { max-width: 100%; font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.make-look:hover:not(:disabled) { border-color: var(--line-2); background: #17171b; }
+.make-look.on { border-color: var(--red); background: linear-gradient(160deg, #24121a, #151216); box-shadow: 0 0 0 3px var(--red-tint); }
+.make-look:disabled { opacity: .45; cursor: default; }
+.make-about { margin: 10px 2px 0; min-height: 1.45em; font-size: 13.5px; color: var(--muted); }
+.make-error { margin: 8px 2px 0; font-size: 13.5px; font-weight: 600; color: #ff8a95; }
+@media (max-width: 420px) { .make-look img { width: 52px; height: 52px; } .make-look small { font-size: 11px; } }
 
 /* Settings */
 .bot-brains { display: grid; gap: 8px; margin: 8px 0 12px; }

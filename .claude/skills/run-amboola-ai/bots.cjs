@@ -71,7 +71,7 @@ self.onmessage = async (e) => {
     const text = answer(m.messages);
     const system = m.messages.filter((x) => x.role === 'system').map((x) => String(x.content)).join('\n') + '\n' + String(m.prefix || '');
     const said = String(m.messages.at(-1).content);
-    log({ type: 'ask', model: m.model, last: said.slice(0, 80), quick: /The screen was off/.test(said) ? (said.match(/\d+\. .*$/m) || [''])[0] : '', limitMs: m.limitMs || 0, maxTokens: m.maxTokens || 0, bot: /an AMBOOLA bot in Amboola Bot/.test(system) ? (/You are (\S+), an AMBOOLA bot/.exec(system) || [])[1] : '' });
+    log({ type: 'ask', model: m.model, last: said.slice(0, 80), quick: /The screen was off/.test(said) ? (said.match(/\d+\. .*$/m) || [''])[0] : '', limitMs: m.limitMs || 0, maxTokens: m.maxTokens || 0, bot: /an AMBOOLA bot in Amboola Bot/.test(system) ? (/You are (.+?), an AMBOOLA bot/.exec(system) || [])[1] : '' });
     for (const piece of text.match(/[\s\S]{1,60}/g) || []) {
       if (stopped.has(m.job)) break;
       postMessage({ type: 'text', job: m.job, text: piece });
@@ -173,17 +173,63 @@ const fileInfo = (name) => ({
     await page.waitForSelector('[data-screen="app"]:not([hidden])');
     await page.waitForSelector('#bot-room[data-mood]');
     await page.waitForTimeout(1200);
-    check(await page.isVisible('#bot-room .bot-img'), 'the room shows the bot');
-    check(await mood() === 'awake', `the bot is awake the first time (${await mood()})`);
-    check((await page.$$('#bot-list .bot-item')).length === 9, 'Your bots: all nine');
+    // ---- The first time: no bots yet, and a picture to make one ----
+    const loaded = (sel) => page.$eval(sel, (img) => img.complete && img.naturalWidth > 0).catch(() => false);
+    const awake = () => page.waitForFunction(() => document.querySelector('#bot-room').dataset.mood === 'awake', null, { timeout: 12000 }).catch(() => {});
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem(`amboola-ai:prefs:${JSON.parse(localStorage.getItem('amboola-ai:session'))}`) || '{}'));
+    check(await mood() === 'empty', `the first time, the room is empty (${await mood()})`);
+    check(!(await page.isVisible('#bot-room .bot-img')), 'with no bot in it');
+    check(await page.isVisible('#bot-room .room-make') && await loaded('#bot-room .room-make img'), 'the room shows a picture to make your first bot');
+    check(clean(await page.textContent('#bot-room .room-make')) === 'Make your first bot', 'saying Make your first bot');
+    check((await page.$$('#bot-list [data-bot]')).length === 0, 'Your bots: none yet');
+    check(await page.isVisible('#bot-list .add-bot-card') && await loaded('#bot-list .add-bot-card img'), 'Your bots: an Add a bot picture');
+    check(clean(await page.textContent('#greeting')) === "Hi Alex! You don't have any bots yet", 'the welcome says there are no bots yet');
+    check(await page.isDisabled('#input') && (await page.getAttribute('#input', 'placeholder')) === 'Make a bot first', 'nothing to talk to yet: Make a bot first');
+    check(/Make your first bot/.test(clean(await page.textContent('#bot-top'))), 'the top says Make your first bot');
     check(!(await page.isVisible('#model-btn')) && !(await page.isVisible('.mode-switch')), 'no model button and no modes');
-    check(clean(await page.textContent('#greeting')) === "Hi Alex, I'm Core-1!", 'Core-1 says hi');
-    await shot('b1-welcome');
+    await shot('b1-no-bots');
 
-    // ---- An easy question to Dash: about 10 seconds, pictures of each food, apps ----
-    await page.click('#bot-list [data-bot="dash"]');
-    await page.waitForTimeout(800);
-    check(await page.getAttribute('#bot-room', 'data-bot') === 'dash', 'picking Dash puts Dash in the room');
+    // ---- Make Core-1: pick how it looks, give it a name, watch it being built ----
+    await page.click('#bot-room .room-make');
+    await page.waitForSelector('#make-bot-modal:not([hidden])');
+    const looks = await page.$$eval('#make-looks .make-look', (els) => els.map((e) => ({ id: e.dataset.look, on: e.classList.contains('on'), off: e.disabled })));
+    check(looks.length === 9 && looks.every((l) => !l.off), 'Make a bot: nine looks to pick from');
+    check(looks.find((l) => l.on)?.id === 'core1' && (await page.inputValue('#make-name')) === 'Core-1', 'the first is picked, with its own name');
+    await page.fill('#make-name', 'Core <1>');
+    await page.click('#make-go');
+    check(await page.isVisible('#make-error') && /letters, numbers, spaces and -/.test(await page.textContent('#make-error')), 'a name with < and > is refused, and it says why');
+    check(await page.isVisible('#make-bot-modal'), 'and nothing is made');
+    await page.fill('#make-name', 'Core-1');
+    await shot('b1a-make-a-bot');
+    await page.click('#make-go');
+    await page.waitForTimeout(450);
+    check(await page.isHidden('#make-bot-modal'), 'Make it closes the sheet');
+    check(await mood() === 'building', `and the room builds the bot (${await mood()})`);
+    check(Boolean(await page.$('#bot-room .fx.build-beam')), 'in a beam of light');
+    await page.waitForTimeout(700);
+    await shot('b1b-building');
+    const hello = await page.waitForFunction(() => { const b = document.querySelector('#bot-room .room-bubble'); return !b.hidden && b.textContent; }, null, { timeout: 8000 }).then((h) => h.jsonValue()).catch(() => '');
+    check(hello === "Hi Alex! I'm Core-1.", `then it says hi (${hello})`);
+    await awake();
+    check(await mood() === 'awake' && await page.getAttribute('#bot-room', 'data-bot') === 'core1' && await page.isVisible('#bot-room .bot-img'), 'and Core-1 is in the room, awake');
+    check(JSON.stringify(await page.$$eval('#bot-list [data-bot]', (els) => els.map((e) => e.dataset.bot))) === '["core1"]', 'Your bots: Core-1');
+    check(await page.isVisible('#bot-list .bot-item.add-bot') && !(await page.$('#bot-list .add-bot-card')), 'with Add a bot after it, small now');
+    check(clean(await page.textContent('#greeting')) === "Hi Alex, I'm Core-1!", 'Core-1 says hi in the welcome');
+    check(!(await page.isDisabled('#input')) && (await page.getAttribute('#input', 'placeholder')) === 'Ask Core-1 anything', 'and you can talk to it');
+    check(JSON.stringify((await saved()).myBots?.map((b) => [b.id, b.name])) === '[["core1","Core-1"]]', 'the bot is saved');
+    await shot('b1c-core1-made');
+
+    // ---- Make Dash, then an easy question: about 10 seconds, pictures of each food, apps ----
+    await page.click('#bot-list [data-make-bot]');
+    await page.waitForSelector('#make-bot-modal:not([hidden])');
+    const have = await page.$eval('#make-looks [data-look="core1"]', (b) => b.disabled && /You have it/.test(b.textContent));
+    check(have, "Core-1 can't be made twice: You have it");
+    check(await page.getAttribute('#make-looks .make-look.on', 'data-look') === 'mech9', 'the next free look is picked');
+    await page.click('#make-looks [data-look="dash"]');
+    check(await page.inputValue('#make-name') === 'Dash', "picking Dash gives it Dash's name");
+    await page.click('#make-go');
+    await awake();
+    check(await page.getAttribute('#bot-room', 'data-bot') === 'dash', 'Dash is built in the room');
     check(clean(await page.textContent('#greeting')) === "Hi Alex, I'm Dash!", 'Dash says hi');
     await page.fill('#input', 'How do I cook Ghana food?');
     await page.click('#send');
@@ -209,9 +255,37 @@ const fileInfo = (name) => ({
     check(!NAMES.test(await seen()), 'no model names anywhere on the screen');
     await shot('b2-dash-answer');
 
+    // ---- A name of your own: Scout-4X, called Rover ----
+    await page.click('#bot-list [data-make-bot]');
+    await page.waitForSelector('#make-bot-modal:not([hidden])');
+    await page.click('#make-looks [data-look="scout4x"]');
+    check(/^Explorer\. A rover that finds things out/.test(clean(await page.textContent('#make-about'))), 'the sheet says what the look is good at');
+    await page.fill('#make-name', 'dash');
+    await page.click('#make-go');
+    check(/already have a bot called that/.test(await page.textContent('#make-error')), 'a name you already have is refused');
+    await page.fill('#make-name', 'Rover');
+    await page.click('#make-go');
+    await awake();
+    check(clean(await page.textContent('#greeting')) === "Hi Alex, I'm Rover!", 'Rover says hi with the name you gave it');
+    check(clean(await page.textContent('#bot-list [data-bot="scout4x"] strong')) === 'Rover' && clean(await page.textContent('#bot-top strong')) === 'Rover', 'Your bots and the top say Rover');
+    check((await page.getAttribute('#input', 'placeholder')) === 'Ask Rover anything', 'and so does the message box');
+    await page.fill('#input', 'Where do penguins live?');
+    await page.click('#send');
+    await page.waitForSelector('.msg.ai:last-child .actions', { timeout: 60000 });
+    const ask2 = asks.filter((a) => a.type === 'ask').at(-1) || {};
+    check(ask2.bot === 'Rover', `the model is told it is Rover (${ask2.bot})`);
+    await shot('b2b-rover');
+    await page.click('#bot-list [data-bot="dash"]');
+    await page.waitForTimeout(800);
+    check(await page.getAttribute('#bot-room', 'data-bot') === 'dash' && /Ghana/.test(clean(await page.textContent('#thread'))), "picking Dash in Your bots puts Dash in the room, with Dash's talk");
+
     // ---- A job with a time: Mech-9 builds a racing game for 2 minutes ----
-    await page.click('#bot-list [data-bot="mech9"]');
-    await page.waitForTimeout(600);
+    await page.click('#bot-list [data-make-bot]');
+    await page.waitForSelector('#make-bot-modal:not([hidden])');
+    await page.click('#make-looks [data-look="mech9"]');
+    await page.click('#make-go');
+    await awake();
+    check(await page.getAttribute('#bot-room', 'data-bot') === 'mech9' && (await page.$$('#bot-list [data-bot]')).length === 4, 'Mech-9 is made too: four bots');
     await page.fill('#input', 'Make a racing game. You have 2 minutes');
     await page.click('#send');
     await page.waitForSelector('.msg.ai:last-child .job-card');
@@ -386,9 +460,79 @@ const fileInfo = (name) => ({
     check(await page.title() === 'Amboola AI', 'Amboola AI is still Amboola AI');
     check((await page.$$('#chat-list .chat-face')).length >= 2, "its chats show the bots' chats with their faces");
     check(await page.isVisible('#to-bot'), 'and a way to Amboola Bot');
+    check(await page.$$eval('#chat-list .chat-face', (els) => els.some((e) => e.alt === 'Rover:')), 'with the names you gave the bots');
     await shot('b10-amboola-ai');
     await page.close();
     await ctx.close();
+
+    // ---- Someone who used Amboola Bot before bots were made: they keep the ones they used ----
+    await open('before');
+    await page.waitForSelector('#bot-room[data-mood]');
+    await page.evaluate(() => {
+      const key = `amboola-ai:prefs:${JSON.parse(localStorage.getItem('amboola-ai:session'))}`;
+      const p = JSON.parse(localStorage.getItem(key));
+      delete p.myBots; // as the app saved its settings before
+      p.bot = 'core1';
+      localStorage.setItem(key, JSON.stringify(p));
+    });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#bot-room[data-mood]');
+    await page.waitForTimeout(800);
+    const kept = await page.$$eval('#bot-list [data-bot]', (els) => els.map((e) => e.dataset.bot));
+    check(JSON.stringify(kept) === '["mech9","dash","scout4x"]', `from before, the bots with talks or jobs stay, not Core-1, who never talked (${kept.join(', ')})`);
+    check(await page.getAttribute('#bot-room', 'data-bot') === 'mech9', 'and the first of them is in the room');
+    check(JSON.stringify((await saved()).myBots?.map((b) => b.id)) === '["mech9","dash","scout4x"]', 'they are saved as your bots');
+
+    // ---- Two windows: Amboola AI saving its settings keeps a bot made in Amboola Bot ----
+    const other = await ctx.newPage();
+    other.on('pageerror', (e) => errors.push(`other window pageerror: ${e.message}`));
+    await other.goto(url, { waitUntil: 'domcontentloaded' });
+    await other.waitForSelector('[data-screen="interests"]:not([hidden]), [data-screen="app"]:not([hidden])');
+    if (await other.isVisible('#interests-skip')) await other.click('#interests-skip');
+    await other.waitForSelector('[data-screen="app"]:not([hidden])');
+    await page.bringToFront();
+    await page.click('#bot-list [data-make-bot]');
+    await page.waitForSelector('#make-bot-modal:not([hidden])');
+    await page.click('#make-looks [data-look="aerox"]');
+    await page.fill('#make-name', 'Zoom');
+    await page.click('#make-go');
+    await awake();
+    await other.bringToFront();
+    await other.click('.mode-switch [data-mode="coding"]');
+    await other.click('.mode-switch [data-mode="chat"]');
+    await other.waitForTimeout(300);
+    const both = (await saved()).myBots?.map((b) => `${b.id}:${b.name}`) || [];
+    check(both.includes('aerox:Zoom') && both.length === 4, `Amboola AI open in another window and saving its settings keeps the bot made here (${both.join(', ')})`);
+    // And a bot made in one Amboola Bot window shows in another.
+    const twin = await ctx.newPage();
+    twin.on('pageerror', (e) => errors.push(`twin window pageerror: ${e.message}`));
+    await twin.goto(`${url}?bot`, { waitUntil: 'domcontentloaded' });
+    await twin.waitForSelector('#bot-room[data-mood]');
+    await page.bringToFront();
+    await page.click('#bot-list [data-make-bot]');
+    await page.waitForSelector('#make-bot-modal:not([hidden])');
+    await page.click('#make-looks [data-look="pitpro"]');
+    await page.click('#make-go');
+    await awake();
+    await twin.waitForFunction(() => Boolean(document.querySelector('#bot-list [data-bot="pitpro"]')), null, { timeout: 5000 }).catch(() => {});
+    check(Boolean(await twin.$('#bot-list [data-bot="pitpro"]')), 'a bot made in one Amboola Bot window shows in the other');
+    await twin.close();
+    await other.close();
+
+    // ---- Someone new on the same computer starts with no bots ----
+    await page.click('#open-settings');
+    await page.waitForSelector('#bot-settings-modal:not([hidden])');
+    await page.click('[data-bot-signout]');
+    await page.waitForSelector('[data-screen="signin"]:not([hidden])');
+    await page.click('[data-provider="google"]');
+    await page.fill('#name-input', 'Sam');
+    await page.click('#name-card button[type="submit"]');
+    await page.waitForSelector('[data-screen="app"]:not([hidden])');
+    await page.waitForTimeout(1000);
+    check(await mood() === 'empty' && !(await page.isVisible('#bot-room .bot-img')) && await page.isVisible('#bot-room .room-make'), 'someone new on the same computer gets an empty room');
+    check((await page.$$('#bot-list [data-bot]')).length === 0 && clean(await page.textContent('#greeting')) === "Hi Sam! You don't have any bots yet", 'and no bots yet');
+    await shot('b11-someone-new');
+    await close();
   } catch (e) {
     errors.push(`check: ${e.stack || e.message}`);
     try { await shot('fail'); } catch { /* closed */ }
